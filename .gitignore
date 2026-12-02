@@ -1,0 +1,11 @@
+# Xcode user-specific state and build outputs
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Local files and credentials
+.DS_Store
+.env
+.env.*
+!.env.example
