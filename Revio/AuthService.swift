@@ -25,6 +25,7 @@ struct APIError: LocalizedError {
 final class AuthService {
     let baseURL: URL
     private var tokens: AuthTokens?
+    private var sessionRevision = 0
     private let account: String
     private var refreshTask: Task<Void, Error>?
     private let session: URLSession
@@ -66,9 +67,10 @@ final class AuthService {
 
     func refresh() async throws {
         if let refreshTask { return try await refreshTask.value }
+        let revision = sessionRevision
         let task = Task { try await self.rotateTokens() }
         refreshTask = task
-        defer { refreshTask = nil }
+        defer { if sessionRevision == revision { refreshTask = nil } }
         try await task.value
     }
 
@@ -84,16 +86,27 @@ final class AuthService {
     }
 
     func logout() async throws {
-        // Refresh before logout so the server receives a valid access token and current refresh token.
-        try await refresh()
-        guard let tokens else { return }
-        _ = try await request("logout/", body: ["refresh": tokens.refresh], access: tokens.access)
+        let previous = tokens
         clear()
+        guard let previous else { return }
+        // Revocation runs separately so an unreachable server cannot delay local sign-out.
+        Task {
+            var revocation = previous
+            if let data = try? await request("token/refresh/", body: ["refresh": previous.refresh]),
+               let rotated = try? JSONDecoder().decode(AuthTokens.self, from: data) {
+                revocation = rotated
+            }
+            _ = try? await request("logout/", body: ["refresh": revocation.refresh], access: revocation.access)
+        }
     }
 
     func clear() {
+        sessionRevision += 1
+        refreshTask?.cancel()
+        refreshTask = nil
         tokens = nil
         SecItemDelete(Self.query(account: account) as CFDictionary)
+        NotificationCenter.default.post(name: .revioSessionCleared, object: self)
     }
 
     func authenticatedData(_ path: String, method: String = "GET", body: [String: String]? = nil,
@@ -124,7 +137,10 @@ final class AuthService {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let access { request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }
+        let revision = sessionRevision
         let (data, response) = try await session.data(for: request)
+        guard revision == sessionRevision else { throw CancellationError() }
+        try Task.checkCancellation()
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(response.statusCode) else {
             let json = try? JSONSerialization.jsonObject(with: data)
@@ -176,4 +192,8 @@ final class AuthService {
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
         return result as? Data
     }
+}
+
+extension Notification.Name {
+    static let revioSessionCleared = Notification.Name("Revio.SessionCleared")
 }

@@ -2,22 +2,30 @@ import SwiftUI
 
 struct LearningTabs: View {
     let auth: AuthService
+    let showProfile: () -> Void
     @State private var learn: LearnModel
-    init(auth: AuthService) {
+    init(auth: AuthService, showProfile: @escaping () -> Void) {
         self.auth = auth
+        self.showProfile = showProfile
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
     }
     var body: some View {
         TabView {
-            NavigationStack { LearnView(model: learn) }
+            NavigationStack { LearnView(model: learn).toolbar { profileButton } }
                 .tabItem { Label("Learn", systemImage: "pencil") }
             NavigationStack {
                 APIList(service: learn.service, path: "subjects/", title: "Library") { (subject: Subject) in
                     NavigationLink(subject.title) {
                         SubjectView(service: learn.service, subject: subject)
                     }
-                }.id(learn.revision)
+                }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }
+        }
+    }
+    @ToolbarContentBuilder private var profileButton: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Profile", systemImage: "person.crop.circle", action: showProfile)
+                .labelStyle(.iconOnly)
         }
     }
 }
@@ -45,14 +53,17 @@ struct LearnView: View {
                 Section(source.title.isEmpty ? "Current source" : source.title) {
                     Text("Status: \(source.status.rawValue)")
                     Button("Check status") { Task { await model.recover() } }
-                    if source.status == .failed || source.status == .pending {
+                    if source.knowledge_generated != true && (source.status == .failed || source.status == .pending || source.status == .processing) {
                         Button("Retry processing existing source") { Task { await model.recover(retry: true) } }
                     }
                     Button("Start a new source") { model.reset() }
                 }.disabled(model.busy)
             }
             if let knowledge = model.knowledge {
-                KnowledgeRows(knowledge: knowledge)
+                KnowledgeRows(knowledge: knowledge, service: model.service)
+                if let source = model.source {
+                    SourcePracticeView(source: source, auth: model.service.auth) { await model.recover() }
+                }
             }
             Section("Previous sources") {
                 NavigationLink("View sources and recover processing") {
@@ -74,6 +85,7 @@ struct LearnView: View {
 
 struct KnowledgeRows: View {
     let knowledge: SourceKnowledge
+    let service: KnowledgeService
     var body: some View {
         if knowledge.concepts.isEmpty { Text("No generated knowledge is available yet.") }
         ForEach(knowledge.subjects) { subject in
@@ -81,7 +93,7 @@ struct KnowledgeRows: View {
                 ForEach(knowledge.topics.filter { $0.subject == subject.id }) { topic in
                     DisclosureGroup(topic.title) {
                         ForEach(knowledge.concepts.filter { $0.topic == topic.id }) { concept in
-                            NavigationLink(concept.title) { ConceptView(concept: concept) }
+                            NavigationLink(concept.title) { ConceptView(concept: concept, service: service) }
                         }
                     }
                 }
@@ -155,6 +167,9 @@ struct ConceptView: View {
     var body: some View {
         List {
             Text((detail ?? concept).explanation).textSelection(.enabled)
+            if let service {
+                NavigationLink("Practice Concept") { PracticeSessionView(auth: service.auth, target: .concept(concept.id)) }
+            }
             if let error { Text(error); Button("Retry") { Task { await load() } } }
         }.navigationTitle((detail ?? concept).title)
             .task { await load() }

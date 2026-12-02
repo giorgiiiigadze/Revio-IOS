@@ -60,8 +60,8 @@ The live smoke test also checks subject and topic detail routes.
 Backend serializers and views are authoritative. Knowledge is a DRF page whose
 `results` contains flat subject/topic/concept arrays linked by UUIDs. Only fields
 needed by this UI are decoded; unused timestamp and provenance fields are ignored.
-Current backend statuses are pending, processing, completed and failed. The backend
-does not currently generate exercises or expose a separate exercise status.
+Current backend statuses are pending, processing, completed and failed. The backend automatically generates exercises after knowledge and exposes
+`knowledge_generated` and `exercise_status` independently.
 
 ## Verification
 
@@ -101,13 +101,92 @@ Manually sign in, generate one small source, inspect all results, refresh Librar
 restart the app, inspect saved knowledge, then log out and confirm content disappears.
 Avoid repeating paid generation unnecessarily.
 
-Processing recovery is manual status checking, not background polling. A backend
-processing lease abandoned by a crashed worker cannot safely be distinguished from
-an active operation through the current serializer; the UI keeps offering status
-checks instead of automatically incurring another AI request. Backend request
-failures and throttling show a retry message; no automatic paid retry occurs.
+Processing recovery uses explicit status checks and retry actions. Both knowledge
+and exercise retries let the backend reject active processing leases with 409 and
+recover expired leases. No automatic paid retries occur.
 
 Source creation has no backend idempotency key. If creation itself is interrupted
 before an ID arrives, inspect Previous sources before submitting again. Automatic
 recovery uses backend source history rather than saving study text locally.
-No interactive exercises, uploads, URL imports, or final visual styling are included.
+Uploads, URL imports, and final visual styling are outside this step.
+
+
+## Step 3: interactive practice
+
+Generated knowledge now includes Start Practice when `exercise_status` is completed.
+Processing exercises show a status check; pending/failed generation has an explicit
+retry that checks the latest status and calls only the exercise generation endpoint.
+Knowledge is retained when exercises fail. Concept detail screens in both Learn
+and Library offer Practice Concept. No generation request occurs when starting practice.
+
+New files:
+- `Revio/Exercise.swift`: typed exercise content decoding, source/concept listing,
+  detail retrieval, filters and guarded generation retry.
+- `Revio/PracticeSessionModel.swift`: observable in-memory responses, skips,
+  loading/errors, progress, completion, cancellation fencing and logout cleanup.
+- `Revio/PracticeViews.swift`: shared session, multiple choice, flashcard,
+  fill-in-blank, active recall, source generation recovery and completion views.
+- `Tests/RevioCoreTests/PracticeTests.swift`: mocked decoding, pagination, session,
+  error recovery, generation retry, auth refresh, rate limit and logout tests.
+- `scripts/exercise_integration_check.py`: read-only live checks against existing
+  generated content. Run through the backend's manage.py shell. It mints temporary
+  local JWTs for existing accounts and does not call AI or alter sources.
+
+Modified AuthService adds a logout notification; KnowledgeService decodes the two
+backend generation fields; LearnModel loads existing knowledge even when exercise
+generation failed; LearningViews supplies both entry points. Package.swift excludes
+SwiftUI practice views from the existing macOS test harness. The existing Xcode
+project changes were preserved.
+
+Authenticated routes verified from Django serializers/views:
+- GET `/api/sources/{id}/exercises/`
+- GET `/api/concepts/{id}/exercises/`
+- GET `/api/exercises/{id}/`
+- POST `/api/sources/{id}/exercises/generate/` (explicit recovery only)
+
+All pages must load before practice begins (maximum 100 pages / 5,000 exercises).
+Pagination failures discard partial results. Invalid content and unknown types remain
+visible with a skip option. Retrieval errors never trigger generation. Answers and
+skips are temporary and are cleared on exit/logout; completion reports only answered,
+skipped and presented totals. Flashcards offer skipping because no reveal endpoint
+exists. No evaluation, official attempts, progress, XP or scheduling is implemented.
+Status recovery remains manual to avoid unintended repeat AI requests.
+
+Step 3 verification on December 2, 2026:
+- Simulator Debug build succeeded; only the existing App Intents metadata warning.
+- Final build installed and launched on the iPhone 17 Pro Simulator.
+- Swift mocked tests: 15 passed, including the 9 existing workflow regressions.
+- Django regression tests: 61 passed (`users`, `ai.tests.test_pipeline`, `exercises.tests`),
+  using mocked AI providers.
+- Live HTTP checks: 16 existing source exercises covering all four types; concept and
+  detail retrieval, filtering, complete pagination, hidden answers and cross-user 404s.
+- No paid generation was requested. Live checks establish API compatibility, not a
+  complete manual interaction walkthrough. Keyboard, Dynamic Type and full signed-in
+  navigation still require manual UI testing. No backend files were changed.
+
+Exercise route compatibility: UUIDs in source/concept exercise, detail and generation
+paths are lowercased because Django UUID path converters reject uppercase UUIDs.
+A regression test covers Swift request paths against this routing constraint.
+
+
+## Audit fixes
+
+All eight audit findings have implementations across the iOS and backend repositories.
+Source selection now clears unrelated knowledge immediately and fences late responses.
+Sign-out clears Keychain/session state immediately and revokes on the server separately;
+late login, refresh and authenticated responses cannot restore a cleared session.
+The existing source and practice recovery buttons now accept processing sources, with
+backend lease checks protecting active requests. Retry is always an explicit user action.
+The integration script uses AccessToken directly, avoiding refresh-token DB records.
+
+Backend deployment/configuration instructions, quota defaults and migration behavior
+are in `../Revio Backend/README.md` under “Audit reliability and resource protection
+updates”. Back up and migrate the backend before using the new quota feature. No
+existing application database was migrated during implementation verification.
+
+Audit-fix verification: 112 Django tests (disposable PostgreSQL/mocked AI), 22 Swift
+mocked tests, iOS Simulator Debug build, Django system checks and migration drift
+checks. Redis-backed DRF throttles were checked across independent processes, and
+production configuration was verified to reject a missing REDIS_URL. No live AI
+requests or existing application-data writes were made. Full signed-in UI, production
+load and crash-recovery storage reconciliation remain manual checks.

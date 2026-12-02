@@ -72,7 +72,7 @@ final class WorkflowTests: XCTestCase {
             XCTAssertEqual(paths.count, 4)
         }
     }
-    func testTimeoutRecoveryNeverRepeatsProcessing() async throws {
+    func testTimeoutRecoveryChecksThenAllowsExplicitBackendGuardedRetry() async throws {
         let (_, model) = try await make()
         model.text = "Notes"
         var posts = 0
@@ -84,8 +84,10 @@ final class WorkflowTests: XCTestCase {
         await model.submit()
         XCTAssertEqual(model.phase, .failed)
         XCTAssertEqual(model.source?.status, .processing)
-        await model.recover(retry: true)
+        await model.recover()
         XCTAssertEqual(posts, 1)
+        await model.recover(retry: true)
+        XCTAssertEqual(posts, 2)
     }
     func testFailedProcessingRetriesExistingSource() async throws {
         let (_, model) = try await make()

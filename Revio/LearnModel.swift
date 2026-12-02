@@ -12,60 +12,84 @@ final class LearnModel {
     var error: String?
     var busy = false
     var revision = 0
+    private var operation = 0
+    @ObservationIgnored private var logoutObserver: NSObjectProtocol?
     let service: KnowledgeService
 
-    init(service: KnowledgeService) { self.service = service }
+    init(service: KnowledgeService) {
+        self.service = service
+        logoutObserver = NotificationCenter.default.addObserver(forName: .revioSessionCleared, object: nil, queue: nil) { [weak self] notification in
+            MainActor.assumeIsolated {
+                guard let self, let auth = notification.object as? AuthService, auth === self.service.auth else { return }
+                self.reset()
+            }
+        }
+    }
+    deinit { if let logoutObserver { NotificationCenter.default.removeObserver(logoutObserver) } }
     var valid: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private func check(_ version: Int) throws {
+        try Task.checkCancellation()
+        guard operation == version, service.auth.hasSession else { throw CancellationError() }
+    }
     func submit() async {
         guard !busy, valid, source == nil else { return }
-        busy = true
-        error = nil
-        phase = .submitting
-        defer { busy = false }
+        operation += 1
+        let version = operation
+        busy = true; error = nil; phase = .submitting
+        defer { if operation == version { busy = false } }
         do {
-            source = try await service.create(type: type, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
-            try await process()
-        } catch { fail(error) }
+            let created = try await service.create(type: type, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            try check(version); source = created
+            try await process(created.id, version)
+        } catch { fail(error, version) }
     }
-    private func process() async throws {
-        guard let source else { return }
+    private func process(_ id: UUID, _ version: Int) async throws {
         phase = .processing
-        do { try await service.process(source.id) }
+        do { try await service.process(id) }
         catch {
-            // The synchronous POST may have committed after a transport interruption.
-            self.source = try await service.source(source.id)
-            if self.source?.status != .completed { throw error }
+            let current = try await service.source(id)
+            try check(version); source = current
+            if current.status != .completed && current.knowledge_generated != true { throw error }
         }
-        try await loadKnowledge()
+        try check(version)
+        try await loadKnowledge(id, version)
     }
-    private func loadKnowledge() async throws {
-        guard let source else { return }
+    private func loadKnowledge(_ id: UUID, _ version: Int) async throws {
         phase = .loading
-        self.source = try await service.source(source.id)
-        knowledge = try await service.knowledge(source.id)
-        phase = .completed
-        revision += 1
+        let current = try await service.source(id)
+        let loaded = try await service.knowledge(id)
+        try check(version)
+        source = current; knowledge = loaded
+        phase = .completed; revision += 1
     }
     func recover(_ existing: SourceMaterial? = nil, retry: Bool = false) async {
-        guard !busy, let id = (existing ?? source)?.id else { return }
-        busy = true
-        error = nil
-        defer { busy = false }
+        guard let id = (existing ?? source)?.id else { return }
+        let switching = source?.id != id
+        guard !busy || switching else { return }
+        operation += 1
+        let version = operation
+        if switching { knowledge = nil; source = existing }
+        busy = true; error = nil
+        defer { if operation == version { busy = false } }
         do {
-            source = try await service.source(id)
-            if source?.status == .completed { try await loadKnowledge() }
-            else if retry, source?.status == .pending || source?.status == .failed { try await process() }
+            let current = try await service.source(id)
+            try check(version); source = current
+            if current.status == .completed || current.knowledge_generated == true { try await loadKnowledge(id, version) }
+            else if retry { try await process(id, version) }
             else {
                 phase = .failed
-                error = source?.status == .processing
-                    ? "This source is still processing. Check its status again shortly."
+                error = current.status == .processing
+                    ? "This source is processing. Check again or explicitly retry to recover an interrupted attempt; active work is protected by the server."
                     : "This source has not completed. You can retry processing this source."
             }
-        } catch { fail(error) }
+        } catch { fail(error, version) }
     }
     func reset() {
-        guard !busy else { return }
+        operation += 1; busy = false
         source = nil; knowledge = nil; error = nil; text = ""; phase = .idle
     }
-    private func fail(_ error: Error) { phase = .failed; self.error = learningError(error) }
+    private func fail(_ error: Error, _ version: Int) {
+        guard operation == version, service.auth.hasSession else { return }
+        phase = .failed; self.error = learningError(error)
+    }
 }

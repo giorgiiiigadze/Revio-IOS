@@ -11,25 +11,40 @@ struct ContentView: View {
     @State private var registering = false
     @State private var busy = false
     @State private var message: String?
+    @State private var showingProfile = false
 
     var body: some View {
         Group {
             if let user {
                 if let service {
-                    LearningTabs(auth: service)
+                    LearningTabs(auth: service, showProfile: { showingProfile = true })
                         .id("\(service.baseURL.absoluteString)-\(user.id)")
-                .safeAreaInset(edge: .top) {
-                    VStack {
-                        Text(user.email)
-                        HStack {
-                            Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
-                            Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
-                            Button("Sign out") { perform { try await api().logout(); self.user = nil; message = nil } }
+                        .sheet(isPresented: $showingProfile) {
+                            NavigationStack {
+                                Form {
+                                    Section("Account") { Text(user.email).textSelection(.enabled) }
+                                    Section("Session") {
+                                        Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
+                                        Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
+                                        Button("Sign out", role: .destructive) {
+                                            perform {
+                                                try await api().logout()
+                                                showingProfile = false; self.user = nil; message = nil
+                                            }
+                                        }
+                                    }
+                                    if let message { Section { Text(message).font(.footnote) } }
+                                    if busy { ProgressView() }
+                                }
+                                .disabled(busy)
+                                .navigationTitle("Profile")
+                                .toolbar {
+                                    ToolbarItem(placement: .confirmationAction) {
+                                        Button("Done") { showingProfile = false }
+                                    }
+                                }
+                            }
                         }
-                        if let message { Text(message).font(.footnote) }
-                        if busy { ProgressView() }
-                    }.padding()
-                }
                 }
             } else {
                 NavigationStack {
@@ -77,7 +92,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: service?.hasSession) { _, hasSession in
-            if hasSession == false { user = nil }
+            if hasSession == false { showingProfile = false; user = nil }
         }
         .disabled(busy)
         .task {

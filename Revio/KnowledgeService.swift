@@ -6,6 +6,8 @@ struct SourceMaterial: Decodable, Identifiable {
     let id: UUID
     let title: String
     let source_type: String
+    let knowledge_generated: Bool?
+    let exercise_status: String?
     let status: SourceStatus
 }
 struct Subject: Decodable, Identifiable {
