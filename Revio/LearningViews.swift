@@ -1,0 +1,168 @@
+import SwiftUI
+
+struct LearningTabs: View {
+    let auth: AuthService
+    @State private var learn: LearnModel
+    init(auth: AuthService) {
+        self.auth = auth
+        _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
+    }
+    var body: some View {
+        TabView {
+            NavigationStack { LearnView(model: learn) }
+                .tabItem { Label("Learn", systemImage: "pencil") }
+            NavigationStack {
+                APIList(service: learn.service, path: "subjects/", title: "Library") { (subject: Subject) in
+                    NavigationLink(subject.title) {
+                        SubjectView(service: learn.service, subject: subject)
+                    }
+                }.id(learn.revision)
+            }.tabItem { Label("Library", systemImage: "books.vertical") }
+        }
+    }
+}
+
+struct LearnView: View {
+    @Bindable var model: LearnModel
+    var body: some View {
+        List {
+            Section("What would you like to learn?") {
+                Picker("Source type", selection: $model.type) {
+                    Text("Study notes").tag(SourceType.text)
+                    Text("Learning prompt").tag(SourceType.prompt)
+                }
+                TextEditor(text: $model.text).frame(minHeight: 160)
+                    .accessibilityLabel("Educational information or learning prompt")
+                Button("Generate knowledge") { Task { await model.submit() } }
+                    .disabled(!model.valid || model.busy || model.source != nil)
+            }.disabled(model.busy || model.source != nil)
+            if model.busy {
+                ProgressView(model.phase == .submitting ? "Submitting your information…" :
+                    model.phase == .loading ? "Loading generated knowledge…" : "Generating your knowledge…")
+            }
+            if let error = model.error { Text(error).foregroundStyle(.red) }
+            if let source = model.source {
+                Section(source.title.isEmpty ? "Current source" : source.title) {
+                    Text("Status: \(source.status.rawValue)")
+                    Button("Check status") { Task { await model.recover() } }
+                    if source.status == .failed || source.status == .pending {
+                        Button("Retry processing existing source") { Task { await model.recover(retry: true) } }
+                    }
+                    Button("Start a new source") { model.reset() }
+                }.disabled(model.busy)
+            }
+            if let knowledge = model.knowledge {
+                KnowledgeRows(knowledge: knowledge)
+            }
+            Section("Previous sources") {
+                NavigationLink("View sources and recover processing") {
+                    APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
+                        Button {
+                            Task { await model.recover(source) }
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(source.title.isEmpty ? "Untitled source" : source.title)
+                                Text(source.status.rawValue).font(.caption)
+                            }
+                        }.disabled(model.busy)
+                    }
+                }
+            }
+        }.navigationTitle("Learn")
+    }
+}
+
+struct KnowledgeRows: View {
+    let knowledge: SourceKnowledge
+    var body: some View {
+        if knowledge.concepts.isEmpty { Text("No generated knowledge is available yet.") }
+        ForEach(knowledge.subjects) { subject in
+            Section(subject.title) {
+                ForEach(knowledge.topics.filter { $0.subject == subject.id }) { topic in
+                    DisclosureGroup(topic.title) {
+                        ForEach(knowledge.concepts.filter { $0.topic == topic.id }) { concept in
+                            NavigationLink(concept.title) { ConceptView(concept: concept) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct APIList<Item: Decodable & Identifiable, Row: View>: View {
+    let service: KnowledgeService
+    let path: String
+    let title: String
+    @ViewBuilder var row: (Item) -> Row
+    @State private var items: [Item] = []
+    @State private var next: String?
+    @State private var busy = false
+    @State private var loaded = false
+    @State private var error: String?
+    var body: some View {
+        List {
+            ForEach(items) { item in row(item) }
+            if busy { ProgressView("Loading…") }
+            if loaded && items.isEmpty && error == nil { Text("Nothing here yet. Generate knowledge in Learn.") }
+            if let error { Text(error).foregroundStyle(.red); Button("Retry") { Task { await load(reset: !loaded) } } }
+            if next != nil { Button("Load more") { Task { await load(reset: false) } }.disabled(busy) }
+        }
+        .navigationTitle(title)
+        .task { if !loaded { await load(reset: true) } }
+        .refreshable { await load(reset: true) }
+    }
+    private func load(reset: Bool) async {
+        guard !busy else { return }
+        busy = true; error = nil
+        defer { busy = false }
+        do {
+            let page: Page<[Item]> = try await service.get(reset ? path : (next ?? path))
+            let nextPath = try page.next.map(service.nextPath)
+            if reset { items = page.results } else {
+                items += page.results.filter { item in !items.contains { $0.id == item.id } }
+            }
+            next = nextPath; loaded = true
+        } catch { self.error = learningError(error) }
+    }
+}
+
+struct SubjectView: View {
+    let service: KnowledgeService
+    let subject: Subject
+    var body: some View {
+        APIList(service: service, path: "subjects/\(subject.id)/topics/", title: subject.title) { (topic: Topic) in
+            NavigationLink(topic.title) {
+                TopicView(service: service, topic: topic)
+            }
+        }
+    }
+}
+struct TopicView: View {
+    let service: KnowledgeService
+    let topic: Topic
+    var body: some View {
+        APIList(service: service, path: "topics/\(topic.id)/concepts/", title: topic.title) { (concept: Concept) in
+            NavigationLink(concept.title) { ConceptView(concept: concept, service: service) }
+        }
+    }
+}
+struct ConceptView: View {
+    let concept: Concept
+    var service: KnowledgeService? = nil
+    @State private var detail: Concept?
+    @State private var error: String?
+    var body: some View {
+        List {
+            Text((detail ?? concept).explanation).textSelection(.enabled)
+            if let error { Text(error); Button("Retry") { Task { await load() } } }
+        }.navigationTitle((detail ?? concept).title)
+            .task { await load() }
+            .refreshable { await load() }
+    }
+    private func load() async {
+        guard let service else { return }
+        do { detail = try await service.get("concepts/\(concept.id)/"); error = nil }
+        catch { self.error = learningError(error) }
+    }
+}

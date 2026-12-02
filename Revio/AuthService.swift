@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Observation
 
 struct AuthUser: Decodable {
     let id: Int
@@ -20,12 +21,16 @@ struct APIError: LocalizedError {
 }
 
 @MainActor
+@Observable
 final class AuthService {
     let baseURL: URL
     private var tokens: AuthTokens?
     private let account: String
+    private var refreshTask: Task<Void, Error>?
+    private let session: URLSession
 
-    init(baseURL: URL) {
+    init(baseURL: URL, session: URLSession = .shared) {
+        self.session = session
         self.baseURL = baseURL
         account = baseURL.absoluteString
         if let data = Self.read(account: account) {
@@ -59,8 +64,15 @@ final class AuthService {
         return try JSONDecoder().decode(AuthUser.self, from: data)
     }
 
-    // The UI serializes all session operations, including rotating refresh tokens.
     func refresh() async throws {
+        if let refreshTask { return try await refreshTask.value }
+        let task = Task { try await self.rotateTokens() }
+        refreshTask = task
+        defer { refreshTask = nil }
+        try await task.value
+    }
+
+    private func rotateTokens() async throws {
         guard let tokens else { throw APIError(status: 401, message: "Please sign in.") }
         do {
             let data = try await request("token/refresh/", body: ["refresh": tokens.refresh])
@@ -84,22 +96,41 @@ final class AuthService {
         SecItemDelete(Self.query(account: account) as CFDictionary)
     }
 
+    func authenticatedData(_ path: String, method: String = "GET", body: [String: String]? = nil,
+                           timeout: TimeInterval = 30) async throws -> Data {
+        let previousAccess = tokens?.access
+        guard previousAccess != nil else { throw APIError(status: 401, message: "Please sign in.") }
+        do {
+            return try await request(path, method: method, body: body, access: previousAccess, apiRoot: true, timeout: timeout)
+        } catch let error as APIError where error.status == 401 {
+            if tokens?.access == previousAccess { try await refresh() }
+            do {
+                return try await request(path, method: method, body: body, access: tokens?.access, apiRoot: true, timeout: timeout)
+            } catch let error as APIError where error.status == 401 {
+                clear()
+                throw error
+            }
+        }
+    }
+
     private func request(_ path: String, method: String = "POST", body: [String: String]? = nil,
-                         access: String? = nil) async throws -> Data {
-        var request = URLRequest(url: baseURL.appendingPathComponent("api/auth/" + path))
+                         access: String? = nil, apiRoot: Bool = false, timeout: TimeInterval = 20) async throws -> Data {
+        var request = URLRequest(url: URL(string: (apiRoot ? "api/" : "api/auth/") + path, relativeTo: baseURL.appendingPathComponent("/"))!)
         request.httpMethod = method
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let access { request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(response.statusCode) else {
             let json = try? JSONSerialization.jsonObject(with: data)
-            let message = Self.errorText(json) ?? "Server returned HTTP \(response.statusCode)."
+            let message = response.statusCode >= 500 ? "The server is unavailable. Please try again later."
+                : response.statusCode == 429 ? "Too many requests. Please wait before trying again."
+                : (Self.errorText(json) ?? "The request could not be completed.")
             throw APIError(status: response.statusCode, message: message)
         }
         return data

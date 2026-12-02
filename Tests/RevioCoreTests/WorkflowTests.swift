@@ -1,0 +1,151 @@
+import XCTest
+@testable import RevioCore
+import Foundation
+
+final class Stub: URLProtocol {
+    static var handler: ((URLRequest) throws -> (Int, String))!
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        do {
+            let (status, json) = try Self.handler(request)
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(json.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    }
+    override func stopLoading() {}
+}
+
+@MainActor
+final class WorkflowTests: XCTestCase {
+    let id = UUID()
+    func make() async throws -> (AuthService, LearnModel) {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Stub.self]
+        let auth = AuthService(baseURL: URL(string: "https://\(UUID()).invalid")!, session: URLSession(configuration: config))
+        Stub.handler = { _ in (200, #"{"access":"test-access","refresh":"test-refresh"}"#) }
+        try await auth.login(email: "test@example.invalid", password: "test")
+        addTeardownBlock { await auth.clear() }
+        return (auth, LearnModel(service: KnowledgeService(auth: auth)))
+    }
+    func source(_ status: String) -> String {
+        #"{"id":"\#(id)","title":"","source_type":"text","status":"\#(status)"}"#
+    }
+    func testValidationAndSourceTypes() async throws {
+        let (_, model) = try await make()
+        var calls = 0
+        Stub.handler = { _ in calls += 1; return (500, "{}") }
+        model.text = "  \n"
+        await model.submit()
+        XCTAssertEqual(calls, 0)
+        XCTAssertEqual(model.phase, .idle)
+        XCTAssertEqual(SourceType.allCases.map(\.rawValue), ["text", "prompt"])
+    }
+    func testSubmissionProcessingAndDuplicateGuard() async throws {
+        for type in SourceType.allCases {
+            let (_, model) = try await make()
+            model.type = type; model.text = " Study notes "
+            var paths: [String] = []
+            Stub.handler = { request in
+                paths.append(URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path)
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-access")
+                if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path == "/api/sources/" {
+                    XCTAssertEqual(request.httpMethod, "POST")
+                    // URLProtocol receives upload bodies as streams on some Foundation versions.
+                    return (201, self.source("pending"))
+                }
+                if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path.hasSuffix("/process/") {
+                    XCTAssertEqual(request.httpMethod, "POST")
+                    XCTAssertEqual(request.timeoutInterval, 180)
+                    return (200, "{}")
+                }
+                if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path.hasSuffix("/knowledge/") {
+                    return (200, #"{"count":0,"next":null,"results":{"subjects":[],"topics":[],"concepts":[]}}"#)
+                }
+                return (200, self.source("completed"))
+            }
+            await model.submit()
+            XCTAssertEqual(model.phase, .completed)
+            XCTAssertEqual(paths.count, 4)
+            await model.submit()
+            XCTAssertEqual(paths.count, 4)
+        }
+    }
+    func testTimeoutRecoveryNeverRepeatsProcessing() async throws {
+        let (_, model) = try await make()
+        model.text = "Notes"
+        var posts = 0
+        Stub.handler = { request in
+            if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path == "/api/sources/" { return (201, self.source("pending")) }
+            if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path.hasSuffix("/process/") { posts += 1; throw URLError(.timedOut) }
+            return (200, self.source("processing"))
+        }
+        await model.submit()
+        XCTAssertEqual(model.phase, .failed)
+        XCTAssertEqual(model.source?.status, .processing)
+        await model.recover(retry: true)
+        XCTAssertEqual(posts, 1)
+    }
+    func testFailedProcessingRetriesExistingSource() async throws {
+        let (_, model) = try await make()
+        model.text = "Notes"
+        var creates = 0
+        Stub.handler = { request in
+            if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path == "/api/sources/" { creates += 1; return (201, self.source("pending")) }
+            if URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path.hasSuffix("/process/") { return (503, "{}") }
+            return (200, self.source("failed"))
+        }
+        await model.submit()
+        await model.recover(retry: true)
+        XCTAssertEqual(creates, 1)
+        XCTAssertEqual(model.phase, .failed)
+    }
+    func testAuthenticationFailureClearsSession() async throws {
+        let (auth, _) = try await make()
+        Stub.handler = { _ in (401, #"{"detail":"Please sign in."}"#) }
+        do { _ = try await auth.authenticatedData("subjects/"); XCTFail() } catch {}
+        XCTAssertFalse(auth.hasSession)
+    }
+    func testPaginationAndOriginValidation() async throws {
+        let (auth, _) = try await make()
+        let service = KnowledgeService(auth: auth)
+        XCTAssertEqual(try service.nextPath(auth.baseURL.absoluteString + "/api/subjects/?page=2"), "subjects/?page=2")
+        XCTAssertThrowsError(try service.nextPath("https://untrusted.invalid/api/subjects/"))
+        Stub.handler = { _ in (200, #"{"count":0,"next":null,"results":[]}"#) }
+        let page: Page<[Subject]> = try await service.get("subjects/")
+        XCTAssertEqual(page.count, 0)
+    }
+    func testKnowledgeFollowsAllPages() async throws {
+        let (auth, _) = try await make()
+        let service = KnowledgeService(auth: auth)
+        var calls = 0
+        Stub.handler = { _ in
+            calls += 1
+            let next = calls == 1 ? "\"\(auth.baseURL.absoluteString)/api/sources/\(self.id)/knowledge/?page=2\"" : "null"
+            return (200, "{\"count\":0,\"next\":\(next),\"results\":{\"subjects\":[],\"topics\":[],\"concepts\":[]}}")
+        }
+        _ = try await service.knowledge(id)
+        XCTAssertEqual(calls, 2)
+    }
+    func testBusyPreventsDuplicateSubmission() async throws {
+        let (_, model) = try await make()
+        model.text = "Notes"; model.busy = true
+        var calls = 0
+        Stub.handler = { _ in calls += 1; return (500, "{}") }
+        await model.submit()
+        XCTAssertEqual(calls, 0)
+    }
+    func testMultipleSubjectsAndTopicsDecoding() throws {
+        let subject = UUID(), topic = UUID()
+        let json = """
+        {"subjects":[{"id":"\(subject)","title":"A","description":""},{"id":"\(UUID())","title":"B","description":""}],
+        "topics":[{"id":"\(topic)","subject":"\(subject)","title":"T","description":""},{"id":"\(UUID())","subject":"\(subject)","title":"U","description":""}],
+        "concepts":[{"id":"\(UUID())","topic":"\(topic)","title":"C","explanation":"Explanation"}]}
+        """
+        let value = try JSONDecoder().decode(SourceKnowledge.self, from: Data(json.utf8))
+        XCTAssertEqual(value.subjects.count, 2)
+        XCTAssertEqual(value.topics.count, 2)
+        XCTAssertEqual(value.concepts.first?.explanation, "Explanation")
+    }
+}

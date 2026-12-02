@@ -15,12 +15,9 @@ struct ContentView: View {
     var body: some View {
         Group {
             if let user {
-                TabView {
-                    Text("Home").tabItem { Label("Home", systemImage: "house") }
-                    Text("Library").tabItem { Label("Library", systemImage: "books.vertical") }
-                    Text("Practice").tabItem { Label("Practice", systemImage: "pencil.and.outline") }
-                    Text("Profile").tabItem { Label("Profile", systemImage: "person.crop.circle") }
-                }
+                if let service {
+                    LearningTabs(auth: service)
+                        .id("\(service.baseURL.absoluteString)-\(user.id)")
                 .safeAreaInset(edge: .top) {
                     VStack {
                         Text(user.email)
@@ -32,6 +29,7 @@ struct ContentView: View {
                         if let message { Text(message).font(.footnote) }
                         if busy { ProgressView() }
                     }.padding()
+                }
                 }
             } else {
                 NavigationStack {
@@ -74,9 +72,12 @@ struct ContentView: View {
                         if busy { ProgressView() }
                         if let message { Section { Text(message) } }
                     }
-                    .navigationTitle("Revio Auth Test")
+                    .navigationTitle("Revio")
                 }
             }
+        }
+        .onChange(of: service?.hasSession) { _, hasSession in
+            if hasSession == false { user = nil }
         }
         .disabled(busy)
         .task {
