@@ -18,8 +18,14 @@ struct SignInView: View {
     }
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { geometry in
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+        }
         .safeAreaInset(edge: .bottom, spacing: RevioDesign.Spacing.authFooter) {
             signUpFooter
         }
@@ -54,39 +60,29 @@ struct SignInView: View {
 
     private var content: some View {
         VStack(spacing: RevioDesign.Spacing.medium) {
+            // Main sign in text
             Text("Sign In")
                 .font(RevioDesign.Typography.authTitle)
                 .padding(.bottom, RevioDesign.Spacing.authTitleBottom)
                 .accessibilityAddTraits(.isHeader)
 
-            VStack(spacing: RevioDesign.Spacing.small) {
-                HStack(spacing: RevioDesign.Spacing.medium) {
-                    AuthProviderPlaceholder(provider: .google)
-                    AuthProviderPlaceholder(provider: .apple)
-                }
-                HStack(spacing: RevioDesign.Spacing.medium) {
-                    dividerLine
-                    Text("OR")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(RevioDesign.Colors.textSecondary)
-                        .fixedSize()
-                    dividerLine
-                }
-            }
+            // Oauth Buttons
+            AuthProviderOptions()
 
+            // The textfields itself
             VStack(spacing: RevioDesign.Spacing.small) {
-                TextField("Email", text: $email)
+                TextField("Email", text: editable($email))
                     .keyboardType(.emailAddress)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focusedField, equals: .email)
                     .submitLabel(.next)
-                    .onSubmit { focusedField = .password }
+                    .onSubmit { if !busy { focusedField = .password } }
                     .modifier(RevioInputStyle(focused: focusedField == .email))
                     .accessibilityLabel("Email")
 
-                SecureField("Password", text: $password)
+                SecureField("Password", text: editable($password))
                     .textContentType(.password)
                     .focused($focusedField, equals: .password)
                     .submitLabel(.go)
@@ -119,13 +115,6 @@ struct SignInView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var dividerLine: some View {
-        Rectangle()
-            .fill(RevioDesign.Colors.border)
-            .frame(height: RevioDesign.Border.standard)
-            .accessibilityHidden(true)
-    }
-
     private var signUpFooter: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: RevioDesign.Spacing.small) { signUpPrompt }
@@ -155,6 +144,16 @@ struct SignInView: View {
         guard !busy, !requestedInitialFocus else { return }
         requestedInitialFocus = true
         focusedField = .email
+    }
+
+    private func editable(_ value: Binding<String>) -> Binding<String> {
+        Binding(
+            get: { value.wrappedValue },
+            set: { newValue in
+                guard !busy else { return }
+                value.wrappedValue = newValue
+            }
+        )
     }
 
     private func submit() {

@@ -40,13 +40,13 @@ task. Learning views are discarded on logout or terminal authentication failure.
 
 ## Implementation
 
-- `Revio/AuthService.swift`: extends the existing authenticated transport with
+- `Revio/Core/Networking/AuthService.swift`: extends the existing authenticated transport with
   API paths, bounded timeouts, one refresh/retry and concurrent refresh coordination.
-- `Revio/ContentView.swift`: preserves authentication and installs Learn/Library tabs.
-- `Revio/KnowledgeService.swift`: backend response models, source and knowledge
+- `Revio/App/ContentView.swift`: preserves authentication and installs Learn/Library tabs.
+- `Revio/Features/Learning/KnowledgeService.swift`: backend response models, source and knowledge
   services, complete knowledge pagination, same-origin validation for pagination URLs.
-- `Revio/LearnModel.swift`: submission, processing, recovery and result state.
-- `Revio/LearningViews.swift`: native forms, source history, generated hierarchy,
+- `Revio/Features/Learning/LearnModel.swift`: submission, processing, recovery and result state.
+- `Revio/Features/Learning/LearningViews.swift`: native forms, source history, generated hierarchy,
   paginated library lists and concept details.
 - `Package.swift`, `Tests/RevioCoreTests/WorkflowTests.swift`: a macOS XCTest
   harness for shared non-UI app code. No iOS test target existed.
@@ -122,11 +122,11 @@ Knowledge is retained when exercises fail. Concept detail screens in both Learn
 and Library offer Practice Concept. No generation request occurs when starting practice.
 
 New files:
-- `Revio/Exercise.swift`: typed exercise content decoding, source/concept listing,
+- `Revio/Features/Practice/Exercise.swift`: typed exercise content decoding, source/concept listing,
   detail retrieval, filters and guarded generation retry.
-- `Revio/PracticeSessionModel.swift`: observable in-memory responses, skips,
+- `Revio/Features/Practice/PracticeSessionModel.swift`: observable in-memory responses, skips,
   loading/errors, progress, completion, cancellation fencing and logout cleanup.
-- `Revio/PracticeViews.swift`: shared session, multiple choice, flashcard,
+- `Revio/Features/Practice/PracticeViews.swift`: shared session, multiple choice, flashcard,
   fill-in-blank, active recall, source generation recovery and completion views.
 - `Tests/RevioCoreTests/PracticeTests.swift`: mocked decoding, pagination, session,
   error recovery, generation retry, auth refresh, rate limit and logout tests.

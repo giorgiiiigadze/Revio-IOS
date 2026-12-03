@@ -21,6 +21,7 @@ struct LearningTabs: View {
                 }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }
         }
+        .environment(\.colorScheme, .dark)
     }
     @ToolbarContentBuilder private var profileButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
@@ -35,6 +36,10 @@ struct LearnView: View {
     @State private var showingSources = false
     var body: some View {
         List {
+            if let knowledge = model.knowledge, !knowledge.concepts.isEmpty {
+                HomeExercisePreview(knowledge: knowledge, auth: model.service.auth)
+                    .id(model.source?.id)
+            }
             Section("What would you like to learn?") {
                 Picker("Source type", selection: $model.type) {
                     Text("Study notes").tag(SourceType.text)
@@ -70,6 +75,8 @@ struct LearnView: View {
                 Button("View sources and recover processing") { showingSources = true }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(RevioDesign.Colors.background.ignoresSafeArea())
         .navigationTitle("Learn")
         .navigationDestination(isPresented: $showingSources) {
             APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
@@ -125,6 +132,8 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
             if let error { Text(error).foregroundStyle(.red); Button("Retry") { Task { await load(reset: retryReset) } } }
             if next != nil { Button("Load more") { Task { await load(reset: false) } }.disabled(busy) }
         }
+        .scrollContentBackground(.hidden)
+        .background(RevioDesign.Colors.background.ignoresSafeArea())
         .navigationTitle(title)
         .task { if !loaded { await load(reset: true) } }
         .refreshable { await load(reset: true) }
@@ -187,5 +196,89 @@ struct ConceptView: View {
         guard let service else { return }
         do { detail = try await service.get("concepts/\(concept.id)/"); error = nil }
         catch { self.error = learningError(error) }
+    }
+}
+
+private struct HomeExercisePreview: View {
+    let knowledge: SourceKnowledge
+    let auth: AuthService
+
+    @State private var selection: UUID?
+
+    private var selectedConcept: Concept? {
+        knowledge.concepts.first { $0.id == selection } ?? knowledge.concepts.first
+    }
+
+    var body: some View {
+        Section("Recall") {
+            TabView(selection: $selection) {
+                ForEach(knowledge.concepts) { concept in
+                    VStack(alignment: .leading) {
+                        Text(topicTitle(for: concept)).font(.caption)
+                        Text(concept.title).font(.headline)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: RevioDesign.Radius.input))
+                    .padding(.bottom, RevioDesign.Spacing.section)
+                    .tag(Optional(concept.id))
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .always))
+            .frame(height: RevioDesign.Size.recallPreviewHeight)
+        }
+        if let concept = selectedConcept {
+            RecallExercisePanel(concept: concept, topic: topicTitle(for: concept), auth: auth)
+                .id(concept.id)
+        }
+    }
+
+    private func topicTitle(for concept: Concept) -> String {
+        knowledge.topics.first { $0.id == concept.topic }?.title ?? "Concept"
+    }
+}
+
+private struct RecallExercisePanel: View {
+    let concept: Concept
+    let topic: String
+    let auth: AuthService
+
+    @State private var exercises: [Exercise] = []
+    @State private var loading = true
+    @State private var error: String?
+    @State private var retry = 0
+
+    var body: some View {
+        Section(topic) {
+            Text(exercises.first?.question ?? concept.title).font(.headline)
+            if loading {
+                ProgressView("Loading exercises…")
+            } else if let error {
+                Text(error)
+                Button("Retry") { retry += 1 }
+            } else if exercises.isEmpty {
+                Text("No exercises available yet.")
+            } else {
+                ForEach(Array(Set(exercises.map(\.exercise_type))).sorted(), id: \.self) { type in
+                    Label(type.replacingOccurrences(of: "_", with: " ").capitalized, systemImage: "rectangle.on.rectangle")
+                }
+                NavigationLink("Start recall") {
+                    PracticeSessionView(auth: auth, target: .concept(concept.id))
+                }
+            }
+        }
+        .task(id: retry) {
+            loading = true
+            exercises = []
+            error = nil
+            defer { if !Task.isCancelled { loading = false } }
+            do {
+                let result = try await ExerciseService(auth: auth).exercises(.concept(concept.id))
+                try Task.checkCancellation()
+                exercises = result
+            } catch {
+                if !Task.isCancelled { self.error = learningError(error) }
+            }
+        }
     }
 }

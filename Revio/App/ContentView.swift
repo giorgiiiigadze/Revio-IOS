@@ -60,38 +60,9 @@ struct ContentView: View {
                 NavigationStack {
                     Group {
                         if registering {
-                            Form {
-                                Section("Create account") {
-                                    TextField("Email", text: $email)
-                                        .keyboardType(.emailAddress)
-                                        .textContentType(.username)
-                                        .textInputAutocapitalization(.never)
-                                        .autocorrectionDisabled()
-                                    SecureField("Password", text: $password)
-                                        .textContentType(.newPassword)
-                                    TextField("First name (optional)", text: $firstName)
-                                    TextField("Last name (optional)", text: $lastName)
-                                    Button("Register") {
-                                        perform {
-                                            let service = try api()
-                                            let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                                            try await service.register(email: address, password: password,
-                                                                       firstName: firstName, lastName: lastName)
-                                            registering = false
-                                            password = ""
-                                            message = "Account created. Sign in to continue."
-                                        }
-                                    }
-                                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-                                    Button("Already have an account? Sign in") {
-                                        registering = false
-                                        message = nil
-                                    }
-                                }
-                                if busy { ProgressView() }
-                                if let message { Section { Text(message) } }
-                            }
-                            .navigationTitle("Create account")
+                            RegisterView(email: $email, password: $password, firstName: $firstName,
+                                         lastName: $lastName, busy: busy, message: message,
+                                         register: register, signIn: { registering = false; message = nil })
                         } else {
                             SignInView(email: $email, password: $password, busy: busy, message: $message,
                                        signIn: signIn, signUp: { registering = true; message = nil })
@@ -114,6 +85,18 @@ struct ContentView: View {
             } catch {
                 message = error.localizedDescription
             }
+        }
+    }
+
+    private func register() {
+        perform {
+            let service = try api()
+            let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+            try await service.register(email: address, password: password,
+                                       firstName: firstName, lastName: lastName)
+            registering = false
+            password = ""
+            message = "Account created. Sign in to continue."
         }
     }
 

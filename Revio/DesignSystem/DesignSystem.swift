@@ -35,6 +35,7 @@ enum RevioDesign {
         static let buttonMinHeight: CGFloat = 48
         static let buttonDepth: CGFloat = 4
         static let contentMaxWidth: CGFloat = 420
+        static let recallPreviewHeight: CGFloat = 240
         static let providerIcon: CGFloat = 22
     }
 
@@ -131,5 +132,31 @@ struct AuthProviderPlaceholder: View {
 private struct AuthProviderPlaceholderStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+    }
+}
+
+struct AuthProviderOptions: View {
+    var body: some View {
+        VStack(spacing: RevioDesign.Spacing.small) {
+            HStack(spacing: RevioDesign.Spacing.medium) {
+                AuthProviderPlaceholder(provider: .google)
+                AuthProviderPlaceholder(provider: .apple)
+            }
+            HStack(spacing: RevioDesign.Spacing.medium) {
+                dividerLine
+                Text("OR")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(RevioDesign.Colors.textSecondary)
+                    .fixedSize()
+                dividerLine
+            }
+        }
+    }
+
+    private var dividerLine: some View {
+        Rectangle()
+            .fill(RevioDesign.Colors.border)
+            .frame(height: RevioDesign.Border.standard)
+            .accessibilityHidden(true)
     }
 }
