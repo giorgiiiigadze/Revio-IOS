@@ -9,8 +9,9 @@ enum RevioDesign {
         static let textSecondary = Color.secondary
         static let border = Color("ControlBorder")
         static let focus = Color.primary
-        static let action = Color.primary
-        static let onAction = Color(uiColor: .systemBackground)
+        static let action = Color.white
+        static let actionEdge = Color(white: 179.0 / 255.0)
+        static let onAction = Color.black
     }
 
     enum Typography {
@@ -32,6 +33,7 @@ enum RevioDesign {
     enum Size {
         static let controlMinHeight: CGFloat = 44
         static let buttonMinHeight: CGFloat = 48
+        static let buttonDepth: CGFloat = 4
         static let contentMaxWidth: CGFloat = 420
         static let providerIcon: CGFloat = 22
     }
@@ -71,14 +73,26 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let depth = RevioDesign.Size.buttonDepth
+        let isPressed = isEnabled && configuration.isPressed
+
+        return configuration.label
             .font(font)
             .foregroundStyle(isEnabled ? RevioDesign.Colors.onAction : RevioDesign.Colors.textSecondary)
             .padding(.horizontal, RevioDesign.Spacing.large)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
             .background(isEnabled ? RevioDesign.Colors.action : RevioDesign.Colors.surface, in: Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .offset(y: isPressed ? depth : 0)
+            .background {
+                if isEnabled {
+                    Capsule()
+                        .fill(RevioDesign.Colors.actionEdge)
+                        .offset(y: depth)
+                }
+            }
+            .padding(.bottom, depth)
+            .contentShape(Rectangle())
     }
 }
 
