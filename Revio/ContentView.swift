@@ -1,7 +1,17 @@
 import SwiftUI
 
 struct ContentView: View {
-    @AppStorage("apiBaseURL") private var server = "http://localhost:8000"
+    @AppStorage("apiBaseURL") private var savedServer = ""
+
+    private var server: String {
+        if let configured = Bundle.main.object(forInfoDictionaryKey: "RevioAPIOrigin") as? String,
+           Self.originURL(configured) != nil {
+            return configured
+        }
+        if Self.originURL(savedServer) != nil { return savedServer }
+        return "http://localhost:8000"
+    }
+
     @State private var service: AuthService?
     @State private var user: AuthUser?
     @State private var email = ""
@@ -48,67 +58,85 @@ struct ContentView: View {
                 }
             } else {
                 NavigationStack {
-                    Form {
-                        Section("Test server") {
-                            TextField("Server URL", text: $server)
-                                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            Text("Simulator: http://localhost:8000. On iPhone, use your Mac’s local network address.").font(.footnote)
-                        }
-                        Section(registering ? "Create account" : "Sign in") {
-                            TextField("Email", text: $email)
-                                .keyboardType(.emailAddress).textContentType(.username)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            SecureField("Password", text: $password)
-                                .textContentType(registering ? .newPassword : .password)
-                            if registering {
-                                TextField("First name (optional)", text: $firstName)
-                                TextField("Last name (optional)", text: $lastName)
-                            }
-                            Button(registering ? "Register" : "Sign in") {
-                                perform {
-                                    let service = try api()
-                                    let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                                    if registering {
-                                        try await service.register(email: address, password: password, firstName: firstName, lastName: lastName)
+                    Group {
+                        if registering {
+                            Form {
+                                Section("Create account") {
+                                    TextField("Email", text: $email)
+                                        .keyboardType(.emailAddress)
+                                        .textContentType(.username)
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                    SecureField("Password", text: $password)
+                                        .textContentType(.newPassword)
+                                    TextField("First name (optional)", text: $firstName)
+                                    TextField("Last name (optional)", text: $lastName)
+                                    Button("Register") {
+                                        perform {
+                                            let service = try api()
+                                            let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                                            try await service.register(email: address, password: password,
+                                                                       firstName: firstName, lastName: lastName)
+                                            registering = false
+                                            password = ""
+                                            message = "Account created. Sign in to continue."
+                                        }
+                                    }
+                                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                                    Button("Already have an account? Sign in") {
                                         registering = false
-                                        password = ""
-                                        message = "Account created. Sign in to test authentication."
-                                    } else {
-                                        try await service.login(email: address, password: password)
-                                        self.user = try await service.me()
-                                        password = ""
+                                        message = nil
                                     }
                                 }
-                            }.disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-                            Button(registering ? "Already have an account? Sign in" : "Create an account") {
-                                registering.toggle(); message = nil
+                                if busy { ProgressView() }
+                                if let message { Section { Text(message) } }
                             }
+                            .navigationTitle("Create account")
+                        } else {
+                            SignInView(email: $email, password: $password, busy: busy, message: $message,
+                                       signIn: signIn, signUp: { registering = true; message = nil })
                         }
-                        if busy { ProgressView() }
-                        if let message { Section { Text(message) } }
                     }
-                    .navigationTitle("Revio")
                 }
             }
         }
         .onChange(of: service?.hasSession) { _, hasSession in
             if hasSession == false { showingProfile = false; user = nil }
         }
-        .disabled(busy)
+        .disabled(busy && (registering || user != nil))
         .task {
-            perform {
+            do {
                 let service = try api()
-                if service.hasSession { self.user = try await service.me() }
+                // An empty session needs no loading state that would disable initial input focus.
+                if service.hasSession {
+                    perform { self.user = try await service.me() }
+                }
+            } catch {
+                message = error.localizedDescription
             }
         }
     }
 
-    private func api() throws -> AuthService {
-        let address = server.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func signIn() {
+        perform {
+            let service = try api()
+            try await service.login(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            self.user = try await service.me()
+            password = ""
+        }
+    }
+
+    private static func originURL(_ value: String) -> URL? {
+        let address = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-              url.path.isEmpty || url.path == "/" else {
-            throw APIError(status: 0, message: "Enter a server origin such as http://localhost:8000, without an API path.")
+              url.path.isEmpty || url.path == "/" else { return nil }
+        return url
+    }
+
+    private func api() throws -> AuthService {
+        guard let url = Self.originURL(server) else {
+            throw APIError(status: 0, message: "Enter a valid Revio server address.")
         }
         if let service, service.baseURL == url { return service }
         let service = AuthService(baseURL: url)

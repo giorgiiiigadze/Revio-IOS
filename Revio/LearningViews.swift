@@ -32,6 +32,7 @@ struct LearningTabs: View {
 
 struct LearnView: View {
     @Bindable var model: LearnModel
+    @State private var showingSources = false
     var body: some View {
         List {
             Section("What would you like to learn?") {
@@ -66,20 +67,23 @@ struct LearnView: View {
                 }
             }
             Section("Previous sources") {
-                NavigationLink("View sources and recover processing") {
-                    APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
-                        Button {
-                            Task { await model.recover(source) }
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text(source.title.isEmpty ? "Untitled source" : source.title)
-                                Text(source.status.rawValue).font(.caption)
-                            }
-                        }.disabled(model.busy)
-                    }
-                }
+                Button("View sources and recover processing") { showingSources = true }
             }
-        }.navigationTitle("Learn")
+        }
+        .navigationTitle("Learn")
+        .navigationDestination(isPresented: $showingSources) {
+            APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
+                Button {
+                    showingSources = false
+                    Task { await model.recover(source) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(source.title.isEmpty ? "Untitled source" : source.title)
+                        Text(source.status.rawValue).font(.caption)
+                    }
+                }.disabled(model.busy)
+            }
+        }
     }
 }
 
@@ -112,12 +116,13 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
     @State private var busy = false
     @State private var loaded = false
     @State private var error: String?
+    @State private var retryReset = true
     var body: some View {
         List {
             ForEach(items) { item in row(item) }
             if busy { ProgressView("Loading…") }
             if loaded && items.isEmpty && error == nil { Text("Nothing here yet. Generate knowledge in Learn.") }
-            if let error { Text(error).foregroundStyle(.red); Button("Retry") { Task { await load(reset: !loaded) } } }
+            if let error { Text(error).foregroundStyle(.red); Button("Retry") { Task { await load(reset: retryReset) } } }
             if next != nil { Button("Load more") { Task { await load(reset: false) } }.disabled(busy) }
         }
         .navigationTitle(title)
@@ -135,7 +140,10 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
                 items += page.results.filter { item in !items.contains { $0.id == item.id } }
             }
             next = nextPath; loaded = true
-        } catch { self.error = learningError(error) }
+        } catch {
+            retryReset = reset
+            self.error = learningError(error)
+        }
     }
 }
 

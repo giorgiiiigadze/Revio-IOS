@@ -1,0 +1,121 @@
+import SwiftUI
+
+/// Shared visual values. Prefer native SwiftUI metrics unless Revio needs a custom treatment.
+enum RevioDesign {
+    enum Colors {
+        static let background = Color("AuthBackground")
+        static let surface = Color("AuthSurface")
+        static let textPrimary = Color.primary
+        static let textSecondary = Color.secondary
+        static let border = Color("ControlBorder")
+        static let focus = Color.primary
+        static let action = Color.primary
+        static let onAction = Color(uiColor: .systemBackground)
+    }
+
+    enum Typography {
+        static let authTitle = Font.custom("Sansation-Bold", size: 26, relativeTo: .title2)
+        static let authAction = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
+        static let authLink = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
+        static let authPrompt = Font.custom("Sansation-Regular", size: 17, relativeTo: .body)
+    }
+
+    enum Spacing {
+        static let small: CGFloat = 8
+        static let medium: CGFloat = 12
+        static let large: CGFloat = 24
+        static let section: CGFloat = 32
+        static let authTitleBottom: CGFloat = 4
+        static let authFooter: CGFloat = 20
+    }
+
+    enum Size {
+        static let controlMinHeight: CGFloat = 44
+        static let buttonMinHeight: CGFloat = 48
+        static let contentMaxWidth: CGFloat = 420
+        static let providerIcon: CGFloat = 22
+    }
+
+    enum Radius {
+        static let input: CGFloat = 8
+    }
+
+    enum Border {
+        static let standard: CGFloat = 1
+        static let focused: CGFloat = 2
+    }
+}
+
+struct RevioInputStyle: ViewModifier {
+    let focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.body)
+            .padding(.horizontal, RevioDesign.Spacing.medium)
+            .padding(.vertical, RevioDesign.Spacing.small)
+            .frame(minHeight: RevioDesign.Size.controlMinHeight)
+            .background(RevioDesign.Colors.background)
+            .clipShape(.rect(cornerRadius: RevioDesign.Radius.input))
+            .overlay {
+                RoundedRectangle(cornerRadius: RevioDesign.Radius.input)
+                    .strokeBorder(focused ? RevioDesign.Colors.focus : RevioDesign.Colors.border,
+                                  lineWidth: focused ? RevioDesign.Border.focused : RevioDesign.Border.standard)
+            }
+    }
+}
+
+struct RevioPrimaryButtonStyle: ButtonStyle {
+    var font: Font = .body.weight(.semibold)
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(font)
+            .foregroundStyle(isEnabled ? RevioDesign.Colors.onAction : RevioDesign.Colors.textSecondary)
+            .padding(.horizontal, RevioDesign.Spacing.large)
+            .padding(.vertical, RevioDesign.Spacing.small)
+            .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
+            .background(isEnabled ? RevioDesign.Colors.action : RevioDesign.Colors.surface, in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Visual placeholders only; provider authentication will be connected separately.
+struct AuthProviderPlaceholder: View {
+    enum Provider { case google, apple }
+    let provider: Provider
+
+    var body: some View {
+        Button {} label: {
+            Group {
+                if provider == .apple {
+                    Image(systemName: "apple.logo")
+                        .font(.title2)
+                } else {
+                    Image("GoogleMark")
+                        .renderingMode(.original)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: RevioDesign.Size.providerIcon, height: RevioDesign.Size.providerIcon)
+                }
+            }
+            .foregroundStyle(RevioDesign.Colors.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
+            .overlay(Capsule().strokeBorder(RevioDesign.Colors.border, lineWidth: RevioDesign.Border.standard))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(AuthProviderPlaceholderStyle())
+        .disabled(true)
+        .accessibilityLabel(provider == .apple ? "Sign in with Apple" : "Sign in with Google")
+        .accessibilityHint("Coming soon")
+    }
+}
+
+/// Preserve provider artwork colors while the placeholder remains disabled to interaction.
+private struct AuthProviderPlaceholderStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+    }
+}

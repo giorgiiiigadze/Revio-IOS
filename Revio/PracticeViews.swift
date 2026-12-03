@@ -36,6 +36,7 @@ struct SourcePracticeView: View {
 struct PracticeSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: PracticeSessionModel
+    @State private var confirmingDiscard = false
     init(auth: AuthService, target: PracticeTarget) {
         _model = State(initialValue: PracticeSessionModel(service: ExerciseService(auth: auth), target: target))
     }
@@ -73,10 +74,25 @@ struct PracticeSessionView: View {
         }
         .navigationTitle("Practice")
         .navigationBarBackButtonHidden()
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { model.clear(); dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", action: close) } }
+        .alert("Discard this practice session?", isPresented: $confirmingDiscard) {
+            Button("Keep practicing", role: .cancel) {}
+            Button("Discard session", role: .destructive) { dismiss() }
+        } message: {
+            Text("Your answers and progress in this session will be lost.")
+        }
         .task { await model.load() }
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { model.clear(); dismiss() } }
         .onDisappear { model.clear() }
+    }
+
+    private func close() {
+        let hasProgress = model.index > 0 || !model.answer.isEmpty
+        if hasProgress && !model.isCompleted {
+            confirmingDiscard = true
+        } else {
+            dismiss()
+        }
     }
 }
 struct MultipleChoiceExerciseView: View {

@@ -12,10 +12,12 @@ source .venv/bin/activate
 python manage.py runserver
 ```
 
-The app defaults to `http://localhost:8000`. Enter only the origin, without `/api`.
-For an iPhone, use your Mac's LAN address, run Django on `0.0.0.0:8000`, and add
-that address to Django's allowed hosts. Allow local network access when prompted.
-Use HTTPS for a hosted server.
+The simulator defaults to `http://localhost:8000`. For physical devices or hosted
+builds, set the user-defined build setting `REVIO_API_ORIGIN` on the Revio target.
+Use an origin without `/api`, such as `http://192.168.1.10:8000` for local
+development or an HTTPS origin for a hosted server. For local device testing, run
+Django on `0.0.0.0:8000`, add your Mac's LAN address to Django's allowed hosts,
+and allow local network access when prompted.
 
 ## Workflow
 
