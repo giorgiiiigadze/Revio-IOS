@@ -1,22 +1,37 @@
 import Foundation
 import Observation
 
+enum SessionLaunch: Equatable {
+    case practice(PracticeTarget), recall(RecallScope), resume(UUID)
+}
+
 @MainActor @Observable
 final class PracticeSessionModel {
     let service: ExerciseService
-    let target: PracticeTarget
-    private(set) var exercises: [Exercise] = []
+    let launch: SessionLaunch
+    private var api: PracticeService { PracticeService(auth: service.auth) }
+    private(set) var session: PracticeSession?
     private(set) var index = 0
-    private(set) var responses: [UUID: String] = [:]
-    private(set) var skipped = Set<UUID>()
+    private(set) var result: SessionResult?
     var answer = ""
     private(set) var isLoading = false
-    private(set) var isCompleted = false
     private(set) var error: String?
+    private(set) var needsRecovery = false
+    private(set) var feedback: ExerciseAttempt?
+    private var submission: UUID?
+    private var submittedPayload: [String: String]?
+    private let recallRequest = UUID()
     private var revision = 0
     @ObservationIgnored private var logoutObserver: NSObjectProtocol?
     init(service: ExerciseService, target: PracticeTarget) {
-        self.service = service; self.target = target
+        self.service = service; launch = .practice(target)
+        observeLogout()
+    }
+    init(auth: AuthService, launch: SessionLaunch) {
+        service = ExerciseService(auth: auth); self.launch = launch
+        observeLogout()
+    }
+    private func observeLogout() {
         logoutObserver = NotificationCenter.default.addObserver(forName: .revioSessionCleared, object: nil, queue: nil) { [weak self] notification in
             MainActor.assumeIsolated {
                 guard let self, let auth = notification.object as? AuthService, auth === self.service.auth else { return }
@@ -25,40 +40,193 @@ final class PracticeSessionModel {
         }
     }
     deinit { if let logoutObserver { NotificationCenter.default.removeObserver(logoutObserver) } }
-    var current: Exercise? { exercises.indices.contains(index) ? exercises[index] : nil }
-    var progress: Double { exercises.isEmpty ? 0 : Double(index) / Double(exercises.count) }
+    var exercises: [Exercise] { session?.exercises.map(\.exercise) ?? [] }
+    var row: PracticeSessionExercise? { session?.exercises.indices.contains(index) == true ? session?.exercises[index] : nil }
+    var current: Exercise? { row?.exercise }
+    var isCompleted: Bool { result?.status == "completed" }
+    var isAbandoned: Bool { session?.status == "abandoned" || result?.status == "abandoned" }
+    var progress: Double {
+        guard let session, session.total_exercises > 0 else { return 0 }
+        return Double(session.answered_exercises + session.skipped_exercises) / Double(session.total_exercises)
+    }
+    var pending: Bool { row?.attempt.map { ["pending", "processing"].contains($0.evaluation_status) } ?? false }
+    var failed: Bool { row?.attempt?.evaluation_status == "failed" }
+    var inputLocked: Bool { isLoading || feedback != nil || needsRecovery || row?.attempt != nil || submittedPayload != nil }
+    var canRetrySubmission: Bool { !isLoading && !needsRecovery && submittedPayload != nil && row?.attempt == nil && feedback == nil }
     var canContinue: Bool {
-        guard let current else { return false }
+        guard let current, !inputLocked else { return false }
         switch current.content {
         case .multipleChoice(let options): return options.contains { $0.id == answer }
         case .fillInBlank, .activeRecall: return !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         default: return false
         }
     }
+    var readyToComplete: Bool { session?.status == "in_progress" && session?.exercises.allSatisfy(\.resolved) == true && feedback == nil }
+
     func load() async {
         guard !isLoading, service.auth.hasSession else { return }
-        clear(); isLoading = true
+        if session != nil { await recover(); return }
+        isLoading = true; error = nil
         let version = revision
-        defer { if revision == version { isLoading = false } }
+        defer { if version == revision { isLoading = false } }
         do {
-            let fetched = try await service.exercises(target)
-            try Task.checkCancellation()
-            guard revision == version, service.auth.hasSession else { return }
-            exercises = fetched
-        } catch {
-            guard revision == version, service.auth.hasSession, !Task.isCancelled else { return }
-            self.error = learningError(error)
+            let fetched: PracticeSession
+            switch launch {
+            case .resume(let id): fetched = try await api.session(id)
+            case .recall(let scope):
+                let key = scope.key
+                guard service.auth.practiceCreationKeys.insert(key).inserted else {
+                    throw APIError(status: 409, message: "A recall session is being opened. Please try again shortly.")
+                }
+                defer { service.auth.practiceCreationKeys.remove(key) }
+                let history = try await api.history()
+                if let existing = history.first(where: { $0.session_type == "recall" && $0.scope_type == scope.scope && $0.scope_id == scope.id }) {
+                    fetched = try await api.session(existing.id)
+                    service.auth.pendingRecallRequests.removeValue(forKey: key)
+                } else {
+                    let request = service.auth.pendingRecallRequests[key] ?? recallRequest
+                    service.auth.pendingRecallRequests[key] = request
+                    do {
+                        fetched = try await RecallService(auth: service.auth).create(scope, request: request)
+                        service.auth.pendingRecallRequests.removeValue(forKey: key)
+                    } catch {
+                        if let api = error as? APIError, (400..<500).contains(api.status) { service.auth.pendingRecallRequests.removeValue(forKey: key) }
+                        throw error
+                    }
+                }
+            case .practice(let target):
+                let key = "\(target.scope):\(target.id)"
+                guard service.auth.practiceCreationKeys.insert(key).inserted else {
+                    throw APIError(status: 409, message: "A session is being opened. Please try again shortly.")
+                }
+                defer { service.auth.practiceCreationKeys.remove(key) }
+                let history = try await api.history()
+                if let existing = history.first(where: { $0.session_type == "practice" && $0.scope_type == target.scope && $0.scope_id == target.id }) {
+                    fetched = try await api.session(existing.id)
+                    service.auth.uncertainPracticeScopes.remove(key)
+                } else {
+                    guard !service.auth.uncertainPracticeScopes.contains(key) else {
+                        throw APIError(status: 0, message: "The previous session request is still uncertain. Check saved sessions again before starting another.")
+                    }
+                    // Practice creation has no backend idempotency key. Never automatically repeat an uncertain POST.
+                    service.auth.uncertainPracticeScopes.insert(key)
+                    do {
+                        fetched = try await api.create(target)
+                        service.auth.uncertainPracticeScopes.remove(key)
+                    } catch {
+                        if let api = error as? APIError, (400..<500).contains(api.status) { service.auth.uncertainPracticeScopes.remove(key) }
+                        throw error
+                    }
+                }
+            }
+            guard version == revision, service.auth.hasSession, !Task.isCancelled else { return }
+            apply(fetched, preserveCurrent: false)
+        } catch { report(error, version: version) }
+    }
+    private func apply(_ fetched: PracticeSession, preserveCurrent: Bool) {
+        let previous = preserveCurrent ? current?.id : nil
+        session = fetched; result = fetched.results
+        if let previous, let position = fetched.exercises.firstIndex(where: { $0.id == previous && $0.skipped_at == nil }) {
+            index = position
+        } else { index = fetched.exercises.firstIndex { !$0.resolved } ?? fetched.exercises.count }
+        if let attempt = row?.attempt {
+            submission = attempt.submission_id; submittedPayload = attempt.submitted_answer
+            answer = attempt.submitted_answer["text"] ?? attempt.submitted_answer["option_id"] ?? ""
+            feedback = attempt.completed ? attempt : nil
+        } else { feedback = nil }
+        needsRecovery = false
+        if let status = row?.attempt?.evaluation_status, !["pending", "processing", "failed", "completed"].contains(status) {
+            needsRecovery = true
+            error = "This evaluation status is not supported. Refresh the saved session or check backend compatibility."
         }
     }
-    func advance(skip: Bool = false) {
-        guard let current, skip || canContinue else { return }
-        if skip { skipped.insert(current.id) } else { responses[current.id] = answer }
-        answer = ""; index += 1
-        isCompleted = index == exercises.count
+    func recover() async {
+        guard !isLoading, let session, service.auth.hasSession else { return }
+        isLoading = true; error = nil
+        let version = revision
+        defer { if version == revision { isLoading = false } }
+        do {
+            let fetched = try await api.session(session.id)
+            guard version == revision, service.auth.hasSession else { return }
+            apply(fetched, preserveCurrent: true)
+        } catch { report(error, version: version) }
+    }
+    func submit(rating: FlashcardRating? = nil, retryFailed: Bool = false) async {
+        guard !isLoading, !needsRecovery, feedback == nil, let session, session.status == "in_progress", let current else { return }
+        if pending && !retryFailed { return }
+        if failed && !retryFailed { return }
+        guard submittedPayload != nil || canContinue || (rating != nil && row?.revealed_at != nil) else { return }
+        let payload = submittedPayload ?? (rating.map { ["rating": $0.rawValue] } ?? [current.exercise_type == "multiple_choice" ? "option_id" : "text": answer])
+        submission = submission ?? UUID(); submittedPayload = payload
+        let id = submission!, version = revision
+        isLoading = true; error = nil
+        defer { if version == revision { isLoading = false } }
+        do {
+            _ = try await api.answer(session.id, exercise: current.id, submission: id, payload: payload, retry: retryFailed)
+            let fetched = try await api.session(session.id)
+            guard version == revision, service.auth.hasSession else { return }
+            apply(fetched, preserveCurrent: true)
+        } catch {
+            guard version == revision, service.auth.hasSession else { return }
+            // A response can be lost after the answer was saved. Reconcile before allowing any retry.
+            needsRecovery = true
+            do {
+                let fetched = try await api.session(session.id)
+                guard version == revision, service.auth.hasSession else { return }
+                apply(fetched, preserveCurrent: true)
+                if row?.attempt == nil, let validation = error as? APIError, [400, 422].contains(validation.status) {
+                    // A verified rejection created no attempt. Keep the draft editable so validation can be corrected.
+                    submission = nil; submittedPayload = nil
+                }
+                if feedback == nil && !failed && !pending { report(error, version: version) }
+            } catch { report(error, version: version) }
+        }
+    }
+    func reveal() async { await action("reveal") }
+    func skip() async {
+        guard row?.attempt == nil, submittedPayload == nil, !needsRecovery else { return }
+        await action("skip")
+    }
+    private func action(_ name: String) async {
+        guard !isLoading, let session, session.status == "in_progress", let current else { return }
+        isLoading = true; error = nil
+        let version = revision
+        defer { if version == revision { isLoading = false } }
+        do {
+            try await api.action(session.id, name, exercise: current.id)
+            let fetched = try await api.session(session.id)
+            guard version == revision, service.auth.hasSession else { return }
+            if name == "skip" { resetInput() }
+            apply(fetched, preserveCurrent: name == "reveal")
+        } catch {
+            guard version == revision, service.auth.hasSession else { return }
+            needsRecovery = true; report(error, version: version)
+        }
+    }
+    func continueAfterFeedback() {
+        guard !isLoading, feedback?.completed == true else { return }
+        resetInput()
+        index = session?.exercises.firstIndex { !$0.resolved } ?? exercises.count
+    }
+    private func resetInput() { answer = ""; submission = nil; submittedPayload = nil; feedback = nil; error = nil }
+    func finish(abandon: Bool = false) async {
+        guard !isLoading, let session, abandon || readyToComplete else { return }
+        isLoading = true; error = nil
+        let version = revision
+        defer { if version == revision { isLoading = false } }
+        do {
+            let result = try await api.finalize(session.id, abandon: abandon)
+            guard version == revision, service.auth.hasSession else { return }
+            self.result = result
+            NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
+        } catch { report(error, version: version) }
+    }
+    private func report(_ error: Error, version: Int) {
+        guard revision == version, service.auth.hasSession, !Task.isCancelled else { return }
+        self.error = learningError(error)
     }
     func clear() {
-        revision += 1
-        exercises = []; responses = [:]; skipped = []; index = 0; answer = ""
-        error = nil; isCompleted = false; isLoading = false
+        revision += 1; session = nil; result = nil; index = 0; resetInput()
+        needsRecovery = false; isLoading = false
     }
 }

@@ -3,6 +3,10 @@ import SwiftUI
 /// Shared visual values. Prefer native SwiftUI metrics unless Revio needs a custom treatment.
 enum RevioDesign {
     enum Colors {
+        static let success = Color.green
+        static let warning = Color.orange
+        static let error = Color.red
+        static let neutral = Color.secondary
         static let background = Color("AuthBackground")
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary

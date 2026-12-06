@@ -47,10 +47,15 @@ struct Exercise: Decodable, Identifiable {
 }
 
 enum PracticeTarget: Equatable {
-    case source(UUID), concept(UUID)
-    var path: String {
+    case source(UUID), subject(UUID), topic(UUID), concept(UUID)
+    var scope: String {
+        switch self { case .source: return "source"; case .subject: return "subject"; case .topic: return "topic"; case .concept: return "concept" }
+    }
+    var id: UUID { switch self { case .source(let id), .subject(let id), .topic(let id), .concept(let id): return id } }
+    var path: String? {
         switch self {
         case .source(let id): return "sources/\(id.uuidString.lowercased())/exercises/"
+        case .subject, .topic: return nil
         case .concept(let id): return "concepts/\(id.uuidString.lowercased())/exercises/"
         }
     }
@@ -59,10 +64,13 @@ enum PracticeTarget: Equatable {
 struct ExerciseService {
     let auth: AuthService
     func exercises(_ target: PracticeTarget, type: String? = nil, difficulty: String? = nil) async throws -> [Exercise] {
+        guard let resourcePath = target.path else {
+            throw APIError(status: 0, message: "Open a persistent practice session for subject or topic practice.")
+        }
         var components = URLComponents()
         components.queryItems = [type.map { URLQueryItem(name: "exercise_type", value: $0) },
                                  difficulty.map { URLQueryItem(name: "difficulty", value: $0) }].compactMap { $0 }
-        var path: String? = target.path + (components.percentEncodedQuery.map { "?" + $0 } ?? "")
+        var path: String? = resourcePath + (components.percentEncodedQuery.map { "?" + $0 } ?? "")
         var result: [Exercise] = [], visited = Set<String>(), ids = Set<UUID>()
         let knowledge = KnowledgeService(auth: auth)
         while let current = path {

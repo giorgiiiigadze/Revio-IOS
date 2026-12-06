@@ -37,30 +37,20 @@ final class PracticeTests: XCTestCase {
             XCTAssertTrue(request.url!.path.contains("/concepts/"))
             return (200, "{\"count\":2,\"next\":null,\"results\":[\(self.row("active_recall", "{}")),\(self.row("flashcard", "{}"))]}")
         }
-        let model = PracticeSessionModel(service: service, target: .concept(id))
-        await model.load()
-        XCTAssertEqual(model.exercises.count, 2)
-        model.answer = " \n"; model.advance(); XCTAssertEqual(model.index, 0)
-        model.answer = "Explanation"; model.advance()
-        XCTAssertEqual(model.responses.count, 1); XCTAssertEqual(model.progress, 0.5)
-        XCTAssertFalse(model.canContinue)
-        model.advance(skip: true)
-        XCTAssertTrue(model.isCompleted); XCTAssertEqual(model.skipped.count, 1)
-        auth.clear(); XCTAssertTrue(model.responses.isEmpty); XCTAssertEqual(model.progress, 0)
-        await model.load(); XCTAssertTrue(model.exercises.isEmpty)
     }
     func testPaginationFailureAndRecovery() async throws {
         let (auth, _) = try await WorkflowTests().make()
-        let model = PracticeSessionModel(service: ExerciseService(auth: auth), target: .source(UUID()))
+        let service = ExerciseService(auth: auth)
         var calls = 0
         Stub.handler = { _ in
             calls += 1
             if calls == 2 { throw URLError(.networkConnectionLost) }
             return (200, "{\"count\":2,\"next\":\"\(auth.baseURL)/api/sources/?page=2\",\"results\":[\(self.row("active_recall", "{}"))]}")
         }
-        await model.load(); XCTAssertNotNil(model.error); XCTAssertTrue(model.exercises.isEmpty)
+        do { _ = try await service.exercises(.source(UUID())); XCTFail() } catch {}
         Stub.handler = { _ in (200, #"{"count":0,"next":null,"results":[]}"#) }
-        await model.load(); XCTAssertNil(model.error); XCTAssertFalse(model.isCompleted)
+        let result = try await service.exercises(.source(UUID()))
+        XCTAssertTrue(result.isEmpty)
     }
     func testGenerationRetryChecksStatusAndDoesNotReprocessKnowledge() async throws {
         let (auth, _) = try await WorkflowTests().make()

@@ -192,3 +192,118 @@ checks. Redis-backed DRF throttles were checked across independent processes, an
 production configuration was verified to reject a missing REDIS_URL. No live AI
 requests or existing application-data writes were made. Full signed-in UI, production
 load and crash-recovery storage reconciliation remain manual checks.
+
+## Step 4: persistent practice and recall scheduling
+
+This section supersedes the temporary session behavior described in Step 3.
+Django selects and orders exercises, evaluates answers, computes results, and
+schedules recalls. No scoring, AI calls, retention calculations, or FSRS algorithm
+runs in the app.
+
+- `PracticeAPI.swift` contains typed session assignments, attempts, reference answers,
+  results and authenticated services. `PracticeSessionModel.swift` manages the shared
+  practice/recall state machine, resumption, immutable submission IDs/payloads,
+  timeout reconciliation, pending/failed evaluations, reveal, skip and finalization.
+- `PracticeViews.swift` extends the existing exercise container and input views with
+  Check → Feedback → Continue, real flashcard reveals/self-assessments, saved-session
+  closing, explicit abandonment and backend completion results. Semantic feedback
+  colors and existing brand buttons/surfaces come from `DesignSystem.swift`.
+- `Features/Recall/RecallService.swift`, `RecallModels.swift`, and `RecallViews.swift`
+  provide Home, Schedule, subject recall actions, concept state/history, calendar
+  counts, selected-date workloads and historical completions. Existing Learn,
+  Library, source recovery and concept navigation are reused.
+- `AuthService.swift` supports nested JSON request bodies through the existing JWT
+  refresh flow and shares per-scope session creation guards. Logout clears learning
+  models, creation guards and pending request IDs. `Package.swift` includes the new
+  core files and excludes SwiftUI views from macOS tests.
+
+Integrated routes, verified against the adjacent Django repository:
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| POST / GET | `/api/practice/sessions/` | Create scoped practice / paginated history |
+| GET | `/api/practice/sessions/{id}/` | Resume or reconcile saved state |
+| POST | `/api/practice/sessions/{id}/answer/` | Nested answer, submission UUID, explicit `retry_failed` |
+| POST | `/api/practice/sessions/{id}/reveal/`, `skip/` | Reveal flashcard / persist skip |
+| POST | `/api/practice/sessions/{id}/complete/`, `abandon/` | Backend results / terminate session |
+| GET | `/api/recalls/summary/`, `due/`, `upcoming/`, `schedule/` | Dashboard, paginated states and calendar counts |
+| GET | `/api/concepts/{id}/recall/`, `recall/history/` | Concept state and paginated review history |
+| POST | `/api/recalls/sessions/` | Idempotent due recall selection; shared practice engine |
+
+Practice creation accepts source, subject, topic and concept scopes. Recall creation
+accepts all, subject or concept scopes. Subject/topic exercise-list endpoints do not
+exist; those entry points create persistent sessions instead. Concept UUIDs are
+lowercased for Django path converters. Answer payloads are exactly `option_id`,
+`text`, or `rating` nested inside `answer`; flashcard values are `again`, `hard`,
+`good`, and `easy`. Flashcards have null objective scores/correctness. Completed
+session accuracy comes only from `objective_accuracy_percentage`.
+
+The app finds an active matching session before creating one and serializes creation
+per scope across screens. Answer timeouts trigger a GET before any retry; retries
+retain the original submission UUID and answer. Failed AI evaluations need an
+explicit retry. Processing evaluations are polled with GET; the explicit stalled
+recovery action relies on the backend's processing lease to prevent duplicate paid
+work. “Save and close” preserves backend progress; no answers are stored in defaults.
+
+Home and Schedule refresh after completion, foregrounding, timezone changes,
+pull-to-refresh and every 30 seconds while active. Calendar requests include the
+current `TimeZone.current.identifier` and Gregorian local date boundaries; timestamps
+are decoded as UTC instants with fractional/nonfractional ISO 8601 support. Only due
+recalls expose available actions; Django enforces eligibility again on creation.
+
+### Repeatable verification
+
+```sh
+swift test --scratch-path /tmp/revio-step4-swift
+xcodebuild -project Revio.xcodeproj -scheme Revio -sdk iphonesimulator \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/revio-step4-derived \
+  CODE_SIGNING_ALLOWED=NO build
+PYTHONDONTWRITEBYTECODE=1 '../Revio Backend/.venv/bin/python' scripts/practice_integration_check.py
+```
+
+The integration harness uses the real Django WSGI application and PostgreSQL, creates
+one disposable user with generated fixtures, seeds one **disposable** due recall,
+mocks only the active-recall evaluator, and runs `LiveLearningTests` through the real
+Swift HTTP client. It checks authentication, existing source retrieval, all four
+exercise types, actual feedback/results, session reload, recall creation/completion,
+new recall dates, summary/calendar/history, JWT refresh and logout cleanup. It removes
+the disposable user's records afterward and uses no paid AI credits. Set
+`REVIO_BACKEND_ROOT` if the backend is not at `../Revio Backend`. The live test is
+skipped in ordinary unit runs and enabled by this harness.
+
+### Contract limitations
+
+- Practice creation has no idempotency key. An uncertain POST is followed by history
+  lookup; the app refuses to blindly create another session for that scope during
+  the current login. If no session appears, check server/history before restarting
+  the login/app and trying again. Exact cross-device or crash-time creation
+  deduplication requires a backend contract change, which was not made here.
+- The calendar endpoint contains current scheduled counts only, with no historical
+  completed entries or per-day concept list. Selected-date concepts come from
+  due/upcoming states; completed rows come from actual `recall_updates` snapshots in
+  completed session results. Subject filtering of completions requires a surviving
+  current recall state; deleted concepts remain visible in unfiltered history only.
+  Old completions without recall snapshots are not invented or backfilled.
+- Pagination is bounded to 100 pages and same-origin API links. A limit or malformed
+  response reports an error rather than showing an incomplete workload as complete.
+- Automated state/network tests and the real-backend Swift lifecycle do not replace
+  a signed-in visual walkthrough on multiple iPhone sizes with keyboard, Dynamic
+  Type, VoiceOver, process termination and timezone changes. No paid live AI quality
+  check was performed. No backend code, migrations, notifications or analytics were
+  introduced.
+
+Verified on December 6, 2026: iOS Simulator Debug build succeeded with no introduced
+compiler warnings (Xcode still reports its App Intents metadata extraction notice).
+The complete Swift suite ran 40 tests: 39 passed, zero failed, and the opt-in live
+check was skipped. The separate Django/PostgreSQL lifecycle check passed with its
+live test enabled and disposable records removed. Django system checks reported no
+issues. The backend repository remained unchanged. No full manual signed-in visual
+walkthrough or paid provider-quality run is claimed.
+
+All-recall history compatibility fix: Django's compact session history currently
+serializes a missing `scope_id` as the string `"None"`, while session detail/create
+use JSON null. The iOS history decoder accepts that exact sentinel only for `all`
+scopes; malformed UUIDs on other scopes still fail validation. Regression coverage
+now includes an existing all-recall session on Home and resuming it without a second
+creation request. Verification: 40 Swift tests passed, one opt-in live test skipped;
+the expanded live Django lifecycle passed separately, and the simulator build passed.

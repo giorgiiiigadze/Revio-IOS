@@ -26,6 +26,10 @@ final class AuthService {
     let baseURL: URL
     private var tokens: AuthTokens?
     private var sessionRevision = 0
+    // Shared across all learning screens to serialize session creation per scope.
+    var practiceCreationKeys = Set<String>()
+    var uncertainPracticeScopes = Set<String>()
+    var pendingRecallRequests: [String: UUID] = [:]
     private let account: String
     private var refreshTask: Task<Void, Error>?
     private let session: URLSession
@@ -105,11 +109,12 @@ final class AuthService {
         refreshTask?.cancel()
         refreshTask = nil
         tokens = nil
+        practiceCreationKeys = []; uncertainPracticeScopes = []; pendingRecallRequests = [:]
         SecItemDelete(Self.query(account: account) as CFDictionary)
         NotificationCenter.default.post(name: .revioSessionCleared, object: self)
     }
 
-    func authenticatedData(_ path: String, method: String = "GET", body: [String: String]? = nil,
+    func authenticatedData(_ path: String, method: String = "GET", body: [String: Any]? = nil,
                            timeout: TimeInterval = 30) async throws -> Data {
         let previousAccess = tokens?.access
         guard previousAccess != nil else { throw APIError(status: 401, message: "Please sign in.") }
@@ -126,14 +131,14 @@ final class AuthService {
         }
     }
 
-    private func request(_ path: String, method: String = "POST", body: [String: String]? = nil,
+    private func request(_ path: String, method: String = "POST", body: [String: Any]? = nil,
                          access: String? = nil, apiRoot: Bool = false, timeout: TimeInterval = 20) async throws -> Data {
         var request = URLRequest(url: URL(string: (apiRoot ? "api/" : "api/auth/") + path, relativeTo: baseURL.appendingPathComponent("/"))!)
         request.httpMethod = method
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
-            request.httpBody = try JSONEncoder().encode(body)
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let access { request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }

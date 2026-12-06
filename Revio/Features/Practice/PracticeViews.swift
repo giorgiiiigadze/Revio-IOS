@@ -35,83 +35,149 @@ struct SourcePracticeView: View {
 
 struct PracticeSessionView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: PracticeSessionModel
-    @State private var confirmingDiscard = false
+    @State private var confirmingAbandon = false
     init(auth: AuthService, target: PracticeTarget) {
-        _model = State(initialValue: PracticeSessionModel(service: ExerciseService(auth: auth), target: target))
+        _model = State(initialValue: PracticeSessionModel(auth: auth, launch: .practice(target)))
+    }
+    init(auth: AuthService, launch: SessionLaunch) {
+        _model = State(initialValue: PracticeSessionModel(auth: auth, launch: launch))
     }
     var body: some View {
         @Bindable var model = model
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                if model.isLoading { ProgressView("Loading all exercises…") }
-                else if let error = model.error {
-                    Text(error)
-                    Button("Retry loading exercises") { Task { await model.load() } }
-                } else if model.isCompleted {
-                    PracticeCompletionView(answered: model.responses.count, skipped: model.skipped.count, total: model.exercises.count) { dismiss() }
-                } else if let exercise = model.current {
-                    ProgressView(value: model.progress)
-                    Text("Exercise \(model.index + 1) of \(model.exercises.count)")
-                    Text(exercise.exercise_type.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
-                    Text(exercise.question).font(.title2)
-                    switch exercise.content {
-                    case .multipleChoice(let options): MultipleChoiceExerciseView(options: options, answer: $model.answer)
-                    case .flashcard: FlashcardExerciseView()
-                    case .fillInBlank(let sentence): FillInBlankExerciseView(sentence: sentence, answer: $model.answer)
-                    case .activeRecall: ActiveRecallExerciseView(answer: $model.answer)
-                    case .unsupported: Text("This exercise type is not supported yet. You can skip it.")
-                    case .invalid: Text("This exercise has invalid content. You can skip it.")
-                    }
-                    Button("Continue") { model.advance() }.buttonStyle(.borderedProminent).disabled(!model.canContinue)
-                    Button("Skip exercise") { model.advance(skip: true) }
-                    Text("Responses stay in this session only and are not graded.").font(.footnote)
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.large) {
+                if let result = model.result, model.isCompleted {
+                    PracticeCompletionView(result: result) { dismiss() }
+                } else if model.isAbandoned {
+                    Text("This session was ended. Your recorded answers are saved.")
+                    Button("Return") { dismiss() }
                 } else {
-                    Text("No exercises are available yet.")
-                    Button("Check again") { Task { await model.load() } }
+                    if let exercise = model.current {
+                        ProgressView(value: model.progress)
+                        Text("Exercise \(model.index + 1) of \(model.exercises.count)").font(.subheadline)
+                        Text(exercise.exercise_type.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
+                        Text(exercise.question).font(.title2)
+                        exerciseContent(exercise)
+                        if let feedback = model.feedback {
+                            ExerciseFeedbackView(attempt: feedback)
+                            Button("Continue") { model.continueAfterFeedback() }.buttonStyle(RevioPrimaryButtonStyle())
+                        } else if model.pending {
+                            ProgressView("Your answer is being evaluated…")
+                            Button("Check evaluation") { Task { await model.recover() } }
+                            Button("Recover stalled evaluation") { Task { await model.submit(retryFailed: true) } }
+                            Text("The server will only restart an evaluation after its processing lease expires.").font(.footnote)
+                        } else if model.failed {
+                            Text("Evaluation could not finish. Your answer is saved and has not been marked incorrect.")
+                            Button("Retry saved evaluation") { Task { await model.submit(retryFailed: true) } }
+                        } else if model.needsRecovery {
+                            Text("Check the saved session before continuing.")
+                            Button("Recover session") { Task { await model.recover() } }
+                        } else {
+                            if model.canRetrySubmission {
+                                Button("Retry saved answer") { Task { await model.submit() } }.buttonStyle(RevioPrimaryButtonStyle())
+                            } else if exercise.exercise_type != "flashcard" {
+                                Button("Check answer") { Task { await model.submit() } }
+                                    .buttonStyle(RevioPrimaryButtonStyle()).disabled(!model.canContinue)
+                            }
+                            Button("Skip exercise") { Task { await model.skip() } }
+                                .disabled(model.inputLocked)
+                        }
+                    } else if model.readyToComplete {
+                        Text("All exercises are resolved. Finish to save your results and schedule recalls.")
+                        Button("Finish session") { Task { await model.finish() } }.buttonStyle(RevioPrimaryButtonStyle())
+                    } else if model.session == nil && !model.isLoading {
+                        Button("Open or recover session") { Task { await model.load() } }
+                    }
+                    if let error = model.error {
+                        Text(error).foregroundStyle(RevioDesign.Colors.error)
+                        if model.session != nil { Button("Refresh saved session") { Task { await model.recover() } } }
+                    }
+                    if model.isLoading { ProgressView("Saving or retrieving learning progress…") }
                 }
             }.padding()
+                .disabled(model.isLoading)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(RevioDesign.Colors.background.ignoresSafeArea())
         .navigationTitle("Practice")
         .navigationBarBackButtonHidden()
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", action: close) } }
-        .alert("Discard this practice session?", isPresented: $confirmingDiscard) {
-            Button("Keep practicing", role: .cancel) {}
-            Button("Discard session", role: .destructive) { dismiss() }
-        } message: {
-            Text("Your answers and progress in this session will be lost.")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Save and close", systemImage: "xmark") { dismiss() }.disabled(model.isLoading) }
+            ToolbarItem(placement: .secondaryAction) {
+                if model.session != nil && !model.isCompleted && !model.isAbandoned {
+                    Button("End session", role: .destructive) { confirmingAbandon = true }.disabled(model.isLoading || model.pending)
+                }
+            }
         }
+        .confirmationDialog("End this session?", isPresented: $confirmingAbandon) {
+            Button("End session", role: .destructive) { Task { await model.finish(abandon: true) } }
+        } message: { Text("Recorded answers remain saved. This session will no longer accept answers.") }
         .task { await model.load() }
-        .onChange(of: model.service.auth.hasSession) { _, active in if !active { model.clear(); dismiss() } }
-        .onDisappear { model.clear() }
+        .task(id: model.pending) {
+            while model.pending && !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                await model.recover()
+                if model.error != nil { return }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active && model.session != nil { Task { await model.recover() } } }
+        .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
     }
-
-    private func close() {
-        let hasProgress = model.index > 0 || !model.answer.isEmpty
-        if hasProgress && !model.isCompleted {
-            confirmingDiscard = true
-        } else {
-            dismiss()
+    @ViewBuilder private func exerciseContent(_ exercise: Exercise) -> some View {
+        @Bindable var model = model
+        switch exercise.content {
+        case .multipleChoice(let options):
+            MultipleChoiceExerciseView(options: options, answer: $model.answer, correctOption: model.feedback?.correct_answer?.option_id)
+                .disabled(model.inputLocked)
+        case .flashcard:
+            FlashcardExerciseView(answer: model.row?.correct_answer?.displayText, explanation: model.row?.explanation,
+                revealed: model.row?.revealed_at != nil, busy: model.isLoading || model.inputLocked,
+                reveal: { Task { await model.reveal() } }, rate: { rating in Task { await model.submit(rating: rating) } })
+        case .fillInBlank(let sentence): FillInBlankExerciseView(sentence: sentence, answer: $model.answer).disabled(model.inputLocked)
+        case .activeRecall: ActiveRecallExerciseView(answer: $model.answer).disabled(model.inputLocked)
+        case .unsupported, .invalid: Text("This exercise cannot be displayed. You can skip it.")
         }
     }
 }
 struct MultipleChoiceExerciseView: View {
     let options: [ExerciseOption]
     @Binding var answer: String
+    var correctOption: String? = nil
     var body: some View {
         ForEach(options) { option in
             Button { answer = option.id } label: {
-                HStack { Image(systemName: answer == option.id ? "largecircle.fill.circle" : "circle"); Text(option.text); Spacer() }
-                    .padding()
+                HStack {
+                    Image(systemName: correctOption == option.id ? "checkmark.circle.fill" : answer == option.id ? "largecircle.fill.circle" : "circle")
+                    Text(option.text); Spacer()
+                }.padding()
+                    .foregroundStyle(correctOption == option.id ? RevioDesign.Colors.success : correctOption != nil && answer == option.id ? RevioDesign.Colors.error : RevioDesign.Colors.textPrimary)
             }.buttonStyle(.bordered)
                 .accessibilityAddTraits(answer == option.id ? .isSelected : [])
+                .accessibilityValue(correctOption == option.id ? "Correct option" : correctOption != nil && answer == option.id ? "Your incorrect selection" : "")
         }
     }
 }
 struct FlashcardExerciseView: View {
+    let answer: String?
+    let explanation: String?
+    let revealed: Bool
+    let busy: Bool
+    let reveal: () -> Void
+    let rate: (FlashcardRating) -> Void
     var body: some View {
-        VStack { Text("Think through your answer."); Text("Answer reveals are not available yet. Skip this card to continue.") }
-            .padding().frame(maxWidth: .infinity).background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+            Text("Try to recall the answer before revealing it.")
+            if revealed {
+                if let answer { Text(answer).font(.headline) }
+                if let explanation { Text(explanation) }
+                Text("How easily did you remember? This is your self-assessment.").font(.subheadline)
+                ForEach(FlashcardRating.allCases, id: \.self) { rating in
+                    Button(rating.rawValue.capitalized) { rate(rating) }.buttonStyle(.bordered).disabled(busy)
+                }
+            } else { Button("Reveal answer", action: reveal).buttonStyle(RevioPrimaryButtonStyle()).disabled(busy) }
+        }
     }
 }
 struct FillInBlankExerciseView: View {
@@ -126,19 +192,56 @@ struct ActiveRecallExerciseView: View {
     @Binding var answer: String
     var body: some View {
         Text("Explain in your own words.")
-        TextEditor(text: $answer).frame(minHeight: 180).border(.secondary)
-            .accessibilityLabel("Your explanation")
+        TextField("Your explanation", text: $answer, axis: .vertical).lineLimit(4...12).textFieldStyle(.roundedBorder)
+    }
+}
+struct ExerciseFeedbackView: View {
+    let attempt: ExerciseAttempt
+    private var color: Color {
+        if attempt.evaluation_method == "self_assessment" { return RevioDesign.Colors.neutral }
+        if attempt.assessment == "partially_correct" { return RevioDesign.Colors.warning }
+        return attempt.is_correct == true ? RevioDesign.Colors.success : RevioDesign.Colors.error
+    }
+    private var title: String {
+        if attempt.evaluation_method == "self_assessment" { return "Self-assessment saved" }
+        if attempt.assessment == "partially_correct" { return "Partially correct — keep building" }
+        return attempt.is_correct == true ? "Correct — well done" : "Let's review this together"
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+            Text(title).font(.headline).foregroundStyle(color)
+            Text(attempt.feedback)
+            if let reference = attempt.correct_answer?.displayText { Text("Reference answer: \(reference)") }
+            if let explanation = attempt.explanation, explanation != attempt.feedback { Text(explanation) }
+            if let missing = attempt.missing_key_points, !missing.isEmpty { Text("To include: " + missing.joined(separator: "; ")) }
+            if let misconceptions = attempt.misconceptions, !misconceptions.isEmpty { Text(misconceptions.joined(separator: "\n")) }
+        }
+        .padding().frame(maxWidth: .infinity, alignment: .leading)
+        .background(RevioDesign.Colors.surface, in: RoundedRectangle(cornerRadius: RevioDesign.Radius.input))
+        .accessibilityElement(children: .combine)
     }
 }
 struct PracticeCompletionView: View {
-    let answered: Int
-    let skipped: Int
-    let total: Int
+    let result: SessionResult
     let done: () -> Void
     var body: some View {
         Text("Session complete").font(.title)
-        Text("Answered: \(answered)\nSkipped: \(skipped)\nTotal presented: \(total)")
-        Text("This was a temporary practice session. Answers were not evaluated or saved as learning progress.")
-        Button("Return") { done() }.buttonStyle(.borderedProminent)
+        Text("Total: \(result.total_exercises) · Answered: \(result.answered_exercises) · Skipped: \(result.skipped_exercises)")
+        Text("Correct: \(result.correct_answers) · Partial: \(result.partially_correct_answers) · Incorrect: \(result.incorrect_answers)")
+        if let accuracy = result.objective_accuracy_percentage {
+            Text("Objective accuracy: \(accuracy.formatted(.number.precision(.fractionLength(0...2))))%")
+        } else { Text("No objective accuracy is available for this session.") }
+        if let score = result.average_objective_score { Text("Average objective score: \(score.formatted(.number.precision(.fractionLength(0...4))))") }
+        Text("Session time: \(Duration.seconds(result.duration_seconds).formatted(.time(pattern: .minuteSecond)))")
+        ForEach(FlashcardRating.allCases, id: \.self) { rating in
+            if let count = result.flashcard_ratings[rating.rawValue], count > 0 { Text("\(rating.rawValue.capitalized): \(count) self-assessments") }
+        }
+        if let updates = result.recall_updates, !updates.isEmpty {
+            Text("Future recalls have been automatically scheduled.")
+            ForEach(updates) { update in
+                VStack(alignment: .leading) { Text(update.concept_title); Text(update.next_review_at, format: .dateTime.month().day().hour().minute()).font(.subheadline) }
+            }
+        } else { Text("No recall dates changed in this session.") }
+        Button("Return", action: done).buttonStyle(RevioPrimaryButtonStyle())
     }
 }

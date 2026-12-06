@@ -1,0 +1,187 @@
+import Foundation
+
+/// Dates stay as instants; calendar queries use local day strings separately.
+enum LearningJSON {
+    static func decoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = formatter.date(from: text) { return date }
+            formatter.formatOptions = [.withInternetDateTime]
+            guard let date = formatter.date(from: text) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid timestamp"))
+            }
+            return date
+        }
+        return decoder
+    }
+}
+struct ReferenceAnswer: Decodable {
+    let option_id: String?
+    let text: String?
+    let accepted_answers: [String]?
+    let reference_answer: String?
+    let key_points: [String]?
+    var displayText: String? { text ?? reference_answer ?? accepted_answers?.joined(separator: ", ") }
+}
+enum FlashcardRating: String, CaseIterable { case again, hard, good, easy }
+struct ExerciseAttempt: Decodable, Identifiable {
+    let attempt_id: UUID
+    var id: UUID { attempt_id }
+    let submission_id: UUID
+    let exercise_id: UUID
+    let submitted_answer: [String: String]
+    let evaluation_status: String
+    let evaluation_method: String
+    let is_correct: Bool?
+    let score: Double?
+    let feedback: String
+    let assessment: String?
+    let correct_answer: ReferenceAnswer?
+    let explanation: String?
+    let missing_key_points: [String]?
+    let demonstrated_key_points: [String]?
+    let misconceptions: [String]?
+    var completed: Bool { evaluation_status == "completed" }
+}
+struct PracticeSessionExercise: Decodable, Identifiable {
+    let exercise: Exercise
+    var id: UUID { exercise.id }
+    let position: Int
+    let skipped_at: Date?
+    let revealed_at: Date?
+    let attempt: ExerciseAttempt?
+    let correct_answer: ReferenceAnswer?
+    let explanation: String?
+    var resolved: Bool { skipped_at != nil || attempt?.completed == true }
+    enum CodingKeys: String, CodingKey { case position, skipped_at, revealed_at, attempt, correct_answer, explanation }
+    init(from decoder: Decoder) throws {
+        exercise = try Exercise(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        position = try c.decode(Int.self, forKey: .position)
+        skipped_at = try c.decodeIfPresent(Date.self, forKey: .skipped_at)
+        revealed_at = try c.decodeIfPresent(Date.self, forKey: .revealed_at)
+        attempt = try c.decodeIfPresent(ExerciseAttempt.self, forKey: .attempt)
+        correct_answer = try c.decodeIfPresent(ReferenceAnswer.self, forKey: .correct_answer)
+        explanation = try c.decodeIfPresent(String.self, forKey: .explanation)
+    }
+}
+struct RecallUpdate: Decodable, Identifiable {
+    let concept_id: UUID
+    var id: UUID { concept_id }
+    let concept_title: String
+    let next_review_at: Date
+}
+struct SessionResult: Decodable {
+    let session_id: UUID
+    let status: String
+    let total_exercises: Int
+    let answered_exercises: Int
+    let skipped_exercises: Int
+    let objective_answer_count: Int
+    let correct_answers: Int
+    let partially_correct_answers: Int
+    let incorrect_answers: Int
+    let objective_accuracy_percentage: Double?
+    let average_objective_score: Double?
+    let flashcard_ratings: [String: Int]
+    let completed_at: Date
+    let duration_seconds: Double
+    let recall_updates: [RecallUpdate]?
+    let recall_skips: [RecallSkip]?
+}
+struct RecallSkip: Decodable { let concept_id: UUID; let reason: String }
+struct PracticeSession: Decodable, Identifiable {
+    let id: UUID
+    let scope_type: String
+    let scope_id: UUID?
+    let session_type: String
+    let status: String
+    let total_exercises: Int
+    let answered_exercises: Int
+    let skipped_exercises: Int
+    let exercises: [PracticeSessionExercise]
+    let results: SessionResult?
+    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status, total_exercises, answered_exercises, skipped_exercises, exercises, results }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        scope_type = try c.decode(String.self, forKey: .scope_type)
+        scope_id = try c.decodeIfPresent(UUID.self, forKey: .scope_id)
+        session_type = try c.decode(String.self, forKey: .session_type)
+        status = try c.decode(String.self, forKey: .status)
+        total_exercises = try c.decode(Int.self, forKey: .total_exercises)
+        answered_exercises = try c.decode(Int.self, forKey: .answered_exercises)
+        skipped_exercises = try c.decode(Int.self, forKey: .skipped_exercises)
+        exercises = try c.decode([PracticeSessionExercise].self, forKey: .exercises).sorted { $0.position < $1.position }
+        // The backend uses {} for results until finalization.
+        if status == "in_progress" { results = nil } else { results = try c.decode(SessionResult.self, forKey: .results) }
+        guard Set(exercises.map(\.id)).count == exercises.count,
+              Set(exercises.map(\.position)).count == exercises.count,
+              exercises.count == total_exercises else {
+            throw DecodingError.dataCorruptedError(forKey: .exercises, in: c, debugDescription: "Invalid assignments")
+        }
+    }
+}
+struct SessionHistory: Decodable, Identifiable {
+    let id: UUID
+    let scope_type: String
+    let scope_id: UUID?
+    let session_type: String
+    let status: String
+    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        scope_type = try c.decode(String.self, forKey: .scope_type)
+        session_type = try c.decode(String.self, forKey: .session_type)
+        status = try c.decode(String.self, forKey: .status)
+        // Django's compact history uses str(scope_id): an all-recall scope becomes
+        // the literal "None". Detail/create correctly return JSON null instead.
+        if scope_type == "all", try c.decodeIfPresent(String.self, forKey: .scope_id) == "None" {
+            scope_id = nil
+        } else {
+            scope_id = try c.decodeIfPresent(UUID.self, forKey: .scope_id)
+        }
+    }
+}
+@MainActor
+struct PracticeService {
+    let auth: AuthService
+    func read<T: Decodable>(_ path: String) async throws -> T {
+        try LearningJSON.decoder().decode(T.self, from: await auth.authenticatedData(path))
+    }
+    func post<T: Decodable>(_ path: String, _ body: [String: Any] = [:], timeout: TimeInterval = 30) async throws -> T {
+        try LearningJSON.decoder().decode(T.self, from: await auth.authenticatedData(path, method: "POST", body: body, timeout: timeout))
+    }
+    func history() async throws -> [SessionHistory] {
+        try await pages("practice/sessions/?status=in_progress")
+    }
+    func pages<T: Decodable>(_ path: String) async throws -> [T] {
+        var next: String? = path, visited = Set<String>(), result: [T] = []
+        while let path = next {
+            guard visited.count < 100, visited.insert(path).inserted else { throw URLError(.badServerResponse) }
+            let page: Page<[T]> = try await read(path)
+            result += page.results
+            next = try page.next.map(KnowledgeService(auth: auth).nextPath)
+        }
+        return result
+    }
+    func session(_ id: UUID) async throws -> PracticeSession { try await read("practice/sessions/\(id)/") }
+    func create(_ target: PracticeTarget) async throws -> PracticeSession {
+        try await post("practice/sessions/", ["scope_type": target.scope, "scope_id": target.id.uuidString])
+    }
+    func answer(_ session: UUID, exercise: UUID, submission: UUID, payload: [String: String], retry: Bool) async throws -> ExerciseAttempt {
+        try await post("practice/sessions/\(session)/answer/", ["exercise_id": exercise.uuidString,
+            "submission_id": submission.uuidString, "answer": payload, "retry_failed": retry], timeout: 180)
+    }
+    func action(_ session: UUID, _ action: String, exercise: UUID) async throws {
+        _ = try await auth.authenticatedData("practice/sessions/\(session)/\(action)/", method: "POST", body: ["exercise_id": exercise.uuidString])
+    }
+    func finalize(_ session: UUID, abandon: Bool = false) async throws -> SessionResult {
+        try await post("practice/sessions/\(session)/\(abandon ? "abandon" : "complete")/")
+    }
+}
+extension Notification.Name { static let revioLearningChanged = Notification.Name("Revio.LearningChanged") }
