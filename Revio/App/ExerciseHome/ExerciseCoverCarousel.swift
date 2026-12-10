@@ -87,10 +87,15 @@ struct ExerciseCoverCarousel: View {
             .ignoresSafeArea()
     )
     .sheet(item: $detail) { exercise in
-        Text(exercise.exercise.question)
-            .padding(24)
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+        ScrollView {
+            Text(exercise.exercise.question)
+                .font(.custom("Sansation-Regular", size: 17, relativeTo: .body))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(24)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.hidden)
     }
     .preferredColorScheme(.dark)
 }

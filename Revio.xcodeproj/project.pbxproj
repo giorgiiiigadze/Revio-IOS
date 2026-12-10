@@ -12,6 +12,7 @@
 		A10000000000000000000032 /* ExerciseDetailsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* ExerciseDetailsCard.swift */; };
 		A10000000000000000000033 /* ExerciseSubjectBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* ExerciseSubjectBadge.swift */; };
 		A10000000000000000000034 /* HomeExercise.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* HomeExercise.swift */; };
+		A10000000000000000000035 /* ReviewExerciseContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* ReviewExerciseContainer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,14 +22,16 @@
 		A10000000000000000000022 /* ExerciseDetailsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseDetailsCard.swift; sourceTree = "<group>"; };
 		A10000000000000000000023 /* ExerciseSubjectBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseSubjectBadge.swift; sourceTree = "<group>"; };
 		A10000000000000000000024 /* HomeExercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeExercise.swift; sourceTree = "<group>"; };
+		A10000000000000000000025 /* ReviewExerciseContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReviewExerciseContainer.swift; path = Revio/DesignSystem/ReviewExerciseContainer.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
 		A10000000000000000000001 /* Exceptions for "Revio" folder in "Revio" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				App/ExerciseHome/ExerciseCoverCarousel.swift,
+				DesignSystem/ReviewExerciseContainer.swift,
 				App/ExerciseHome/ExerciseCover.swift,
+				App/ExerciseHome/ExerciseCoverCarousel.swift,
 				App/ExerciseHome/ExerciseDetailsCard.swift,
 				App/ExerciseHome/ExerciseSubjectBadge.swift,
 				App/ExerciseHome/HomeExercise.swift,
@@ -63,6 +66,7 @@
 		31AA7D5930BEF376007FF6AD = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000025 /* ReviewExerciseContainer.swift */,
 				31AA7D6430BEF376007FF6AD /* Revio */,
 				A10000000000000000000010 /* ExerciseHome */,
 				31AA7D6330BEF376007FF6AD /* Products */,
@@ -164,6 +168,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000035 /* ReviewExerciseContainer.swift in Sources */,
 				A10000000000000000000030 /* ExerciseCoverCarousel.swift in Sources */,
 				A10000000000000000000031 /* ExerciseCover.swift in Sources */,
 				A10000000000000000000032 /* ExerciseDetailsCard.swift in Sources */,

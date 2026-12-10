@@ -86,18 +86,18 @@ struct ExerciseHomeView: View {
                 .padding(.bottom, 16)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .sheet(item: $detailExercise) { exercise in
             ScrollView {
                 Text(exercise.exercise.question)
-                    .font(.body)
+                    .font(.custom("Sansation-Regular", size: 17, relativeTo: .body))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(24)
             }
             .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            .presentationDragIndicator(.hidden)
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -195,7 +195,7 @@ private extension Array {
 }
 
 #if DEBUG
-#Preview("Exercise Home") {
+#Preview("Exercise Home — Dark") {
     TabView {
         NavigationStack { ExerciseHomeView(samples: homePreviewExercises) }
             .tabItem { Label("Home", systemImage: "house") }
@@ -205,5 +205,19 @@ private extension Array {
     }
     .preferredColorScheme(.dark)
     .tint(.white)
+}
+#endif
+
+#if DEBUG
+#Preview("Exercise Home — Light") {
+    TabView {
+        NavigationStack { ExerciseHomeView(samples: homePreviewExercises) }
+            .tabItem { Label("Home", systemImage: "house") }
+        Color.clear.tabItem { Label("Learn", systemImage: "pencil") }
+        Color.clear.tabItem { Label("Library", systemImage: "books.vertical") }
+        Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
+    }
+    .preferredColorScheme(.light)
+    .tint(.black)
 }
 #endif

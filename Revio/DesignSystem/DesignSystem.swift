@@ -8,7 +8,7 @@ enum RevioDesign {
         static let error = Color.red
         static let neutral = Color.secondary
         static let background = Color("AuthBackground")
-        static let tabPageBackground = Color(.sRGB, white: 20.0 / 255.0, opacity: 1)
+        static let tabPageBackground = Color("TabPageBackground")
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary
         static let textSecondary = Color.secondary
@@ -98,6 +98,14 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
                     : AnyShapeStyle(RevioDesign.Colors.surface),
                 in: Capsule()
             )
+            .overlay {
+                if premium && isEnabled {
+                    RevioButtonShine()
+                        .clipShape(Capsule())
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             .offset(y: isPressed ? depth : 0)
             .background {
                 if isEnabled {
@@ -212,4 +220,46 @@ enum RevioPremiumStyle {
         startPoint: .leading,
         endPoint: .trailing
     )
+}
+
+
+private struct RevioButtonShine: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var progress: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { geometry in
+            if !reduceMotion && scenePhase == .active {
+                Rectangle()
+                    .fill(LinearGradient(
+                        colors: [.clear, .white.opacity(0.4), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ))
+                    .frame(width: 64, height: geometry.size.height * 3)
+                    .rotationEffect(.degrees(20))
+                    .position(
+                        x: geometry.size.width * progress,
+                        y: geometry.size.height / 2
+                    )
+            }
+        }
+        .task(id: reduceMotion || scenePhase != .active) {
+            guard !reduceMotion, scenePhase == .active else { return }
+            do {
+                try await Task.sleep(for: .seconds(1.5))
+                while !Task.isCancelled {
+                    var reset = Transaction()
+                    reset.disablesAnimations = true
+                    withTransaction(reset) { progress = -1 }
+                    try await Task.sleep(for: .milliseconds(40))
+                    withAnimation(.easeInOut(duration: 0.55)) { progress = 2 }
+                    try await Task.sleep(for: .seconds(4))
+                }
+            } catch {
+                // SwiftUI cancels the task when the button leaves the screen.
+            }
+        }
+    }
 }

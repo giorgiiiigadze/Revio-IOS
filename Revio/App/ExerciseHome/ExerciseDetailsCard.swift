@@ -87,7 +87,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 // MARK: - Colors
 
 private enum HomePalette {
-    static let surface = Color(white: 0.17)
+    static let surface = Color("HomeStepSurface")
 
     static let border = Color(
         red: 179.0 / 255,
@@ -108,7 +108,7 @@ private enum HomePalette {
                     .padding()
             }
             .padding(.horizontal, 21)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .frame(
                 maxWidth: .infinity,
                 maxHeight: .infinity

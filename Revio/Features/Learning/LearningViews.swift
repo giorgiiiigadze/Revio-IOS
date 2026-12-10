@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct LearningTabs: View {
+    @Environment(\.colorScheme) private var colorScheme
     let auth: AuthService
     let firstName: String
     let showProfile: () -> Void
@@ -38,8 +39,7 @@ struct LearningTabs: View {
             }
                 .tabItem { Label("Schedule", systemImage: "calendar") }
         }
-        .tint(.white)
-        .preferredColorScheme(.dark)
+        .tint(colorScheme == .dark ? .white : .black)
     }
     @ToolbarContentBuilder private var profileButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
