@@ -2,17 +2,22 @@ import SwiftUI
 
 struct LearningTabs: View {
     let auth: AuthService
+    let firstName: String
     let showProfile: () -> Void
     @State private var learn: LearnModel
-    init(auth: AuthService, showProfile: @escaping () -> Void) {
+    init(auth: AuthService, firstName: String, showProfile: @escaping () -> Void) {
         self.auth = auth
+        self.firstName = firstName
         self.showProfile = showProfile
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
     }
     var body: some View {
         TabView {
-            NavigationStack { RecallHomeView(auth: auth).toolbar { profileButton } }
-                .tabItem { Label("Home", systemImage: "house") }
+            NavigationStack {
+                ExerciseHomeView(auth: auth, libraryRevision: learn.revision,
+                                 firstName: firstName, showProfile: showProfile)
+            }
+            .tabItem { Label("Home", systemImage: "house") }
             NavigationStack { LearnView(model: learn).toolbar { profileButton } }
                 .tabItem { Label("Learn", systemImage: "pencil") }
             NavigationStack {
@@ -22,9 +27,18 @@ struct LearningTabs: View {
                     }
                 }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }
-            NavigationStack { RecallScheduleView(auth: auth).toolbar { profileButton } }
+            NavigationStack {
+                RecallScheduleView(auth: auth)
+                    .toolbar {
+                        profileButton
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink("Recall overview") { RecallHomeView(auth: auth) }
+                        }
+                    }
+            }
                 .tabItem { Label("Schedule", systemImage: "calendar") }
         }
+        .tint(.white)
         .environment(\.colorScheme, .dark)
     }
     @ToolbarContentBuilder private var profileButton: some ToolbarContent {
@@ -76,7 +90,7 @@ struct LearnView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(RevioDesign.Colors.background.ignoresSafeArea())
+        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .navigationTitle("Learn")
         .navigationDestination(isPresented: $showingSources) {
             APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
@@ -133,7 +147,7 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
             if next != nil { Button("Load more") { Task { await load(reset: false) } }.disabled(busy) }
         }
         .scrollContentBackground(.hidden)
-        .background(RevioDesign.Colors.background.ignoresSafeArea())
+        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .navigationTitle(title)
         .task { if !loaded { await load(reset: true) } }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await load(reset: true) } }

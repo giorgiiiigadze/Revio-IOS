@@ -44,6 +44,13 @@ struct PracticeSessionView: View {
     init(auth: AuthService, launch: SessionLaunch) {
         _model = State(initialValue: PracticeSessionModel(auth: auth, launch: launch))
     }
+    init(auth: AuthService, exercise: Exercise, conceptExerciseCount: Int) {
+        _model = State(initialValue: PracticeSessionModel(
+            auth: auth,
+            launch: .practice(.concept(exercise.concept_id)),
+            preferredExercise: (exercise.id, min(conceptExerciseCount, 50))
+        ))
+    }
     var body: some View {
         @Bindable var model = model
         ScrollView {

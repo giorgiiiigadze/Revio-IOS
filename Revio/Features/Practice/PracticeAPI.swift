@@ -170,8 +170,10 @@ struct PracticeService {
         return result
     }
     func session(_ id: UUID) async throws -> PracticeSession { try await read("practice/sessions/\(id)/") }
-    func create(_ target: PracticeTarget) async throws -> PracticeSession {
-        try await post("practice/sessions/", ["scope_type": target.scope, "scope_id": target.id.uuidString])
+    func create(_ target: PracticeTarget, size: Int? = nil) async throws -> PracticeSession {
+        var body: [String: Any] = ["scope_type": target.scope, "scope_id": target.id.uuidString]
+        if let size { body["size"] = size }
+        return try await post("practice/sessions/", body)
     }
     func answer(_ session: UUID, exercise: UUID, submission: UUID, payload: [String: String], retry: Bool) async throws -> ExerciseAttempt {
         try await post("practice/sessions/\(session)/answer/", ["exercise_id": exercise.uuidString,

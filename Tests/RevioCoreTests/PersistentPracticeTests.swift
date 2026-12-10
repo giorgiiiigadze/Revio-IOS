@@ -60,6 +60,28 @@ final class PersistentPracticeTests: XCTestCase {
             await model.load(); XCTAssertEqual(posts, 1)
         }
     }
+    func testPracticeStartsAtSelectedExercise() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let selectedID = UUID()
+        Stub.handler = { request in
+            if request.httpMethod == "GET" {
+                return (200, self.json(["count": 0, "next": NSNull(), "results": []]))
+            }
+            XCTAssertEqual(self.body(request)["size"] as? Int, 2)
+            return (201, self.session([self.exercise(), self.exercise(position: 1, id: selectedID)]))
+        }
+
+        let model = PracticeSessionModel(
+            auth: auth,
+            launch: .practice(.concept(conceptID)),
+            preferredExercise: (selectedID, 2)
+        )
+        await model.load()
+
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.current?.id, selectedID)
+    }
+
     func testAnswersUseBackendFeedbackAndContinue() async throws {
         let (auth, _) = try await WorkflowTests().make()
         for type in ["multiple_choice", "fill_in_blank", "active_recall"] {

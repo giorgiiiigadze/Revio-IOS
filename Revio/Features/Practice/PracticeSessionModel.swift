@@ -9,6 +9,7 @@ enum SessionLaunch: Equatable {
 final class PracticeSessionModel {
     let service: ExerciseService
     let launch: SessionLaunch
+    private let preferredExercise: (id: UUID, sessionSize: Int)?
     private var api: PracticeService { PracticeService(auth: service.auth) }
     private(set) var session: PracticeSession?
     private(set) var index = 0
@@ -25,10 +26,12 @@ final class PracticeSessionModel {
     @ObservationIgnored private var logoutObserver: NSObjectProtocol?
     init(service: ExerciseService, target: PracticeTarget) {
         self.service = service; launch = .practice(target)
+        preferredExercise = nil
         observeLogout()
     }
-    init(auth: AuthService, launch: SessionLaunch) {
+    init(auth: AuthService, launch: SessionLaunch, preferredExercise: (id: UUID, sessionSize: Int)? = nil) {
         service = ExerciseService(auth: auth); self.launch = launch
+        self.preferredExercise = preferredExercise
         observeLogout()
     }
     private func observeLogout() {
@@ -111,7 +114,7 @@ final class PracticeSessionModel {
                     // Practice creation has no backend idempotency key. Never automatically repeat an uncertain POST.
                     service.auth.uncertainPracticeScopes.insert(key)
                     do {
-                        fetched = try await api.create(target)
+                        fetched = try await api.create(target, size: preferredExercise?.sessionSize)
                         service.auth.uncertainPracticeScopes.remove(key)
                     } catch {
                         if let api = error as? APIError, (400..<500).contains(api.status) { service.auth.uncertainPracticeScopes.remove(key) }
@@ -120,11 +123,16 @@ final class PracticeSessionModel {
                 }
             }
             guard version == revision, service.auth.hasSession, !Task.isCancelled else { return }
-            apply(fetched, preserveCurrent: false)
+            if let preferredExercise {
+                guard fetched.exercises.contains(where: { $0.id == preferredExercise.id && !$0.resolved }) else {
+                    throw APIError(status: 409, message: "This exercise is unavailable in the current practice session. Check saved sessions in Schedule.")
+                }
+            }
+            apply(fetched, preserveCurrent: false, startingAt: preferredExercise?.id)
         } catch { report(error, version: version) }
     }
-    private func apply(_ fetched: PracticeSession, preserveCurrent: Bool) {
-        let previous = preserveCurrent ? current?.id : nil
+    private func apply(_ fetched: PracticeSession, preserveCurrent: Bool, startingAt: UUID? = nil) {
+        let previous = preserveCurrent ? current?.id : startingAt
         session = fetched; result = fetched.results
         if let previous, let position = fetched.exercises.firstIndex(where: { $0.id == previous && $0.skipped_at == nil }) {
             index = position

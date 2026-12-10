@@ -43,8 +43,8 @@ struct RecallHomeView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden).background(RevioDesign.Colors.background.ignoresSafeArea())
-        .navigationTitle("Home")
+        .scrollContentBackground(.hidden).background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .navigationTitle("Recall overview")
         .refreshable { await model.refresh() }
         .task { await model.refresh() }
         .task {
@@ -114,7 +114,7 @@ struct RecallScheduleView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden).background(RevioDesign.Colors.background.ignoresSafeArea())
+        .scrollContentBackground(.hidden).background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .navigationTitle("Schedule")
         .task(id: model.requestKey) { await model.refresh() }
         .task {

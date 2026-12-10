@@ -8,6 +8,7 @@ enum RevioDesign {
         static let error = Color.red
         static let neutral = Color.secondary
         static let background = Color("AuthBackground")
+        static let tabPageBackground = Color(.sRGB, white: 20.0 / 255.0, opacity: 1)
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary
         static let textSecondary = Color.secondary
@@ -74,6 +75,9 @@ struct RevioInputStyle: ViewModifier {
 
 struct RevioPrimaryButtonStyle: ButtonStyle {
     var font: Font = .body.weight(.semibold)
+    var face = RevioDesign.Colors.action
+    var edge = RevioDesign.Colors.actionEdge
+    var foreground = RevioDesign.Colors.onAction
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -83,16 +87,16 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
 
         return configuration.label
             .font(font)
-            .foregroundStyle(isEnabled ? RevioDesign.Colors.onAction : RevioDesign.Colors.textSecondary)
+            .foregroundStyle(isEnabled ? foreground : RevioDesign.Colors.textSecondary)
             .padding(.horizontal, RevioDesign.Spacing.large)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
-            .background(isEnabled ? RevioDesign.Colors.action : RevioDesign.Colors.surface, in: Capsule())
+            .background(isEnabled ? face : RevioDesign.Colors.surface, in: Capsule())
             .offset(y: isPressed ? depth : 0)
             .background {
                 if isEnabled {
                     Capsule()
-                        .fill(RevioDesign.Colors.actionEdge)
+                        .fill(edge)
                         .offset(y: depth)
                 }
             }

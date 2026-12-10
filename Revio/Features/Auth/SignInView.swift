@@ -89,7 +89,8 @@ struct SignInView: View {
                     .onSubmit { submit() }
                     .modifier(RevioInputStyle(focused: focusedField == .password))
                     .accessibilityLabel("Password")
-
+                
+                // Main Button
                 Button(action: submit) {
                     Text("Sign in")
                         .opacity(busy ? 0 : 1)

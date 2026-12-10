@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct ContentView: View {
+    private enum LaunchState: Equatable {
+        case restoring
+        case failed(String)
+        case ready
+    }
+
     @AppStorage("apiBaseURL") private var savedServer = ""
 
     private var server: String {
@@ -13,6 +19,7 @@ struct ContentView: View {
     }
 
     @State private var service: AuthService?
+    @State private var launchState = LaunchState.restoring
     @State private var user: AuthUser?
     @State private var email = ""
     @State private var password = ""
@@ -25,9 +32,15 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if let user {
+            if launchState != .ready {
+                splashScreen
+            } else if let user {
                 if let service {
-                    LearningTabs(auth: service, showProfile: { showingProfile = true })
+                    LearningTabs(
+                        auth: service,
+                        firstName: user.first_name,
+                        showProfile: { showingProfile = true }
+                    )
                         .id("\(service.baseURL.absoluteString)-\(user.id)")
                         .sheet(isPresented: $showingProfile) {
                             NavigationStack {
@@ -75,15 +88,55 @@ struct ContentView: View {
             if hasSession == false { showingProfile = false; user = nil }
         }
         .disabled(busy && (registering || user != nil))
-        .task {
-            do {
-                let service = try api()
-                // An empty session needs no loading state that would disable initial input focus.
-                if service.hasSession {
-                    perform { self.user = try await service.me() }
+        .task(id: launchState) {
+            guard launchState == .restoring else { return }
+            await restoreSession()
+        }
+    }
+
+    private var splashScreen: some View {
+        VStack(spacing: RevioDesign.Spacing.large) {
+            Text("Revio")
+                .font(RevioDesign.Typography.authTitle)
+                .accessibilityAddTraits(.isHeader)
+
+            if case let .failed(reason) = launchState {
+                Text(reason)
+                    .foregroundStyle(RevioDesign.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+                Button("Try again") { launchState = .restoring }
+                    .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
+            } else {
+                ProgressView()
+                    .accessibilityLabel("Restoring session")
+            }
+        }
+        .padding(RevioDesign.Spacing.large)
+        .frame(maxWidth: RevioDesign.Size.contentMaxWidth)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { RevioDesign.Colors.background.ignoresSafeArea() }
+    }
+
+    private func restoreSession() async {
+        do {
+            let service = try api()
+            if service.hasSession {
+                do {
+                    user = try await service.me()
+                } catch let error as APIError where error.status == 401 {
+                    try Task.checkCancellation()
+                    // A 401 here means refresh failed or the refreshed token was rejected.
+                    if service.hasSession { service.clear() }
                 }
-            } catch {
-                message = error.localizedDescription
+            }
+            try Task.checkCancellation()
+            launchState = .ready
+        } catch {
+            guard !Task.isCancelled else { return }
+            if service?.hasSession == false {
+                launchState = .ready
+            } else {
+                launchState = .failed(error.localizedDescription)
             }
         }
     }
