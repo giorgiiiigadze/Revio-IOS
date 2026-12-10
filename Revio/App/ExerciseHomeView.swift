@@ -6,10 +6,10 @@ struct ExerciseHomeView: View {
     private let firstName: String
     private let showProfile: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var exercises: [HomeExercise] = []
     @State private var selectedID: UUID?
+    @State private var detailExercise: HomeExercise?
     @State private var loaded = false
     @State private var loading = false
     @State private var error: String?
@@ -44,7 +44,7 @@ struct ExerciseHomeView: View {
                     ExerciseCoverCarousel(
                         exercises: exercises,
                         selectedID: $selectedID,
-                        select: select
+                        openDetails: { detailExercise = $0 }
                     )
                     .frame(height: geometry.size.width / 0.98)
                 } else if error == nil {
@@ -88,6 +88,17 @@ struct ExerciseHomeView: View {
         }
         .foregroundStyle(.white)
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .sheet(item: $detailExercise) { exercise in
+            ScrollView {
+                Text(exercise.exercise.question)
+                    .font(.body)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -99,28 +110,32 @@ struct ExerciseHomeView: View {
                             Image(systemName: "person.fill")
                         }
                     }
-                    .frame(width: 24, height: 24)
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular.interactive(), in: Circle())
                 }
-                .buttonBorderShape(.circle)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Profile")
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Notifications", systemImage: "bell.fill") {}
                     .labelStyle(.iconOnly)
             }
         }
         .task(id: libraryRevision) { await refresh() }
+        .task {
+            guard auth != nil else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) }
+                catch { return }
+                if scenePhase == .active { await refresh() }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
             Task { await refresh() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refresh() } }
-        }
-    }
-
-    private func select(_ id: UUID) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
-            selectedID = id
         }
     }
 
@@ -130,6 +145,7 @@ struct ExerciseHomeView: View {
         defer { loading = false }
         do {
             let sources: [SourceMaterial] = try await PracticeService(auth: auth).pages("sources/")
+            let dueConcepts = Set(try await RecallService(auth: auth).due().map(\.concept_id))
             let service = ExerciseService(auth: auth)
             var catalog: [HomeExercise] = []
             var seen = Set<UUID>()
@@ -141,14 +157,25 @@ struct ExerciseHomeView: View {
                     default: break
                     }
                     if seen.insert(exercise.id).inserted {
-                        catalog.append(HomeExercise(exercise: exercise, sourceTitle: source.title.isEmpty ? "Practice" : source.title))
+                        catalog.append(HomeExercise(exercise: exercise, sourceTitle: source.title.isEmpty ? "Practice" : source.title, isAvailableNow: dueConcepts.contains(exercise.concept_id)))
                     }
                 }
             }
             try Task.checkCancellation()
             guard auth.hasSession else { return }
             let previousIndex = selectedIndex
-            exercises = catalog
+            // Alternate badges while preserving each badge's exercise order.
+            var badgePositions: [String: Int] = [:]
+            let ranked = catalog.enumerated().map { index, item in
+                let badge = item.sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                let position = badgePositions[badge, default: 0]
+                badgePositions[badge] = position + 1
+                return (item: item, position: position, originalIndex: index)
+            }
+            exercises = ranked.sorted {
+                if $0.position == $1.position { return $0.originalIndex < $1.originalIndex }
+                return $0.position < $1.position
+            }.map(\.item)
             if !exercises.contains(where: { $0.id == selectedID }) {
                 selectedID = exercises[safe: min(previousIndex, exercises.count - 1)]?.id
             }

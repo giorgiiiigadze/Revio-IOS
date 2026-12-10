@@ -4,7 +4,7 @@ struct ExerciseCoverCarousel: View {
 
     let exercises: [HomeExercise]
     @Binding var selectedID: UUID?
-    let select: (UUID) -> Void
+    let openDetails: (HomeExercise) -> Void
 
     private let spacing: CGFloat = 4
     private let peekRatio: CGFloat = 0.12
@@ -28,16 +28,16 @@ struct ExerciseCoverCarousel: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: spacing) {
                     ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
-                        Button {
-                            select(exercise.id)
-                        } label: {
-                            ExerciseCover(
-                                subject: exercise.sourceTitle,
-                                position: index + 1,
-                                count: exercises.count
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        ExerciseCover(
+                            subject: exercise.sourceTitle,
+                            position: index + 1,
+                            count: exercises.count,
+                            isAvailableNow: exercise.isAvailableNow
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 40))
+                        .onTapGesture { openDetails(exercise) }
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { openDetails(exercise) }
                         .accessibilityLabel(exercise.exercise.question)
                         .accessibilityAddTraits(exercise.id == selectedID ? .isSelected : [])
                         .frame(width: cardWidth, height: cardHeight)
@@ -69,6 +69,7 @@ struct ExerciseCoverCarousel: View {
             .scrollPosition(id: $selectedID, anchor: .center)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+
         }
         .aspectRatio(0.98, contentMode: .fit)
     }
@@ -77,15 +78,20 @@ struct ExerciseCoverCarousel: View {
 #if DEBUG
 #Preview("Exercise Cover Carousel") {
     @Previewable @State var selectedID = homePreviewExercises.dropFirst().first?.id
+    @Previewable @State var detail: HomeExercise?
 
-    ExerciseCoverCarousel(exercises: homePreviewExercises, selectedID: $selectedID) { id in
-        withAnimation { selectedID = id }
-    }
+    ExerciseCoverCarousel(exercises: homePreviewExercises, selectedID: $selectedID) { detail = $0 }
     .frame(maxHeight: .infinity)
     .background(
         RevioDesign.Colors.tabPageBackground
             .ignoresSafeArea()
     )
+    .sheet(item: $detail) { exercise in
+        Text(exercise.exercise.question)
+            .padding(24)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+    }
     .preferredColorScheme(.dark)
 }
 #endif

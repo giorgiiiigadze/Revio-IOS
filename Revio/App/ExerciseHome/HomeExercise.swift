@@ -3,6 +3,7 @@ import Foundation
 struct HomeExercise: Identifiable {
     let exercise: Exercise
     let sourceTitle: String
+    var isAvailableNow = false
     var id: UUID { exercise.id }
 
     var firstStep: (title: String, icon: String) {

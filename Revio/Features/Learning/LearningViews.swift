@@ -39,7 +39,7 @@ struct LearningTabs: View {
                 .tabItem { Label("Schedule", systemImage: "calendar") }
         }
         .tint(.white)
-        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
     }
     @ToolbarContentBuilder private var profileButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

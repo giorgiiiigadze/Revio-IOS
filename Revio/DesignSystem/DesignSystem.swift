@@ -78,6 +78,7 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
     var face = RevioDesign.Colors.action
     var edge = RevioDesign.Colors.actionEdge
     var foreground = RevioDesign.Colors.onAction
+    var premium = false
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -91,12 +92,18 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, RevioDesign.Spacing.large)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
-            .background(isEnabled ? face : RevioDesign.Colors.surface, in: Capsule())
+            .background(
+                isEnabled
+                    ? (premium ? AnyShapeStyle(RevioPremiumStyle.gradient) : AnyShapeStyle(face))
+                    : AnyShapeStyle(RevioDesign.Colors.surface),
+                in: Capsule()
+            )
             .offset(y: isPressed ? depth : 0)
             .background {
                 if isEnabled {
                     Capsule()
-                        .fill(edge)
+                        .fill(premium ? AnyShapeStyle(RevioPremiumStyle.gradient) : AnyShapeStyle(edge))
+                        .brightness(premium ? -0.22 : 0)
                         .offset(y: depth)
                 }
             }
@@ -167,4 +174,42 @@ struct AuthProviderOptions: View {
             .frame(height: RevioDesign.Border.standard)
             .accessibilityHidden(true)
     }
+}
+
+
+// Stable badge colors shared by covers, badges, and exercise actions.
+enum RevioBadgePalette: String, CaseIterable {
+    case blue = "Blue"
+    case green = "Green"
+    case coral = "Coral"
+    case lime = "Lime"
+    case purple = "Purple"
+    case cyan = "Cyan"
+    case amber = "Amber"
+
+    static func forBadge(_ title: String) -> Self {
+        let normalized = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let index = normalized.utf8.reduce(0) { ($0 * 31 + Int($1)) % allCases.count }
+        return allCases[index]
+    }
+
+    var base: Color { Color(rawValue + "Base") }
+    var dark: Color { Color(rawValue + "Dark") }
+    var ultraLight: Color { Color(rawValue + "UltraLight") }
+
+    var foreground: Color {
+        switch self {
+        case .green, .lime, .cyan, .amber: .black
+        case .blue, .coral, .purple: .white
+        }
+    }
+}
+
+
+enum RevioPremiumStyle {
+    static let gradient = LinearGradient(
+        colors: ["Blue", "Purple", "Pink", "Rose", "Gold"].map { Color("Premium" + $0) },
+        startPoint: .leading,
+        endPoint: .trailing
+    )
 }

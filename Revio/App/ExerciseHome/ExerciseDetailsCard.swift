@@ -38,15 +38,16 @@ struct ExerciseDetailsCard<Destination: View>: View {
             // MARK: - Start Button
 
             NavigationLink(destination: start) {
-                Text("Start Exercise")
+                Text(exercise.isAvailableNow ? "Due for review" : "Start Exercise")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(
                 RevioPrimaryButtonStyle(
                     font: RevioDesign.Typography.authAction,
-                    face: HomePalette.coral,
-                    edge: HomePalette.edge,
-                    foreground: .white
+                    face: RevioBadgePalette.forBadge(exercise.sourceTitle).base,
+                    edge: RevioBadgePalette.forBadge(exercise.sourceTitle).dark,
+                    foreground: exercise.isAvailableNow ? .black : RevioBadgePalette.forBadge(exercise.sourceTitle).foreground,
+                    premium: exercise.isAvailableNow
                 )
             )
         }
@@ -57,7 +58,9 @@ struct ExerciseDetailsCard<Destination: View>: View {
         .background {
             RoundedRectangle(cornerRadius: 42)
                 .strokeBorder(
-                    HomePalette.border,
+                    exercise.isAvailableNow
+                        ? AnyShapeStyle(RevioPremiumStyle.gradient)
+                        : AnyShapeStyle(HomePalette.border),
                     lineWidth: 2
                 )
         }
@@ -85,18 +88,6 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
 private enum HomePalette {
     static let surface = Color(white: 0.17)
-
-    static let coral = Color(
-        red: 1,
-        green: 0.36,
-        blue: 0.33
-    )
-
-    static let edge = Color(
-        red: 0.88,
-        green: 0.16,
-        blue: 0.12
-    )
 
     static let border = Color(
         red: 179.0 / 255,
