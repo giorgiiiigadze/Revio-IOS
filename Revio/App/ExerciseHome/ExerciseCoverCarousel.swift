@@ -19,13 +19,15 @@ struct ExerciseCoverCarousel: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let size = geometry.size
+            let width = geometry.size.width
+            let size = CGSize(width: width, height: min(geometry.size.height, width / 0.98))
             // A layout probe can be narrower than the gaps between cards.
             if size.width.isFinite, size.height.isFinite, size.width > spacing * 2, size.height > 0 {
                 carousel(in: size)
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                    .clipped()
             }
         }
-        .aspectRatio(0.98, contentMode: .fit)
     }
 
     @ViewBuilder

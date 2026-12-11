@@ -4,14 +4,13 @@ struct CoverSessionProgress {
     let sessionID: UUID
     let fraction: Double
     let remainingExercises: Int
+    let hasStarted: Bool
 
     init(session: PracticeSession) {
         sessionID = session.id
-        let remaining = session.exercises.count(where: { !$0.resolved })
-        remainingExercises = remaining
-        fraction = session.total_exercises > 0
-            ? Double(session.total_exercises - remaining) / Double(session.total_exercises)
-            : 0
+        hasStarted = session.hasStarted
+        remainingExercises = session.remainingExercises
+        fraction = session.progress
     }
 }
 

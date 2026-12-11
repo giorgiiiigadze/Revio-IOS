@@ -126,8 +126,8 @@ New files:
   detail retrieval, filters and guarded generation retry.
 - `Revio/Features/Practice/PracticeSessionModel.swift`: observable in-memory responses, skips,
   loading/errors, progress, completion, cancellation fencing and logout cleanup.
-- `Revio/Features/Practice/PracticeViews.swift`: shared session, multiple choice, flashcard,
-  fill-in-blank, active recall, source generation recovery and completion views.
+- `Revio/Features/Practice/Views/`: shared session and source generation recovery views.
+  `Components/` contains the countdown, progress, prompt, answer inputs, actions, feedback, and completion views.
 - `Tests/RevioCoreTests/PracticeTests.swift`: mocked decoding, pagination, session,
   error recovery, generation retry, auth refresh, rate limit and logout tests.
 - `scripts/exercise_integration_check.py`: read-only live checks against existing
@@ -204,7 +204,7 @@ runs in the app.
   results and authenticated services. `PracticeSessionModel.swift` manages the shared
   practice/recall state machine, resumption, immutable submission IDs/payloads,
   timeout reconciliation, pending/failed evaluations, reveal, skip and finalization.
-- `PracticeViews.swift` extends the existing exercise container and input views with
+- `Views/PracticeSessionView.swift` and its components handle
   Check → Feedback → Continue, real flashcard reveals/self-assessments, saved-session
   closing, explicit abandonment and backend completion results. Semantic feedback
   colors and existing brand buttons/surfaces come from `DesignSystem.swift`.

@@ -37,49 +37,48 @@ struct ExerciseHomeView: View {
         let selectedPalette = selectedExercise.map { RevioBadgePalette.forBadge($0.sourceTitle) }
         let isDueForReview = selectedExercise?.isAvailableNow == true
 
-        GeometryReader { geometry in
-            VStack(spacing: 16) {
-                if !exercises.isEmpty || (!model.loaded && error == nil) {
-                    ExerciseCoverCarousel(
-                        exercises: exercises,
-                        selectedID: $selectedID,
-                        openDetails: { detailExercise = $0 },
-                        sessionProgress: model.sessionProgress,
-                        showsSkeleton: exercises.isEmpty
-                    )
-                    .frame(height: geometry.size.width / 0.98)
-                } else if error == nil {
-                    ContentUnavailableView("No exercises yet", systemImage: "rectangle.on.rectangle",
-                                           description: Text("Generate exercises from your study material in Learn."))
-                }
-    
-                if let error {
-                    VStack(spacing: 8) {
-                        Text(error).font(.subheadline).multilineTextAlignment(.center)
-                        Button("Retry") { Task { await model.refresh() } }
-                            .buttonStyle(.bordered)
-                    }
-                    .padding(.horizontal, 20)
-                }
+        VStack(spacing: 16) {
+            if !exercises.isEmpty || (!model.loaded && error == nil) {
+                ExerciseCoverCarousel(
+                    exercises: exercises,
+                    selectedID: $selectedID,
+                    openDetails: { detailExercise = $0 },
+                    sessionProgress: model.sessionProgress,
+                    showsSkeleton: exercises.isEmpty
+                )
+            } else if error == nil {
+                ContentUnavailableView("No exercises yet", systemImage: "rectangle.on.rectangle",
+                                       description: Text("Generate exercises from your study material in Learn."))
             }
-            .padding(.top, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+            if let error {
+                VStack(spacing: 8) {
+                    Text(error).font(.subheadline).multilineTextAlignment(.center)
+                    Button("Retry") { Task { await model.refresh() } }
+                        .buttonStyle(.bordered)
+                }
+                .padding(.horizontal, 20)
+            }
         }
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom, spacing: 16) {
             if let exercise = selectedExercise {
                 let savedSession = model.sessionProgress[exercise.id]
-                ExerciseDetailsCard(exercise: exercise, resumesSession: savedSession != nil) {
-                    if let auth, let savedSession {
-                        PracticeSessionView(auth: auth, launch: .resume(savedSession.sessionID))
-                    } else if let auth {
-                        PracticeSessionView(
-                            auth: auth,
-                            exercise: exercise.exercise,
-                            conceptExerciseCount: exercises.filter { $0.exercise.concept_id == exercise.exercise.concept_id }.count
-                        )
-                    } else {
-                        Text(exercise.exercise.question)
-                            .padding()
+                ExerciseDetailsCard(exercise: exercise, resumesSession: savedSession?.hasStarted == true) {
+                    ExerciseCountdownView {
+                        if let auth, let savedSession {
+                            PracticeSessionView(auth: auth, launch: .resume(savedSession.sessionID))
+                        } else if let auth {
+                            PracticeSessionView(
+                                auth: auth,
+                                exercise: exercise.exercise,
+                                conceptExerciseCount: exercises.filter { $0.exercise.concept_id == exercise.exercise.concept_id }.count
+                            )
+                        } else {
+                            Text(exercise.exercise.question)
+                                .padding()
+                        }
                     }
                 }
                 .padding(.horizontal, 21)

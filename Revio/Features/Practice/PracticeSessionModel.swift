@@ -34,6 +34,14 @@ final class PracticeSessionModel {
         self.preferredExercise = preferredExercise
         observeLogout()
     }
+    #if DEBUG
+    convenience init(previewSession: PracticeSession) {
+        let auth = AuthService(baseURL: URL(string: "https://preview.invalid")!)
+        self.init(auth: auth, launch: .resume(previewSession.id))
+        apply(previewSession, preserveCurrent: false)
+    }
+    #endif
+
     private func observeLogout() {
         logoutObserver = NotificationCenter.default.addObserver(forName: .revioSessionCleared, object: nil, queue: nil) { [weak self] notification in
             MainActor.assumeIsolated {
@@ -48,10 +56,7 @@ final class PracticeSessionModel {
     var current: Exercise? { row?.exercise }
     var isCompleted: Bool { result?.status == "completed" }
     var isAbandoned: Bool { session?.status == "abandoned" || result?.status == "abandoned" }
-    var progress: Double {
-        guard let session, session.total_exercises > 0 else { return 0 }
-        return Double(session.answered_exercises + session.skipped_exercises) / Double(session.total_exercises)
-    }
+    var progress: Double { session?.progress ?? 0 }
     var pending: Bool { row?.attempt.map { ["pending", "processing"].contains($0.evaluation_status) } ?? false }
     var failed: Bool { row?.attempt?.evaluation_status == "failed" }
     var inputLocked: Bool { isLoading || feedback != nil || needsRecovery || row?.attempt != nil || submittedPayload != nil }
@@ -64,7 +69,7 @@ final class PracticeSessionModel {
         default: return false
         }
     }
-    var readyToComplete: Bool { session?.status == "in_progress" && session?.exercises.allSatisfy(\.resolved) == true && feedback == nil }
+    var readyToComplete: Bool { session?.status == "in_progress" && session?.remainingExercises == 0 && feedback == nil }
 
     func load() async {
         guard !isLoading, service.auth.hasSession else { return }

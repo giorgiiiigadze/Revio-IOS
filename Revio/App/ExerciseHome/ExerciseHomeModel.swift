@@ -44,8 +44,11 @@ final class ExerciseHomeModel {
                 let session = try await api.session(entry.id)
                 guard session.status == "in_progress" else { continue }
                 let progress = CoverSessionProgress(session: session)
-                for exercise in session.exercises where progressByExercise[exercise.id] == nil {
-                    progressByExercise[exercise.id] = progress
+                for exercise in session.exercises {
+                    let existing = progressByExercise[exercise.id]
+                    if existing == nil || (progress.hasStarted && existing?.hasStarted == false) {
+                        progressByExercise[exercise.id] = progress
+                    }
                 }
             }
             try Task.checkCancellation()

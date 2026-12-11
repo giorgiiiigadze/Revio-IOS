@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SignInView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     @Binding var email: String
     @Binding var password: String
     let busy: Bool
@@ -99,7 +101,12 @@ struct SignInView: View {
                         }
                         .accessibilityLabel(busy ? "Signing in" : "Sign in")
                 }
-                .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
+                .buttonStyle(RevioPrimaryButtonStyle(
+                    font: RevioDesign.Typography.authAction,
+                    face: colorScheme == .light ? Color(white: 28.0 / 255.0) : RevioDesign.Colors.action,
+                    edge: colorScheme == .light ? Color(white: 157.0 / 255.0) : RevioDesign.Colors.actionEdge,
+                    foreground: colorScheme == .light ? .white : RevioDesign.Colors.onAction
+                ))
                 .disabled(!canSignIn)
             }
 

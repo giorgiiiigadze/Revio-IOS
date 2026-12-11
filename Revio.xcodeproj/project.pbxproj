@@ -29,13 +29,13 @@
 		A10000000000000000000001 /* Exceptions for "Revio" folder in "Revio" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				DesignSystem/ReviewExerciseContainer.swift,
 				App/ExerciseHome/ExerciseCover.swift,
 				App/ExerciseHome/ExerciseCoverCarousel.swift,
 				App/ExerciseHome/ExerciseDetailsCard.swift,
 				App/ExerciseHome/ExerciseSubjectBadge.swift,
 				App/ExerciseHome/HomeExercise.swift,
 				Configuration/Info.plist,
+				DesignSystem/ReviewExerciseContainer.swift,
 			);
 			target = 31AA7D6130BEF376007FF6AD /* Revio */;
 		};

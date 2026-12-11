@@ -9,6 +9,7 @@ enum RevioDesign {
         static let neutral = Color.secondary
         static let background = Color("AuthBackground")
         static let tabPageBackground = Color("TabPageBackground")
+        static let exerciseSessionBackground = Color(white: 28.0 / 255.0)
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary
         static let textSecondary = Color.secondary

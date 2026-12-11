@@ -29,7 +29,7 @@ struct ExerciseCover: View {
                     .background(.ultraThinMaterial, in: Capsule())
             }
 
-            if let sessionProgress {
+            if let sessionProgress, sessionProgress.hasStarted {
                 progressCapsule(sessionProgress)
             }
         }
@@ -51,17 +51,19 @@ struct ExerciseCover: View {
 
     private func progressCapsule(_ sessionProgress: CoverSessionProgress) -> some View {
         let fraction = sessionProgress.fraction
-        let minutes = sessionProgress.remainingExercises
+        let remaining = sessionProgress.remainingExercises
 
         return HStack(spacing: 12) {
             ZStack {
                 Circle()
                     .strokeBorder(.foreground.opacity(0.2), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: fraction)
-                    .stroke(.foreground, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .padding(2.5)
-                    .rotationEffect(.degrees(-90))
+                if fraction > 0 {
+                    Circle()
+                        .trim(from: 0, to: fraction)
+                        .stroke(.foreground, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .padding(2.5)
+                        .rotationEffect(.degrees(-90))
+                }
             }
             .frame(width: 36, height: 36)
             .accessibilityHidden(true)
@@ -69,7 +71,7 @@ struct ExerciseCover: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(fraction, format: .percent.precision(.fractionLength(0)))
                     .font(.title3.bold().monospacedDigit())
-                Text(minutes == 0 ? "Ready to finish" : "About \(minutes) min left")
+                Text(remaining == 0 ? "Ready to finish" : remaining == 1 ? "1 exercise left" : "\(remaining) exercises left")
                     .font(.footnote.weight(.medium))
             }
             .accessibilityElement(children: .combine)

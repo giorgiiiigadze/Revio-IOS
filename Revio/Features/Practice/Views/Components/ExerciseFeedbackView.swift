@@ -1,0 +1,103 @@
+import SwiftUI
+
+struct ExerciseFeedbackView: View {
+    let attempt: ExerciseAttempt
+    let continueExercise: () -> Void
+
+    @State private var showingDetails = false
+
+    private var isSelfAssessment: Bool { attempt.evaluation_method == "self_assessment" }
+    private var isPartial: Bool { attempt.assessment == "partially_correct" }
+    private var isCorrect: Bool { attempt.is_correct == true && !isPartial && !isSelfAssessment }
+    private let correctBackground = Color(red: 3.0 / 255.0, green: 53.0 / 255.0, blue: 16.0 / 255.0)
+    private let incorrectBackground = Color(white: 56.0 / 255.0)
+    private let continueFace = Color(red: 41.0 / 255.0, green: 204.0 / 255.0, blue: 87.0 / 255.0)
+    private let continueEdge = Color(red: 21.0 / 255.0, green: 180.0 / 255.0, blue: 65.0 / 255.0)
+
+    private var outcomeLabel: LocalizedStringKey {
+        if isSelfAssessment { return "Self-assessment saved" }
+        if isPartial { return "Partially correct" }
+        return isCorrect ? "Correct answer" : "Incorrect answer"
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !isCorrect {
+                Button("Why?") { showingDetails = true }
+                    .buttonStyle(RevioPrimaryButtonStyle(face: Color(white: 0.89)))
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+
+            Button("Continue", action: continueExercise)
+                .buttonStyle(RevioPrimaryButtonStyle(
+                    face: isCorrect ? continueFace : Color(white: 0.37),
+                    edge: isCorrect ? continueEdge : Color(white: 0.27),
+                    foreground: .white
+                ))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(outcomeLabel))
+        .padding(.horizontal, 26)
+        .padding(.top, 34)
+        .frame(maxWidth: .infinity)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                .fill(isCorrect ? correctBackground : incorrectBackground)
+                .ignoresSafeArea(.container, edges: .bottom)
+        }
+        .sheet(isPresented: $showingDetails) {
+            NavigationStack {
+                ScrollView {
+                    details
+                        .padding(20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .navigationTitle("Answer details")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingDetails = false }
+                    }
+                }
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+            Text(attempt.feedback)
+            if let reference = attempt.correct_answer?.displayText { Text("Reference answer: \(reference)") }
+            if let explanation = attempt.explanation, explanation != attempt.feedback { Text(explanation) }
+            if let missing = attempt.missing_key_points, !missing.isEmpty { Text("To include: " + missing.joined(separator: "; ")) }
+            if let misconceptions = attempt.misconceptions, !misconceptions.isEmpty { Text(misconceptions.joined(separator: "\n")) }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Correct Answer", traits: .sizeThatFitsLayout) {
+    ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), continueExercise: {})
+        .frame(width: 390)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Incorrect Answer", traits: .sizeThatFitsLayout) {
+    ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: false), continueExercise: {})
+        .frame(width: 390)
+        .preferredColorScheme(.dark)
+}
+
+private func sampleAttempt(isCorrect: Bool) -> ExerciseAttempt {
+    ExerciseAttempt(
+        attempt_id: UUID(), submission_id: UUID(), exercise_id: UUID(),
+        submitted_answer: ["option_id": isCorrect ? "a" : "b"],
+        evaluation_status: "completed", evaluation_method: "exact_match",
+        is_correct: isCorrect, score: isCorrect ? 1 : 0,
+        feedback: isCorrect ? "Pooling reduces spatial size." : "Pooling does not create training examples.",
+        assessment: isCorrect ? "correct" : "incorrect",
+        correct_answer: ReferenceAnswer(option_id: "a", text: "Reduces the spatial size of feature maps",
+                                        accepted_answers: nil, reference_answer: nil, key_points: nil),
+        explanation: nil, missing_key_points: nil, demonstrated_key_points: nil, misconceptions: nil
+    )
+}
+#endif

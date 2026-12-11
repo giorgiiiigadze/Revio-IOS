@@ -102,9 +102,17 @@ struct PracticeSession: Decodable, Identifiable {
     let total_exercises: Int
     let answered_exercises: Int
     let skipped_exercises: Int
+    let hasStarted: Bool
     let exercises: [PracticeSessionExercise]
     let results: SessionResult?
-    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status, total_exercises, answered_exercises, skipped_exercises, exercises, results }
+
+    var remainingExercises: Int { exercises.count(where: { !$0.resolved }) }
+    var progress: Double {
+        guard total_exercises > 0 else { return 0 }
+        return Double(total_exercises - remainingExercises) / Double(total_exercises)
+    }
+
+    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status, total_exercises, answered_exercises, skipped_exercises, has_started, exercises, results }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -116,6 +124,9 @@ struct PracticeSession: Decodable, Identifiable {
         answered_exercises = try c.decode(Int.self, forKey: .answered_exercises)
         skipped_exercises = try c.decode(Int.self, forKey: .skipped_exercises)
         exercises = try c.decode([PracticeSessionExercise].self, forKey: .exercises).sorted { $0.position < $1.position }
+        // Older servers still expose the persisted activity on each assignment.
+        hasStarted = try c.decodeIfPresent(Bool.self, forKey: .has_started)
+            ?? exercises.contains { $0.attempt != nil || $0.skipped_at != nil || $0.revealed_at != nil }
         // The backend uses {} for results until finalization.
         if status == "in_progress" { results = nil } else { results = try c.decode(SessionResult.self, forKey: .results) }
         guard Set(exercises.map(\.id)).count == exercises.count,

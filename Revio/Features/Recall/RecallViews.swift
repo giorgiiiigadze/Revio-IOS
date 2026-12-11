@@ -38,7 +38,11 @@ struct RecallHomeView: View {
             if !model.sessions.isEmpty {
                 Section("Continue a saved session") {
                     ForEach(model.sessions) { session in
-                        NavigationLink("Resume \(session.session_type) session") { PracticeSessionView(auth: auth, launch: .resume(session.id)) }
+                        NavigationLink("Resume \(session.session_type) session") {
+                            ExerciseCountdownView {
+                                PracticeSessionView(auth: auth, launch: .resume(session.id))
+                            }
+                        }
                     }
                 }
             }
