@@ -3,6 +3,7 @@ import SwiftUI
 struct PracticeSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: PracticeSessionModel
     @State private var confirmingAbandon = false
     init(auth: AuthService, target: PracticeTarget) {
@@ -37,8 +38,8 @@ struct PracticeSessionView: View {
                     } else {
                         ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
                         exerciseContent(exercise)
-                        if model.feedback == nil {
-                            ExerciseActionsView(model: model, isFlashcard: exercise.exercise_type == "flashcard")
+                        if isFlashcard, model.feedback == nil {
+                            ExerciseActionsView(model: model, isFlashcard: true)
                         }
                     }
                 } else if model.readyToComplete {
@@ -68,20 +69,25 @@ struct PracticeSessionView: View {
             )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let feedback = model.feedback, !model.isCompleted, !model.isAbandoned {
-                ExerciseFeedbackView(attempt: feedback) {
-                    model.continueAfterFeedback()
+            VStack(alignment: .leading, spacing: 0) {
+                if let feedback = model.feedback, !model.isCompleted, !model.isAbandoned {
+                    ExerciseFeedbackView(attempt: feedback) {
+                        model.continueAfterFeedback()
+                    }
+                    .id(feedback.id)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .identity))
+                } else if model.current != nil, !isFlashcard, !model.isCompleted, !model.isAbandoned {
+                    VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
+                        ExerciseActionsView(model: model, isFlashcard: false)
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, RevioDesign.Spacing.small)
+                    .transition(.identity)
                 }
-                .id(feedback.id)
-                .disabled(model.isLoading)
-            } else if isMultipleChoice, !model.isCompleted, !model.isAbandoned {
-                VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
-                    ExerciseActionsView(model: model, isFlashcard: false, usesMultipleChoiceLayout: true)
-                }
-                .padding(.horizontal)
-                .padding(.bottom, RevioDesign.Spacing.small)
-                .disabled(model.isLoading)
             }
+            .disabled(model.isLoading)
+            .animation(reduceMotion || model.feedback == nil ? nil : .easeOut(duration: 0.28),
+                       value: model.feedback?.id)
         }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
@@ -105,6 +111,10 @@ struct PracticeSessionView: View {
     private var isMultipleChoice: Bool {
         if case .multipleChoice? = model.current?.content { return true }
         return false
+    }
+
+    private var isFlashcard: Bool {
+        model.current?.exercise_type == "flashcard"
     }
 
     private var headerProgress: ExerciseProgressView? {

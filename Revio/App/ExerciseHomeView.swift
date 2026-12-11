@@ -8,7 +8,6 @@ struct ExerciseHomeView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedID: UUID?
-    @State private var detailExercise: HomeExercise?
     @State private var hasAppeared = false
 
     init(model: ExerciseHomeModel, libraryRevision: Int, firstName: String, showProfile: @escaping () -> Void) {
@@ -42,7 +41,6 @@ struct ExerciseHomeView: View {
                 ExerciseCoverCarousel(
                     exercises: exercises,
                     selectedID: $selectedID,
-                    openDetails: { detailExercise = $0 },
                     sessionProgress: model.sessionProgress,
                     showsSkeleton: exercises.isEmpty
                 )
@@ -114,17 +112,6 @@ struct ExerciseHomeView: View {
                 .allowsHitTesting(false)
         }
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
-        .sheet(item: $detailExercise) { exercise in
-            ScrollView {
-                Text(exercise.exercise.question)
-                    .font(.custom("Sansation-Regular", size: 17, relativeTo: .body))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(24)
-            }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.hidden)
-        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

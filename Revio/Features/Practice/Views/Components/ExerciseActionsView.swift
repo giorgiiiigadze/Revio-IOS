@@ -3,7 +3,6 @@ import SwiftUI
 struct ExerciseActionsView: View {
     let model: PracticeSessionModel
     let isFlashcard: Bool
-    var usesMultipleChoiceLayout = false
 
     var body: some View {
         if model.pending {
@@ -17,32 +16,34 @@ struct ExerciseActionsView: View {
         } else if model.needsRecovery {
             Text("Check the saved session before continuing.")
             Button("Recover session") { Task { await model.recover() } }
-        } else if usesMultipleChoiceLayout {
+        } else if isFlashcard {
+            if model.canRetrySubmission {
+                Button("Retry saved answer") { Task { await model.submit() } }
+                    .buttonStyle(RevioPrimaryButtonStyle())
+            }
+            Button("Skip exercise") { Task { await model.skip() } }
+                .disabled(model.inputLocked)
+        } else {
             HStack(spacing: 6) {
                 Button {
                     Task { await model.skip() }
                 } label: {
                     Text("Skip").frame(minWidth: 54)
                 }
-                    .buttonStyle(ExerciseSkipButtonStyle())
-                    .fixedSize(horizontal: true, vertical: false)
-                    .disabled(model.inputLocked)
+                .buttonStyle(ExerciseSkipButtonStyle())
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(model.inputLocked)
 
                 Button(model.canRetrySubmission ? "Retry saved answer" : "Check") {
                     Task { await model.submit() }
                 }
-                .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
+                .buttonStyle(RevioPrimaryButtonStyle(
+                    font: RevioDesign.Typography.authAction,
+                    disabledFace: Color(white: 0.56),
+                    disabledForeground: Color(white: 0.24)
+                ))
                 .disabled(!model.canContinue && !model.canRetrySubmission)
             }
-        } else {
-            if model.canRetrySubmission {
-                Button("Retry saved answer") { Task { await model.submit() } }.buttonStyle(RevioPrimaryButtonStyle())
-            } else if !isFlashcard {
-                Button("Check answer") { Task { await model.submit() } }
-                    .buttonStyle(RevioPrimaryButtonStyle()).disabled(!model.canContinue)
-            }
-            Button("Skip exercise") { Task { await model.skip() } }
-                .disabled(model.inputLocked)
         }
     }
 }

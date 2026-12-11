@@ -80,6 +80,8 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
     var edge = RevioDesign.Colors.actionEdge
     var foreground = RevioDesign.Colors.onAction
     var premium = false
+    var disabledFace = RevioDesign.Colors.surface
+    var disabledForeground = RevioDesign.Colors.textSecondary
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -89,14 +91,14 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
 
         return configuration.label
             .font(font)
-            .foregroundStyle(isEnabled ? foreground : RevioDesign.Colors.textSecondary)
+            .foregroundStyle(isEnabled ? foreground : disabledForeground)
             .padding(.horizontal, RevioDesign.Spacing.large)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
             .background(
                 isEnabled
                     ? (premium ? AnyShapeStyle(RevioPremiumStyle.gradient) : AnyShapeStyle(face))
-                    : AnyShapeStyle(RevioDesign.Colors.surface),
+                    : AnyShapeStyle(disabledFace),
                 in: Capsule()
             )
             .overlay {

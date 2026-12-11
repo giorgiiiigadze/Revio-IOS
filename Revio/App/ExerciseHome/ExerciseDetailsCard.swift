@@ -7,7 +7,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
     @ViewBuilder let start: () -> Destination
 
     @ScaledMetric(relativeTo: .body)
-    private var stepIconSize: CGFloat = 36
+    private var stepBadgeSize: CGFloat = 36
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -27,7 +27,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
             // MARK: - Exercise Steps
 
             VStack(alignment: .leading, spacing: 10) {
-                step(exercise.firstStep.title)
+                step(exercise.firstStepTitle)
 
                 step(
                     exercise.exercise.content == .flashcard
@@ -78,10 +78,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 10)
                 .fill(HomePalette.surface)
-                .frame(
-                    width: stepIconSize,
-                    height: stepIconSize
-                )
+                .frame(width: stepBadgeSize, height: stepBadgeSize)
                 .accessibilityHidden(true)
 
             Text(title)

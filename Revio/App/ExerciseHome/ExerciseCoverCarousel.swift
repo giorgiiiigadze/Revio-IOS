@@ -4,7 +4,6 @@ struct ExerciseCoverCarousel: View {
 
     let exercises: [HomeExercise]
     @Binding var selectedID: UUID?
-    let openDetails: (HomeExercise) -> Void
     var sessionProgress: [UUID: CoverSessionProgress] = [:]
 
     var showsSkeleton = false
@@ -26,6 +25,7 @@ struct ExerciseCoverCarousel: View {
                 carousel(in: size)
                     .frame(width: size.width, height: size.height, alignment: .top)
                     .clipped()
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: size.height)
             }
         }
     }
@@ -52,13 +52,8 @@ struct ExerciseCoverCarousel: View {
                             subject: exercise.sourceTitle,
                             position: index + 1,
                             count: exercises.count,
-                            isAvailableNow: exercise.isAvailableNow,
                             sessionProgress: sessionProgress[exercise.id]
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 40))
-                        .onTapGesture { openDetails(exercise) }
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { openDetails(exercise) }
                         .accessibilityLabel(exercise.exercise.question)
                         .accessibilityAddTraits(exercise.id == selectedID ? .isSelected : [])
                         .frame(width: cardWidth, height: cardHeight)
@@ -130,32 +125,19 @@ struct ExerciseCoverCarousel: View {
 
 #if DEBUG
 #Preview("Exercise Cover Skeleton") {
-    ExerciseCoverCarousel(exercises: [], selectedID: .constant(nil), openDetails: { _ in }, showsSkeleton: true)
+    ExerciseCoverCarousel(exercises: [], selectedID: .constant(nil), showsSkeleton: true)
         .background(RevioDesign.Colors.tabPageBackground)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Exercise Cover Carousel") {
     @Previewable @State var selectedID = homePreviewExercises.dropFirst().first?.id
-    @Previewable @State var detail: HomeExercise?
-
-    ExerciseCoverCarousel(exercises: homePreviewExercises, selectedID: $selectedID) { detail = $0 }
+    ExerciseCoverCarousel(exercises: homePreviewExercises, selectedID: $selectedID)
     .frame(maxHeight: .infinity)
     .background(
         RevioDesign.Colors.tabPageBackground
             .ignoresSafeArea()
     )
-    .sheet(item: $detail) { exercise in
-        ScrollView {
-            Text(exercise.exercise.question)
-                .font(.custom("Sansation-Regular", size: 17, relativeTo: .body))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24)
-        }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.hidden)
-    }
     .preferredColorScheme(.dark)
 }
 #endif

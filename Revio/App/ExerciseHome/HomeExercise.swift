@@ -20,12 +20,12 @@ struct HomeExercise: Identifiable {
     var isAvailableNow = false
     var id: UUID { exercise.id }
 
-    var firstStep: (title: String, icon: String) {
+    var firstStepTitle: String {
         switch exercise.content {
-        case .multipleChoice: ("Choose an answer", "list.bullet")
-        case .fillInBlank: ("Fill in the blank", "pencil.line")
-        case .flashcard: ("Reveal the flashcard", "rectangle.on.rectangle")
-        default: ("Recall the answer", "brain")
+        case .multipleChoice: "Choose an answer"
+        case .fillInBlank: "Fill in the blank"
+        case .flashcard: "Reveal the flashcard"
+        default: "Recall the answer"
         }
     }
 }

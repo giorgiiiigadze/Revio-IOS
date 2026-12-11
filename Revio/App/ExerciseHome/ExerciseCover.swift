@@ -7,7 +7,6 @@ struct ExerciseCover: View {
     let subject: String
     let position: Int
     let count: Int
-    var isAvailableNow = false
     var sessionProgress: CoverSessionProgress?
 
     var body: some View {
@@ -20,14 +19,6 @@ struct ExerciseCover: View {
             ExerciseSubjectBadge(subject: subject)
 
             Spacer()
-
-            if isAvailableNow {
-                Label("Due for review", systemImage: "clock.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-            }
 
             if let sessionProgress, sessionProgress.hasStarted {
                 progressCapsule(sessionProgress)
