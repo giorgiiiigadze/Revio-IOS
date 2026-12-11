@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		31C62AFB30CC7D87002636B3 /* RiveRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = 31C62AFA30CC7D87002636B3 /* RiveRuntime */; };
 		A10000000000000000000030 /* ExerciseCoverCarousel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* ExerciseCoverCarousel.swift */; };
 		A10000000000000000000031 /* ExerciseCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* ExerciseCover.swift */; };
 		A10000000000000000000032 /* ExerciseDetailsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* ExerciseDetailsCard.swift */; };
@@ -57,6 +58,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				31C62AFB30CC7D87002636B3 /* RiveRuntime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -114,6 +116,7 @@
 			);
 			name = Revio;
 			packageProductDependencies = (
+				31C62AFA30CC7D87002636B3 /* RiveRuntime */,
 			);
 			productName = Revio;
 			productReference = 31AA7D6230BEF376007FF6AD /* Revio.app */;
@@ -143,6 +146,9 @@
 			);
 			mainGroup = 31AA7D5930BEF376007FF6AD;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				31C62AF930CC7D87002636B3 /* XCRemoteSwiftPackageReference "rive-ios" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 31AA7D6330BEF376007FF6AD /* Products */;
 			projectDirPath = "";
@@ -391,6 +397,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		31C62AF930CC7D87002636B3 /* XCRemoteSwiftPackageReference "rive-ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/rive-app/rive-ios";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 6.32.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		31C62AFA30CC7D87002636B3 /* RiveRuntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 31C62AF930CC7D87002636B3 /* XCRemoteSwiftPackageReference "rive-ios" */;
+			productName = RiveRuntime;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 31AA7D5A30BEF376007FF6AD /* Project object */;
 }

@@ -36,10 +36,7 @@ struct RateUsView: View {
 
     private var artwork: some View {
         VStack(spacing: RevioDesign.Spacing.section) {
-            Image("RevMascot")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 92, height: 92)
+            AnimatedRevMascot()
 
             HStack(spacing: 6) {
                 ForEach(0..<5) { _ in

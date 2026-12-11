@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct ExerciseFeedbackView: View {
+    static let appearanceAnimation = Animation.spring(duration: 0.25, bounce: 0.3)
+    static let appearanceTransition = AnyTransition.asymmetric(
+        insertion: .move(edge: .bottom),
+        removal: .identity
+    )
+
     let attempt: ExerciseAttempt
     let continueExercise: () -> Void
 
@@ -75,6 +81,43 @@ struct ExerciseFeedbackView: View {
 }
 
 #if DEBUG
+#Preview("Feedback Animation") {
+    FeedbackAnimationPreview(attempt: sampleAttempt(isCorrect: true))
+}
+
+#Preview("Incorrect Feedback Animation") {
+    FeedbackAnimationPreview(attempt: sampleAttempt(isCorrect: false))
+}
+
+private struct FeedbackAnimationPreview: View {
+    let attempt: ExerciseAttempt
+    @State private var isShowingFeedback = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button("Toggle feedback") {
+            isShowingFeedback.toggle()
+        }
+        .buttonStyle(.borderedProminent)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if isShowingFeedback {
+                    ExerciseFeedbackView(attempt: attempt) {
+                        isShowingFeedback = false
+                    }
+                    .transition(ExerciseFeedbackView.appearanceTransition)
+                }
+            }
+            .animation(reduceMotion || !isShowingFeedback ? nil : ExerciseFeedbackView.appearanceAnimation,
+                       value: isShowingFeedback)
+        }
+        .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+}
+
 #Preview("Correct Answer", traits: .sizeThatFitsLayout) {
     ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), continueExercise: {})
         .frame(width: 390)

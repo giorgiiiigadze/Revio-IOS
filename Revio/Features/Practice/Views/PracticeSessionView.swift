@@ -75,7 +75,7 @@ struct PracticeSessionView: View {
                         model.continueAfterFeedback()
                     }
                     .id(feedback.id)
-                    .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .identity))
+                    .transition(ExerciseFeedbackView.appearanceTransition)
                 } else if model.current != nil, !isFlashcard, !model.isCompleted, !model.isAbandoned {
                     VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
                         ExerciseActionsView(model: model, isFlashcard: false)
@@ -86,7 +86,7 @@ struct PracticeSessionView: View {
                 }
             }
             .disabled(model.isLoading)
-            .animation(reduceMotion || model.feedback == nil ? nil : .easeOut(duration: 0.28),
+            .animation(reduceMotion || model.feedback == nil ? nil : ExerciseFeedbackView.appearanceAnimation,
                        value: model.feedback?.id)
         }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
