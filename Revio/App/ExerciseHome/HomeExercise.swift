@@ -1,5 +1,20 @@
 import Foundation
 
+struct CoverSessionProgress {
+    let sessionID: UUID
+    let fraction: Double
+    let remainingExercises: Int
+
+    init(session: PracticeSession) {
+        sessionID = session.id
+        let remaining = session.exercises.count(where: { !$0.resolved })
+        remainingExercises = remaining
+        fraction = session.total_exercises > 0
+            ? Double(session.total_exercises - remaining) / Double(session.total_exercises)
+            : 0
+    }
+}
+
 struct HomeExercise: Identifiable {
     let exercise: Exercise
     let sourceTitle: String

@@ -3,6 +3,7 @@ import SwiftUI
 struct ExerciseDetailsCard<Destination: View>: View {
 
     let exercise: HomeExercise
+    var resumesSession = false
     @ViewBuilder let start: () -> Destination
 
     @ScaledMetric(relativeTo: .body)
@@ -38,7 +39,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
             // MARK: - Start Button
 
             NavigationLink(destination: start) {
-                Text(exercise.isAvailableNow ? "Due for review" : "Start Exercise")
+                Text(actionTitle)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(
@@ -64,6 +65,11 @@ struct ExerciseDetailsCard<Destination: View>: View {
                     lineWidth: 2
                 )
         }
+    }
+
+    private var actionTitle: LocalizedStringKey {
+        if resumesSession { return "Resume session" }
+        return exercise.isAvailableNow ? "Due for review" : "Start Exercise"
     }
 
     // MARK: - Step Component

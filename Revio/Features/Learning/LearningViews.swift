@@ -3,11 +3,13 @@ import SwiftUI
 struct LearningTabs: View {
     @Environment(\.colorScheme) private var colorScheme
     let auth: AuthService
+    let homeModel: ExerciseHomeModel
     let firstName: String
     let showProfile: () -> Void
     @State private var learn: LearnModel
-    init(auth: AuthService, firstName: String, showProfile: @escaping () -> Void) {
+    init(auth: AuthService, homeModel: ExerciseHomeModel, firstName: String, showProfile: @escaping () -> Void) {
         self.auth = auth
+        self.homeModel = homeModel
         self.firstName = firstName
         self.showProfile = showProfile
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
@@ -15,7 +17,7 @@ struct LearningTabs: View {
     var body: some View {
         TabView {
             NavigationStack {
-                ExerciseHomeView(auth: auth, libraryRevision: learn.revision,
+                ExerciseHomeView(model: homeModel, libraryRevision: learn.revision,
                                  firstName: firstName, showProfile: showProfile)
             }
             .tabItem { Label("Home", systemImage: "house") }

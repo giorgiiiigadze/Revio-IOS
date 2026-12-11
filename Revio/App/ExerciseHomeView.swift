@@ -1,65 +1,62 @@
 import SwiftUI
 
 struct ExerciseHomeView: View {
-    private let auth: AuthService?
+    let model: ExerciseHomeModel
     private let libraryRevision: Int
     private let firstName: String
     private let showProfile: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var exercises: [HomeExercise] = []
     @State private var selectedID: UUID?
     @State private var detailExercise: HomeExercise?
-    @State private var loaded = false
-    @State private var loading = false
-    @State private var error: String?
+    @State private var hasAppeared = false
 
-    init(auth: AuthService, libraryRevision: Int, firstName: String, showProfile: @escaping () -> Void) {
-        self.auth = auth
+    init(model: ExerciseHomeModel, libraryRevision: Int, firstName: String, showProfile: @escaping () -> Void) {
+        self.model = model
         self.libraryRevision = libraryRevision
         self.firstName = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
         self.showProfile = showProfile
+        _selectedID = State(initialValue: model.exercises.first?.id)
     }
 
     #if DEBUG
     fileprivate init(samples: [HomeExercise]) {
-        auth = nil
-        libraryRevision = 0
-        firstName = "Alex"
-        showProfile = {}
-        _exercises = State(initialValue: samples)
-        _selectedID = State(initialValue: samples.first?.id)
-        _loaded = State(initialValue: true)
+        self.init(model: ExerciseHomeModel(samples: samples), libraryRevision: 0, firstName: "Alex", showProfile: {})
     }
     #endif
 
     private var selectedIndex: Int {
-        exercises.firstIndex { $0.id == selectedID } ?? 0
+        model.exercises.firstIndex { $0.id == selectedID } ?? 0
     }
 
     var body: some View {
+        let exercises = model.exercises
+        let auth = model.auth
+        let error = model.error
+        let selectedExercise = exercises[safe: selectedIndex]
+        let selectedPalette = selectedExercise.map { RevioBadgePalette.forBadge($0.sourceTitle) }
+        let isDueForReview = selectedExercise?.isAvailableNow == true
+
         GeometryReader { geometry in
             VStack(spacing: 16) {
-                if !exercises.isEmpty {
+                if !exercises.isEmpty || (!model.loaded && error == nil) {
                     ExerciseCoverCarousel(
                         exercises: exercises,
                         selectedID: $selectedID,
-                        openDetails: { detailExercise = $0 }
+                        openDetails: { detailExercise = $0 },
+                        sessionProgress: model.sessionProgress,
+                        showsSkeleton: exercises.isEmpty
                     )
                     .frame(height: geometry.size.width / 0.98)
                 } else if error == nil {
-                    if loaded {
-                        ContentUnavailableView("No exercises yet", systemImage: "rectangle.on.rectangle",
-                                               description: Text("Generate exercises from your study material in Learn."))
-                    } else {
-                        ProgressView("Loading exercises…")
-                    }
+                    ContentUnavailableView("No exercises yet", systemImage: "rectangle.on.rectangle",
+                                           description: Text("Generate exercises from your study material in Learn."))
                 }
     
                 if let error {
                     VStack(spacing: 8) {
                         Text(error).font(.subheadline).multilineTextAlignment(.center)
-                        Button("Retry") { Task { await refresh() } }
+                        Button("Retry") { Task { await model.refresh() } }
                             .buttonStyle(.bordered)
                     }
                     .padding(.horizontal, 20)
@@ -69,9 +66,12 @@ struct ExerciseHomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .safeAreaInset(edge: .bottom, spacing: 16) {
-            if let exercise = exercises[safe: selectedIndex] {
-                ExerciseDetailsCard(exercise: exercise) {
-                    if let auth {
+            if let exercise = selectedExercise {
+                let savedSession = model.sessionProgress[exercise.id]
+                ExerciseDetailsCard(exercise: exercise, resumesSession: savedSession != nil) {
+                    if let auth, let savedSession {
+                        PracticeSessionView(auth: auth, launch: .resume(savedSession.sessionID))
+                    } else if let auth {
                         PracticeSessionView(
                             auth: auth,
                             exercise: exercise.exercise,
@@ -87,7 +87,34 @@ struct ExerciseHomeView: View {
             }
         }
         .foregroundStyle(.primary)
-        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .background {
+            RevioDesign.Colors.tabPageBackground
+                .overlay(alignment: .bottom) {
+                    ZStack {
+                        if isDueForReview {
+                            RevioPremiumStyle.gradient
+                                .transition(.opacity)
+                        } else if let selectedPalette {
+                            selectedPalette.base
+                                .id(selectedPalette)
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(height: 160)
+                    .mask {
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.2)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .animation(.easeInOut(duration: 0.35), value: selectedPalette)
+                    .animation(.easeInOut(duration: 0.35), value: isDueForReview)
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+        .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .sheet(item: $detailExercise) { exercise in
             ScrollView {
                 Text(exercise.exercise.question)
@@ -122,68 +149,33 @@ struct ExerciseHomeView: View {
                     .labelStyle(.iconOnly)
             }
         }
-        .task(id: libraryRevision) { await refresh() }
+        .onChange(of: exercises.map(\.id)) { previous, current in
+            guard !current.contains(where: { $0 == selectedID }) else { return }
+            let previousIndex = previous.firstIndex { $0 == selectedID } ?? 0
+            selectedID = current[safe: min(previousIndex, current.count - 1)]
+        }
+        .onChange(of: libraryRevision) { _, _ in
+            Task { await model.refresh() }
+        }
+        .onAppear {
+            if hasAppeared {
+                Task { await model.refreshSessionProgress() }
+            }
+            hasAppeared = true
+        }
         .task {
             guard auth != nil else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) }
                 catch { return }
-                if scenePhase == .active { await refresh() }
+                if scenePhase == .active { await model.refreshAll() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
-            Task { await refresh() }
+            Task { await model.refreshAll() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await refresh() } }
-        }
-    }
-
-    private func refresh() async {
-        guard let auth, !loading, auth.hasSession else { return }
-        loading = true
-        defer { loading = false }
-        do {
-            let sources: [SourceMaterial] = try await PracticeService(auth: auth).pages("sources/")
-            let dueConcepts = Set(try await RecallService(auth: auth).due().map(\.concept_id))
-            let service = ExerciseService(auth: auth)
-            var catalog: [HomeExercise] = []
-            var seen = Set<UUID>()
-            for source in sources {
-                try Task.checkCancellation()
-                for exercise in try await service.exercises(.source(source.id)) {
-                    switch exercise.content {
-                    case .invalid, .unsupported: continue
-                    default: break
-                    }
-                    if seen.insert(exercise.id).inserted {
-                        catalog.append(HomeExercise(exercise: exercise, sourceTitle: source.title.isEmpty ? "Practice" : source.title, isAvailableNow: dueConcepts.contains(exercise.concept_id)))
-                    }
-                }
-            }
-            try Task.checkCancellation()
-            guard auth.hasSession else { return }
-            let previousIndex = selectedIndex
-            // Alternate badges while preserving each badge's exercise order.
-            var badgePositions: [String: Int] = [:]
-            let ranked = catalog.enumerated().map { index, item in
-                let badge = item.sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                let position = badgePositions[badge, default: 0]
-                badgePositions[badge] = position + 1
-                return (item: item, position: position, originalIndex: index)
-            }
-            exercises = ranked.sorted {
-                if $0.position == $1.position { return $0.originalIndex < $1.originalIndex }
-                return $0.position < $1.position
-            }.map(\.item)
-            if !exercises.contains(where: { $0.id == selectedID }) {
-                selectedID = exercises[safe: min(previousIndex, exercises.count - 1)]?.id
-            }
-            loaded = true
-            error = nil
-        } catch {
-            guard !Task.isCancelled, auth.hasSession else { return }
-            self.error = learningError(error)
+            if phase == .active { Task { await model.refresh() } }
         }
     }
 }

@@ -1,18 +1,21 @@
 import SwiftUI
 
 struct ExerciseCover: View {
+    static let cornerRadius: CGFloat = 44
+    static let depth = RevioDesign.Size.buttonDepth * 2
 
     let subject: String
     let position: Int
     let count: Int
     var isAvailableNow = false
+    var sessionProgress: CoverSessionProgress?
 
     var body: some View {
         let palette = RevioBadgePalette.forBadge(subject)
-        let shape = RoundedRectangle(cornerRadius: 40)
-        let depth = RevioDesign.Size.buttonDepth * 2
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius)
+        let depth = Self.depth
 
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 12) {
 
             ExerciseSubjectBadge(subject: subject)
 
@@ -24,6 +27,10 @@ struct ExerciseCover: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(.ultraThinMaterial, in: Capsule())
+            }
+
+            if let sessionProgress {
+                progressCapsule(sessionProgress)
             }
         }
         .padding(18)
@@ -40,6 +47,36 @@ struct ExerciseCover: View {
                 .offset(y: depth)
         }
         .padding(.bottom, depth)
+    }
+
+    private func progressCapsule(_ sessionProgress: CoverSessionProgress) -> some View {
+        let fraction = sessionProgress.fraction
+        let minutes = sessionProgress.remainingExercises
+
+        return HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .strokeBorder(.foreground.opacity(0.2), lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(.foreground, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .padding(2.5)
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 36, height: 36)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(fraction, format: .percent.precision(.fractionLength(0)))
+                    .font(.title3.bold().monospacedDigit())
+                Text(minutes == 0 ? "Ready to finish" : "About \(minutes) min left")
+                    .font(.footnote.weight(.medium))
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassEffect(.clear, in: Capsule())
     }
 }
 

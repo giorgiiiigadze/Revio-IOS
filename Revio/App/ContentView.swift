@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     private enum LaunchState: Equatable {
         case restoring
+        case loadingHome
         case failed(String)
         case ready
     }
@@ -21,6 +22,7 @@ struct ContentView: View {
     @State private var service: AuthService?
     @State private var launchState = LaunchState.restoring
     @State private var user: AuthUser?
+    @State private var homeModel: ExerciseHomeModel?
     @State private var email = ""
     @State private var password = ""
     @State private var firstName = ""
@@ -34,41 +36,40 @@ struct ContentView: View {
         Group {
             if launchState != .ready {
                 splashScreen
-            } else if let user {
-                if let service {
-                    LearningTabs(
-                        auth: service,
-                        firstName: user.first_name,
-                        showProfile: { showingProfile = true }
-                    )
-                        .id("\(service.baseURL.absoluteString)-\(user.id)")
-                        .sheet(isPresented: $showingProfile) {
-                            NavigationStack {
-                                Form {
-                                    Section("Account") { Text(user.email).textSelection(.enabled) }
-                                    Section("Session") {
-                                        Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
-                                        Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
-                                        Button("Sign out", role: .destructive) {
-                                            perform {
-                                                try await api().logout()
-                                                showingProfile = false; self.user = nil; message = nil
-                                            }
+            } else if let user, let service, let homeModel {
+                LearningTabs(
+                    auth: service,
+                    homeModel: homeModel,
+                    firstName: user.first_name,
+                    showProfile: { showingProfile = true }
+                )
+                    .id("\(service.baseURL.absoluteString)-\(user.id)")
+                    .sheet(isPresented: $showingProfile) {
+                        NavigationStack {
+                            Form {
+                                Section("Account") { Text(user.email).textSelection(.enabled) }
+                                Section("Session") {
+                                    Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
+                                    Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
+                                    Button("Sign out", role: .destructive) {
+                                        perform {
+                                            try await api().logout()
+                                            showingProfile = false; self.user = nil; self.homeModel = nil; message = nil
                                         }
                                     }
-                                    if let message { Section { Text(message).font(.footnote) } }
-                                    if busy { ProgressView() }
                                 }
-                                .disabled(busy)
-                                .navigationTitle("Profile")
-                                .toolbar {
-                                    ToolbarItem(placement: .confirmationAction) {
-                                        Button("Done") { showingProfile = false }
-                                    }
+                                if let message { Section { Text(message).font(.footnote) } }
+                                if busy { ProgressView() }
+                            }
+                            .disabled(busy)
+                            .navigationTitle("Profile")
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done") { showingProfile = false }
                                 }
                             }
                         }
-                }
+                    }
             } else {
                 NavigationStack {
                     Group {
@@ -85,7 +86,11 @@ struct ContentView: View {
             }
         }
         .onChange(of: service?.hasSession) { _, hasSession in
-            if hasSession == false { showingProfile = false; user = nil }
+            if hasSession == false {
+                showingProfile = false
+                user = nil
+                homeModel = nil
+            }
         }
         .disabled(busy && (registering || user != nil))
         .task(id: launchState) {
@@ -108,7 +113,7 @@ struct ContentView: View {
                     .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
             } else {
                 ProgressView()
-                    .accessibilityLabel("Restoring session")
+                    .accessibilityLabel("Loading Revio")
             }
         }
         .padding(RevioDesign.Spacing.large)
@@ -122,7 +127,8 @@ struct ContentView: View {
             let service = try api()
             if service.hasSession {
                 do {
-                    user = try await service.me()
+                    let user = try await service.me()
+                    try await preloadHome(for: user, using: service)
                 } catch let error as APIError where error.status == 401 {
                     try Task.checkCancellation()
                     // A 401 here means refresh failed or the refreshed token was rejected.
@@ -141,6 +147,15 @@ struct ContentView: View {
         }
     }
 
+    private func preloadHome(for user: AuthUser, using service: AuthService) async throws {
+        let homeModel = ExerciseHomeModel(auth: service)
+        await homeModel.refreshAll()
+        try Task.checkCancellation()
+        guard service.hasSession else { return }
+        self.homeModel = homeModel
+        self.user = user
+    }
+
     private func register() {
         perform {
             let service = try api()
@@ -157,8 +172,11 @@ struct ContentView: View {
         perform {
             let service = try api()
             try await service.login(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
-            self.user = try await service.me()
+            launchState = .loadingHome
+            defer { launchState = .ready }
+            let user = try await service.me()
             password = ""
+            try await preloadHome(for: user, using: service)
         }
     }
 

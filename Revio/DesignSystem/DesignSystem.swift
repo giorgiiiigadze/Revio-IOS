@@ -231,18 +231,23 @@ private struct RevioButtonShine: View {
     var body: some View {
         GeometryReader { geometry in
             if !reduceMotion && scenePhase == .active {
-                Rectangle()
-                    .fill(LinearGradient(
-                        colors: [.clear, .white.opacity(0.4), .clear],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ))
-                    .frame(width: 64, height: geometry.size.height * 3)
-                    .rotationEffect(.degrees(20))
-                    .position(
-                        x: geometry.size.width * progress,
-                        y: geometry.size.height / 2
-                    )
+                HStack(spacing: 8) {
+                    ForEach([64.0, 44.0], id: \.self) { width in
+                        Rectangle()
+                            .fill(LinearGradient(
+                                colors: [.clear, .white.opacity(0.4), .clear],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ))
+                            .frame(width: width)
+                    }
+                }
+                .frame(height: geometry.size.height * 3)
+                .rotationEffect(.degrees(20))
+                .position(
+                    x: geometry.size.width * progress,
+                    y: geometry.size.height / 2
+                )
             }
         }
         .task(id: reduceMotion || scenePhase != .active) {
@@ -254,7 +259,7 @@ private struct RevioButtonShine: View {
                     reset.disablesAnimations = true
                     withTransaction(reset) { progress = -1 }
                     try await Task.sleep(for: .milliseconds(40))
-                    withAnimation(.easeInOut(duration: 0.55)) { progress = 2 }
+                    withAnimation(.easeInOut(duration: 0.8)) { progress = 2 }
                     try await Task.sleep(for: .seconds(4))
                 }
             } catch {
