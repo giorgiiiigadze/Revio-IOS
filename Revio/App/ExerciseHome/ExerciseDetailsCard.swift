@@ -10,6 +10,9 @@ struct ExerciseDetailsCard<Destination: View>: View {
     private var stepBadgeSize: CGFloat = 36
 
     var body: some View {
+        let palette = RevioBadgePalette.forBadge(exercise.sourceTitle)
+        let usesPremiumStyle = exercise.isAvailableNow && !resumesSession
+
         VStack(alignment: .leading, spacing: 14) {
 
             // MARK: - Header
@@ -45,10 +48,10 @@ struct ExerciseDetailsCard<Destination: View>: View {
             .buttonStyle(
                 RevioPrimaryButtonStyle(
                     font: RevioDesign.Typography.authAction,
-                    face: RevioBadgePalette.forBadge(exercise.sourceTitle).base,
-                    edge: RevioBadgePalette.forBadge(exercise.sourceTitle).dark,
-                    foreground: exercise.isAvailableNow ? .black : RevioBadgePalette.forBadge(exercise.sourceTitle).foreground,
-                    premium: exercise.isAvailableNow
+                    face: palette.base,
+                    edge: palette.dark,
+                    foreground: usesPremiumStyle ? .black : palette.foreground,
+                    premium: usesPremiumStyle
                 )
             )
         }
@@ -59,7 +62,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
         .background {
             RoundedRectangle(cornerRadius: 42)
                 .strokeBorder(
-                    exercise.isAvailableNow
+                    usesPremiumStyle
                         ? AnyShapeStyle(RevioPremiumStyle.gradient)
                         : AnyShapeStyle(HomePalette.border),
                     lineWidth: 2

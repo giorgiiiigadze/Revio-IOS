@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum SessionLaunch: Equatable {
-    case practice(PracticeTarget), recall(RecallScope), resume(UUID)
+    case practice(PracticeTarget), recall(RecallScope, excludingInactive: Bool = false), resume(UUID)
 }
 
 @MainActor @Observable
@@ -81,14 +81,20 @@ final class PracticeSessionModel {
             let fetched: PracticeSession
             switch launch {
             case .resume(let id): fetched = try await api.session(id)
-            case .recall(let scope):
+            case .recall(let scope, let excludingInactive):
                 let key = scope.key
                 guard service.auth.practiceCreationKeys.insert(key).inserted else {
                     throw APIError(status: 409, message: "A recall session is being opened. Please try again shortly.")
                 }
                 defer { service.auth.practiceCreationKeys.remove(key) }
                 let history = try await api.history()
-                if let existing = history.first(where: { $0.session_type == "recall" && $0.scope_type == scope.scope && $0.scope_id == scope.id }) {
+                let now = Date.now
+                if let existing = history.first(where: { session in
+                    guard session.session_type == "recall", session.scope_type == scope.scope,
+                          session.scope_id == scope.id else { return false }
+                    let deadline = HomeSessionVisibility.deadline(for: session.lastActivityAt)
+                    return !excludingInactive || deadline.map { $0 > now } != false
+                }) {
                     fetched = try await api.session(existing.id)
                     service.auth.pendingRecallRequests.removeValue(forKey: key)
                 } else {

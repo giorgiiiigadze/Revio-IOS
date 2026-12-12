@@ -41,7 +41,6 @@ struct ContentView: View {
                 LearningTabs(
                     auth: service,
                     homeModel: homeModel,
-                    firstName: user.first_name,
                     showProfile: { showingProfile = true }
                 )
                     .id("\(service.baseURL.absoluteString)-\(user.id)")

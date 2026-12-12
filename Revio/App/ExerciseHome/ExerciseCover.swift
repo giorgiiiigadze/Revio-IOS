@@ -18,6 +18,18 @@ struct ExerciseCover: View {
 
             ExerciseSubjectBadge(subject: subject)
 
+            #if DEBUG
+            if let deadline = sessionProgress?.homeResumeDeadline, sessionProgress?.hasStarted == true {
+                HStack(spacing: 4) {
+                    Text("Off Home in")
+                    Text(timerInterval: min(.now, deadline)...deadline, countsDown: true)
+                }
+                .font(.caption2.monospacedDigit())
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityElement(children: .combine)
+            }
+            #endif
+
             Spacer()
 
             if let sessionProgress, sessionProgress.hasStarted {

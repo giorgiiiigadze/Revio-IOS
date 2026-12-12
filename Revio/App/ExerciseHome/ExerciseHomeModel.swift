@@ -42,13 +42,12 @@ final class ExerciseHomeModel {
             for entry in history {
                 try Task.checkCancellation()
                 let session = try await api.session(entry.id)
-                guard session.status == "in_progress" else { continue }
+                guard session.status == "in_progress", session.hasStarted,
+                      let exerciseID = session.lastInteractedExerciseID else { continue }
                 let progress = CoverSessionProgress(session: session)
-                for exercise in session.exercises {
-                    let existing = progressByExercise[exercise.id]
-                    if existing == nil || (progress.hasStarted && existing?.hasStarted == false) {
-                        progressByExercise[exercise.id] = progress
-                    }
+                let existing = progressByExercise[exerciseID]
+                if existing == nil || (progress.homeResumeDeadline ?? .distantPast) > (existing?.homeResumeDeadline ?? .distantPast) {
+                    progressByExercise[exerciseID] = progress
                 }
             }
             try Task.checkCancellation()

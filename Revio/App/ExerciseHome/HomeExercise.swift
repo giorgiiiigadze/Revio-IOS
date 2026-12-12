@@ -5,12 +5,18 @@ struct CoverSessionProgress {
     let fraction: Double
     let remainingExercises: Int
     let hasStarted: Bool
+    let homeResumeDeadline: Date?
 
     init(session: PracticeSession) {
         sessionID = session.id
         hasStarted = session.hasStarted
         remainingExercises = session.remainingExercises
         fraction = session.progress
+        homeResumeDeadline = HomeSessionVisibility.deadline(for: session.lastActivityAt)
+    }
+
+    func canResumeOnHome(at date: Date) -> Bool {
+        hasStarted && homeResumeDeadline.map { $0 > date } != false
     }
 }
 
@@ -62,7 +68,7 @@ var homePreviewExercises: [HomeExercise] {
         ]
         """.utf8)
     return (try? JSONDecoder().decode([Exercise].self, from: data))?.map {
-        HomeExercise(exercise: $0, sourceTitle: "Machine Learning")
+        HomeExercise(exercise: $0, sourceTitle: "Machine Learning", isAvailableNow: true)
     } ?? []
 }
 #endif

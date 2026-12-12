@@ -44,6 +44,7 @@ struct ExerciseAttempt: Decodable, Identifiable {
     let missing_key_points: [String]?
     let demonstrated_key_points: [String]?
     let misconceptions: [String]?
+    let created_at: Date?
     var completed: Bool { evaluation_status == "completed" }
 }
 struct PracticeSessionExercise: Decodable, Identifiable {
@@ -56,6 +57,8 @@ struct PracticeSessionExercise: Decodable, Identifiable {
     let correct_answer: ReferenceAnswer?
     let explanation: String?
     var resolved: Bool { skipped_at != nil || attempt?.completed == true }
+    var hasActivity: Bool { skipped_at != nil || revealed_at != nil || attempt != nil }
+    var lastActivityAt: Date? { [skipped_at, revealed_at, attempt?.created_at].compactMap { $0 }.max() }
     enum CodingKeys: String, CodingKey { case position, skipped_at, revealed_at, attempt, correct_answer, explanation }
     init(from decoder: Decoder) throws {
         exercise = try Exercise(from: decoder)
@@ -93,6 +96,15 @@ struct SessionResult: Decodable {
     let recall_skips: [RecallSkip]?
 }
 struct RecallSkip: Decodable { let concept_id: UUID; let reason: String }
+
+enum HomeSessionVisibility {
+    static let inactivityLimit: TimeInterval = 7 * 24 * 60 * 60
+
+    static func deadline(for lastActivityAt: Date?) -> Date? {
+        lastActivityAt?.addingTimeInterval(inactivityLimit)
+    }
+}
+
 struct PracticeSession: Decodable, Identifiable {
     let id: UUID
     let scope_type: String
@@ -103,8 +115,18 @@ struct PracticeSession: Decodable, Identifiable {
     let answered_exercises: Int
     let skipped_exercises: Int
     let hasStarted: Bool
+    let lastActivityAt: Date?
     let exercises: [PracticeSessionExercise]
     let results: SessionResult?
+
+    var lastInteractedExerciseID: UUID? {
+        exercises.filter(\.hasActivity).max { lhs, rhs in
+            let lhsActivity = lhs.lastActivityAt ?? .distantPast
+            let rhsActivity = rhs.lastActivityAt ?? .distantPast
+            if lhsActivity == rhsActivity { return lhs.position < rhs.position }
+            return lhsActivity < rhsActivity
+        }?.id
+    }
 
     var remainingExercises: Int { exercises.count(where: { !$0.resolved }) }
     var progress: Double {
@@ -112,7 +134,10 @@ struct PracticeSession: Decodable, Identifiable {
         return Double(total_exercises - remainingExercises) / Double(total_exercises)
     }
 
-    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status, total_exercises, answered_exercises, skipped_exercises, has_started, exercises, results }
+    enum CodingKeys: String, CodingKey {
+        case id, scope_type, scope_id, session_type, status, total_exercises, answered_exercises
+        case skipped_exercises, has_started, last_activity_at, started_at, exercises, results
+    }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -120,13 +145,15 @@ struct PracticeSession: Decodable, Identifiable {
         scope_id = try c.decodeIfPresent(UUID.self, forKey: .scope_id)
         session_type = try c.decode(String.self, forKey: .session_type)
         status = try c.decode(String.self, forKey: .status)
+        lastActivityAt = try c.decodeIfPresent(Date.self, forKey: .last_activity_at)
+            ?? c.decodeIfPresent(Date.self, forKey: .started_at)
         total_exercises = try c.decode(Int.self, forKey: .total_exercises)
         answered_exercises = try c.decode(Int.self, forKey: .answered_exercises)
         skipped_exercises = try c.decode(Int.self, forKey: .skipped_exercises)
         exercises = try c.decode([PracticeSessionExercise].self, forKey: .exercises).sorted { $0.position < $1.position }
         // Older servers still expose the persisted activity on each assignment.
         hasStarted = try c.decodeIfPresent(Bool.self, forKey: .has_started)
-            ?? exercises.contains { $0.attempt != nil || $0.skipped_at != nil || $0.revealed_at != nil }
+            ?? exercises.contains(where: \.hasActivity)
         // The backend uses {} for results until finalization.
         if status == "in_progress" { results = nil } else { results = try c.decode(SessionResult.self, forKey: .results) }
         guard Set(exercises.map(\.id)).count == exercises.count,
@@ -142,13 +169,16 @@ struct SessionHistory: Decodable, Identifiable {
     let scope_id: UUID?
     let session_type: String
     let status: String
-    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status }
+    let lastActivityAt: Date?
+    enum CodingKeys: String, CodingKey { case id, scope_type, scope_id, session_type, status, last_activity_at, started_at }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
         scope_type = try c.decode(String.self, forKey: .scope_type)
         session_type = try c.decode(String.self, forKey: .session_type)
         status = try c.decode(String.self, forKey: .status)
+        lastActivityAt = try c.decodeIfPresent(Date.self, forKey: .last_activity_at)
+            ?? c.decodeIfPresent(Date.self, forKey: .started_at)
         // Django's compact history uses str(scope_id): an all-recall scope becomes
         // the literal "None". Detail/create correctly return JSON null instead.
         if scope_type == "all", try c.decodeIfPresent(String.self, forKey: .scope_id) == "None" {

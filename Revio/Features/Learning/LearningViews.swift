@@ -4,23 +4,22 @@ struct LearningTabs: View {
     @Environment(\.colorScheme) private var colorScheme
     let auth: AuthService
     let homeModel: ExerciseHomeModel
-    let firstName: String
     let showProfile: () -> Void
     @State private var learn: LearnModel
-    init(auth: AuthService, homeModel: ExerciseHomeModel, firstName: String, showProfile: @escaping () -> Void) {
+    init(auth: AuthService, homeModel: ExerciseHomeModel, showProfile: @escaping () -> Void) {
         self.auth = auth
         self.homeModel = homeModel
-        self.firstName = firstName
         self.showProfile = showProfile
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
     }
     var body: some View {
         TabView {
             NavigationStack {
-                ExerciseHomeView(model: homeModel, libraryRevision: learn.revision,
-                                 firstName: firstName, showProfile: showProfile)
+                ExerciseHomeView(model: homeModel, libraryRevision: learn.revision)
             }
             .tabItem { Label("Home", systemImage: "house") }
+            NavigationStack { RecallScheduleView(auth: auth) }
+                .tabItem { Label("Schedule", systemImage: "calendar") }
             NavigationStack { LearnView(model: learn).toolbar { profileButton } }
                 .tabItem { Label("Learn", systemImage: "pencil") }
             NavigationStack {
@@ -30,10 +29,6 @@ struct LearningTabs: View {
                     }
                 }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }
-            NavigationStack {
-                RecallScheduleView(auth: auth)
-            }
-                .tabItem { Label("Schedule", systemImage: "calendar") }
         }
         .tint(colorScheme == .dark ? .white : .black)
     }

@@ -140,7 +140,8 @@ private func sampleAttempt(isCorrect: Bool) -> ExerciseAttempt {
         assessment: isCorrect ? "correct" : "incorrect",
         correct_answer: ReferenceAnswer(option_id: "a", text: "Reduces the spatial size of feature maps",
                                         accepted_answers: nil, reference_answer: nil, key_points: nil),
-        explanation: nil, missing_key_points: nil, demonstrated_key_points: nil, misconceptions: nil
+        explanation: nil, missing_key_points: nil, demonstrated_key_points: nil, misconceptions: nil,
+        created_at: nil
     )
 }
 #endif

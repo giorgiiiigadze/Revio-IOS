@@ -3,50 +3,57 @@ import SwiftUI
 struct ExerciseHomeView: View {
     let model: ExerciseHomeModel
     private let libraryRevision: Int
-    private let firstName: String
-    private let showProfile: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedID: UUID?
     @State private var hasAppeared = false
+    @State private var resumeClock = Date.now
 
-    init(model: ExerciseHomeModel, libraryRevision: Int, firstName: String, showProfile: @escaping () -> Void) {
+    init(model: ExerciseHomeModel, libraryRevision: Int) {
         self.model = model
         self.libraryRevision = libraryRevision
-        self.firstName = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.showProfile = showProfile
-        _selectedID = State(initialValue: model.exercises.first?.id)
+        let progress = model.sessionProgress
+        let now = Date.now
+        let firstResume = model.exercises.first { progress[$0.id]?.canResumeOnHome(at: now) == true }
+        _selectedID = State(initialValue: firstResume?.id ?? model.exercises.first(where: \.isAvailableNow)?.id)
     }
 
     #if DEBUG
     fileprivate init(samples: [HomeExercise]) {
-        self.init(model: ExerciseHomeModel(samples: samples), libraryRevision: 0, firstName: "Alex", showProfile: {})
+        self.init(model: ExerciseHomeModel(samples: samples), libraryRevision: 0)
     }
     #endif
 
-    private var selectedIndex: Int {
-        model.exercises.firstIndex { $0.id == selectedID } ?? 0
-    }
-
     var body: some View {
-        let exercises = model.exercises
+        let resumableProgress = model.sessionProgress.filter { $0.value.canResumeOnHome(at: resumeClock) }
+        let resumable = model.exercises.filter { resumableProgress[$0.id] != nil }
+        let due = model.exercises.filter { $0.isAvailableNow && resumableProgress[$0.id] == nil }
+        let exercises = resumable + due
+        let nextDeadline = resumableProgress.values.compactMap(\.homeResumeDeadline).min()
         let auth = model.auth
         let error = model.error
-        let selectedExercise = exercises[safe: selectedIndex]
+        let selectedExercise = exercises.first { $0.id == selectedID } ?? exercises.first
         let selectedPalette = selectedExercise.map { RevioBadgePalette.forBadge($0.sourceTitle) }
-        let isDueForReview = selectedExercise?.isAvailableNow == true
+        let savedSession = selectedExercise.flatMap { resumableProgress[$0.id] }
+        let resumesSession = savedSession != nil
+        let usesPremiumStyle = selectedExercise?.isAvailableNow == true && !resumesSession
 
         VStack(spacing: 16) {
+            ExerciseHomeHeader()
+
             if !exercises.isEmpty || (!model.loaded && error == nil) {
                 ExerciseCoverCarousel(
                     exercises: exercises,
                     selectedID: $selectedID,
-                    sessionProgress: model.sessionProgress,
+                    sessionProgress: resumableProgress,
                     showsSkeleton: exercises.isEmpty
                 )
-            } else if error == nil {
+            } else if error == nil && model.exercises.isEmpty {
                 ContentUnavailableView("No exercises yet", systemImage: "rectangle.on.rectangle",
                                        description: Text("Generate exercises from your study material in Learn."))
+            } else if error == nil {
+                ContentUnavailableView("No exercises due", systemImage: "checkmark.circle",
+                                       description: Text("You’re caught up on reviews."))
             }
 
             if let error {
@@ -62,20 +69,24 @@ struct ExerciseHomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom, spacing: 16) {
             if let exercise = selectedExercise {
-                let savedSession = model.sessionProgress[exercise.id]
-                ExerciseDetailsCard(exercise: exercise, resumesSession: savedSession?.hasStarted == true) {
-                    ExerciseCountdownView {
-                        if let auth, let savedSession {
-                            PracticeSessionView(auth: auth, launch: .resume(savedSession.sessionID))
-                        } else if let auth {
-                            PracticeSessionView(
-                                auth: auth,
-                                exercise: exercise.exercise,
-                                conceptExerciseCount: exercises.filter { $0.exercise.concept_id == exercise.exercise.concept_id }.count
-                            )
-                        } else {
-                            Text(exercise.exercise.question)
-                                .padding()
+                VStack(spacing: RevioDesign.Spacing.small) {
+                    if exercises.count == 1 {
+                        Text("One thing to work on")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+
+                    ExerciseDetailsCard(exercise: exercise, resumesSession: resumesSession) {
+                        ExerciseCountdownView {
+                            if let auth, let savedSession {
+                                PracticeSessionView(auth: auth, launch: .resume(savedSession.sessionID))
+                            } else if let auth {
+                                PracticeSessionView(auth: auth, launch: .recall(.concept(exercise.exercise.concept_id), excludingInactive: true))
+                            } else {
+                                Text(exercise.exercise.question)
+                                    .padding()
+                            }
                         }
                     }
                 }
@@ -88,7 +99,7 @@ struct ExerciseHomeView: View {
             RevioDesign.Colors.tabPageBackground
                 .overlay(alignment: .bottom) {
                     ZStack {
-                        if isDueForReview {
+                        if usesPremiumStyle {
                             RevioPremiumStyle.gradient
                                 .transition(.opacity)
                         } else if let selectedPalette {
@@ -106,35 +117,13 @@ struct ExerciseHomeView: View {
                         )
                     }
                     .animation(.easeInOut(duration: 0.35), value: selectedPalette)
-                    .animation(.easeInOut(duration: 0.35), value: isDueForReview)
+                    .animation(.easeInOut(duration: 0.35), value: usesPremiumStyle)
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
         }
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: showProfile) {
-                    Group {
-                        if let initial = firstName.first {
-                            Text(String(initial))
-                        } else {
-                            Image(systemName: "person.fill")
-                        }
-                    }
-                    .frame(width: 44, height: 44)
-                    .glassEffect(.regular.interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Profile")
-            }
-            .sharedBackgroundVisibility(.hidden)
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Notifications", systemImage: "bell.fill") {}
-                    .labelStyle(.iconOnly)
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: exercises.map(\.id)) { previous, current in
             guard !current.contains(where: { $0 == selectedID }) else { return }
             let previousIndex = previous.firstIndex { $0 == selectedID } ?? 0
@@ -144,24 +133,40 @@ struct ExerciseHomeView: View {
             Task { await model.refresh() }
         }
         .onAppear {
+            resumeClock = .now
             if hasAppeared {
                 Task { await model.refreshSessionProgress() }
             }
             hasAppeared = true
+        }
+        .task(id: nextDeadline) {
+            guard let nextDeadline else { return }
+            do {
+                try await Task.sleep(for: .seconds(max(0, nextDeadline.timeIntervalSinceNow)))
+                resumeClock = .now
+            } catch {
+                return
+            }
         }
         .task {
             guard auth != nil else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) }
                 catch { return }
-                if scenePhase == .active { await model.refreshAll() }
+                if scenePhase == .active {
+                    resumeClock = .now
+                    await model.refreshAll()
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
             Task { await model.refreshAll() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refresh() } }
+            if phase == .active {
+                resumeClock = .now
+                Task { await model.refreshAll() }
+            }
         }
     }
 }
@@ -177,9 +182,9 @@ private extension Array {
     TabView {
         NavigationStack { ExerciseHomeView(samples: homePreviewExercises) }
             .tabItem { Label("Home", systemImage: "house") }
+        Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }
         Color.clear.tabItem { Label("Library", systemImage: "books.vertical") }
-        Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
     }
     .preferredColorScheme(.dark)
     .tint(.white)
@@ -191,9 +196,9 @@ private extension Array {
     TabView {
         NavigationStack { ExerciseHomeView(samples: homePreviewExercises) }
             .tabItem { Label("Home", systemImage: "house") }
+        Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }
         Color.clear.tabItem { Label("Library", systemImage: "books.vertical") }
-        Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
     }
     .preferredColorScheme(.light)
     .tint(.black)

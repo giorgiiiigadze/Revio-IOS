@@ -44,6 +44,26 @@ final class PersistentPracticeTests: XCTestCase {
          "completed_at": "2026-12-06T12:00:00Z", "recall_updates": [["concept_id": conceptID.uuidString, "concept_title": "Concept", "next_review_at": "2026-12-06T12:01:00.123Z"]]]
     }
     func model(_ auth: AuthService) -> PracticeSessionModel { PracticeSessionModel(auth: auth, launch: .resume(sessionID)) }
+    func testHomeResumeCoverUsesTheLastInteractedExercise() async throws {
+        let skipped = exercise(position: 2, skipped: true)
+        let untouched = exercise(position: 0, id: UUID())
+        let answeredID = UUID()
+        var answer = attempt()
+        answer["exercise_id"] = answeredID.uuidString
+        answer["created_at"] = "2026-12-06T10:01:00Z"
+        let answered = exercise(position: 1, attempt: answer, id: answeredID)
+
+        let afterSkip = try LearningJSON.decoder().decode(
+            PracticeSession.self, from: Data(session([untouched, skipped]).utf8)
+        )
+        let afterAnswer = try LearningJSON.decoder().decode(
+            PracticeSession.self, from: Data(session([untouched, answered, skipped]).utf8)
+        )
+
+        XCTAssertEqual(afterSkip.lastInteractedExerciseID, exerciseID)
+        XCTAssertEqual(afterAnswer.lastInteractedExerciseID, answeredID)
+    }
+
     func testSessionCreationAllScopesAndOrdering() async throws {
         let (auth, _) = try await WorkflowTests().make()
         for target in [PracticeTarget.source(scopeID), .subject(scopeID), .topic(scopeID), .concept(scopeID)] {
