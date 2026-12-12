@@ -23,6 +23,7 @@ struct ContentView: View {
     @State private var launchState = LaunchState.restoring
     @State private var user: AuthUser?
     @State private var homeModel: ExerciseHomeModel?
+    @State private var hasLaidOutHome = false
     @State private var email = ""
     @State private var password = ""
     @State private var firstName = ""
@@ -44,6 +45,19 @@ struct ContentView: View {
                     showProfile: { showingProfile = true }
                 )
                     .id("\(service.baseURL.absoluteString)-\(user.id)")
+                    .onGeometryChange(for: Bool.self) { geometry in
+                        geometry.size.width > 0 && geometry.size.height > 0
+                    } action: { hasLayout in
+                        if hasLayout { hasLaidOutHome = true }
+                    }
+                    .transaction { transaction in
+                        if !hasLaidOutHome { transaction.disablesAnimations = true }
+                    }
+                    .allowsHitTesting(hasLaidOutHome)
+                    .accessibilityHidden(!hasLaidOutHome)
+                    .overlay {
+                        if !hasLaidOutHome { splashScreen }
+                    }
                     .sheet(isPresented: $showingProfile) {
                         NavigationStack {
                             Form {
@@ -152,6 +166,7 @@ struct ContentView: View {
         await homeModel.refreshAll()
         try Task.checkCancellation()
         guard service.hasSession else { return }
+        hasLaidOutHome = false
         self.homeModel = homeModel
         self.user = user
     }

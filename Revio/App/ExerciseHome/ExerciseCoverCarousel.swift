@@ -25,7 +25,10 @@ struct ExerciseCoverCarousel: View {
                 carousel(in: size)
                     .frame(width: size.width, height: size.height, alignment: .top)
                     .clipped()
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: size.height)
+                    .animation(
+                        reduceMotion ? nil : .easeInOut(duration: 0.28),
+                        value: selectedID ?? exercises.first?.id
+                    )
             }
         }
     }

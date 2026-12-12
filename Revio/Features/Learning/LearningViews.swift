@@ -32,12 +32,6 @@ struct LearningTabs: View {
             }.tabItem { Label("Library", systemImage: "books.vertical") }
             NavigationStack {
                 RecallScheduleView(auth: auth)
-                    .toolbar {
-                        profileButton
-                        ToolbarItem(placement: .topBarLeading) {
-                            NavigationLink("Recall overview") { RecallHomeView(auth: auth) }
-                        }
-                    }
             }
                 .tabItem { Label("Schedule", systemImage: "calendar") }
         }

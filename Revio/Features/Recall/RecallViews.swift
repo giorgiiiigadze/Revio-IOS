@@ -81,45 +81,50 @@ struct RecallStateRow: View {
 struct RecallScheduleView: View {
     let auth: AuthService
     @Environment(\.scenePhase) private var phase
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var model: RecallScheduleModel
     init(auth: AuthService) { self.auth = auth; _model = State(initialValue: RecallScheduleModel(auth: auth)) }
     var body: some View {
-        @Bindable var model = model
-        List {
-            Section("Calendar") {
-                DatePicker("Selected date", selection: $model.date, displayedComponents: .date).datePickerStyle(.graphical)
-                Picker("Subject", selection: $model.subject) {
-                    Text("All subjects").tag(Optional<UUID>.none)
-                    ForEach(model.subjects) { subject in Text(subject.title).tag(Optional(subject.id)) }
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text(model.date, format: .dateTime.month(.wide).year())
+                        .font(RevioDesign.Typography.authTitle)
+                        .accessibilityAddTraits(.isHeader)
+
+                    Spacer()
+
+                    NavigationLink("Recall overview") { RecallHomeView(auth: auth) }
+                        .buttonStyle(.glass)
                 }
-            }
-            if model.busy { ProgressView("Loading schedule…") }
-            if let error = model.error { Text(error).foregroundStyle(RevioDesign.Colors.error); Button("Retry") { Task { await model.refresh() } } }
-            Section(model.date.formatted(date: .complete, time: .omitted)) {
-                if model.scheduled.isEmpty && !model.busy && model.error == nil { Text("No recalls scheduled for this date.") }
-                ForEach(model.scheduled) { state in RecallStateRow(state: state, auth: auth, eligible: state.next_review_at <= .now) }
-            }
-            if !model.completed.isEmpty {
-                Section("Completed on this date") {
-                    ForEach(model.completed) { row in
-                        VStack(alignment: .leading) {
-                            Label(row.concept.concept_title, systemImage: "checkmark.circle")
-                            Text(row.completedAt, format: .dateTime.hour().minute())
+
+                ScheduleWeekdayStrip(days: weekDays, showsSkeleton: model.showsSkeleton)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 24).onEnded { value in
+                            let swipe = value.translation
+                            guard abs(swipe.width) > abs(swipe.height) else { return }
+                            let direction = swipe.width < 0 ? 1 : -1
+                            model.moveWeek(by: layoutDirection == .rightToLeft ? -direction : direction)
                         }
-                    }
+                    )
+                    .accessibilityAction(named: Text("Previous week")) { model.moveWeek(by: -1) }
+                    .accessibilityAction(named: Text("Next week")) { model.moveWeek(by: 1) }
+
+                if let error = model.error {
+                    Text(error).foregroundStyle(RevioDesign.Colors.error)
+                    Button("Retry") { Task { await model.refresh() } }
                 }
             }
-            Section("Daily workload this month") {
-                ForEach(model.days) { day in
-                    Button {
-                        let parts = day.date.split(separator: "-").compactMap { Int($0) }
-                        if parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) { model.date = date }
-                    } label: { LabeledContent(day.date, value: "\(day.recall_count) recalls") }
-                }
-            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+
+            ScheduleCalendarCanvas(date: model.date, headerText: nextReviewText)
         }
-        .scrollContentBackground(.hidden).background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
-        .navigationTitle("Schedule")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RevioDesign.Colors.background.ignoresSafeArea())
+        .toolbarBackgroundVisibility(.hidden, for: .tabBar)
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: model.requestKey) { await model.refresh() }
         .task {
             while !Task.isCancelled {
@@ -131,6 +136,29 @@ struct RecallScheduleView: View {
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await model.refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in Task { await model.refresh() } }
         .onChange(of: phase) { _, value in if value == .active { Task { await model.refresh() } } }
+    }
+
+    private var weekDays: [ScheduleWeekdayStrip.Day] {
+        let pendingCounts = Dictionary(uniqueKeysWithValues: model.days.map { ($0.date, $0.recall_count) })
+        return model.weekDates.map { date in
+            let day = RecallService.day(date)
+            return ScheduleWeekdayStrip.Day(
+                date: date,
+                completedReviews: model.completedCountsByDay[day, default: 0],
+                pendingReviews: pendingCounts[day, default: 0]
+            )
+        }
+    }
+
+    private var nextReviewText: Text? {
+        if let review = model.nextReview {
+            if review.next_review_at <= .now {
+                return Text("Ready to review: \(review.concept_title)")
+            }
+            return Text("Next review: \(review.concept_title)\n\(review.next_review_at, format: .dateTime.month().day().hour().minute())")
+        }
+        if model.showsSkeleton || model.error != nil { return nil }
+        return Text("No reviews scheduled")
     }
 }
 struct ConceptRecallSection: View {
