@@ -1,25 +1,33 @@
 import SwiftUI
 
 struct ExerciseProgressView: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let progress: Double
     let currentNumber: Int
     let totalCount: Int
 
-    private let barHeight: CGFloat = 8
+    var body: some View {
+        ExerciseProgressTrack(progress: progress)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Exercise \(currentNumber) of \(totalCount)")
+            .accessibilityValue(Text(min(max(progress, 0), 1), format: .percent.precision(.fractionLength(0))))
+    }
+}
+
+struct ExerciseProgressTrack: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let progress: Double
+    var fillColor = Color("GreenBase")
+    var fillEdgeColor = Color(red: 0.02, green: 0.49, blue: 0.41)
+
+    var barHeight: CGFloat = 8
     private let edgeDepth: CGFloat = 1
     private var trackColor: Color { Color(white: colorScheme == .dark ? 0.18 : 0.90) }
     private var trackEdgeColor: Color { Color(white: colorScheme == .dark ? 0.22 : 0.82) }
-    private let fillColor = Color("GreenBase")
-    private let fillEdgeColor = Color(red: 0.02, green: 0.49, blue: 0.41)
-
-    private var fraction: Double {
-        min(max(progress, 0), 1)
-    }
 
     var body: some View {
         GeometryReader { geometry in
+            let fraction = min(max(progress, 0), 1)
             ZStack(alignment: .leading) {
                 capsule(face: trackColor, edge: trackEdgeColor)
 
@@ -30,9 +38,6 @@ struct ExerciseProgressView: View {
             }
         }
         .frame(height: barHeight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Exercise \(currentNumber) of \(totalCount)")
-        .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
     }
 
     private func capsule(face: Color, edge: Color) -> some View {

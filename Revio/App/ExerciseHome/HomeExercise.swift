@@ -20,10 +20,24 @@ struct CoverSessionProgress {
     }
 }
 
+struct HomeConcept: Identifiable {
+    let id: UUID
+    let title: String
+    let subjectTitle: String
+    let exercises: [HomeExercise]
+    let completedExerciseIDs: Set<UUID>
+    var palette: RevioBadgePalette
+
+    var completedCount: Int { exercises.count { completedExerciseIDs.contains($0.id) } }
+    var dueCount: Int { exercises.count(where: \.isAvailableNow) }
+}
+
 struct HomeExercise: Identifiable {
     let exercise: Exercise
     let sourceTitle: String
     var isAvailableNow = false
+    var conceptTitle = "Practice concept"
+    var subjectTitle: String?
     var id: UUID { exercise.id }
 
     var firstStepTitle: String {
@@ -61,14 +75,24 @@ var homePreviewExercises: [HomeExercise] {
                 "id": "00000000-0000-0000-0000-000000000003",
                 "concept_id": "00000000-0000-0000-0000-000000000006",
                 "exercise_type": "fill_in_blank",
-                "question": "How do neural networks learn during training?",
+                "question": "What does ReLU return for a negative input?",
                 "difficulty": "medium",
-                "content": { "sentence": "Neural networks update their {{blank}} during training." }
+                "content": { "sentence": "For a negative input, ReLU returns {{blank}}." }
+            },
+            {
+                "id": "00000000-0000-0000-0000-000000000007",
+                "concept_id": "00000000-0000-0000-0000-000000000006",
+                "exercise_type": "active_recall",
+                "question": "Why do neural networks use nonlinear activation functions?",
+                "difficulty": "medium",
+                "content": {}
             }
         ]
         """.utf8)
-    return (try? JSONDecoder().decode([Exercise].self, from: data))?.map {
-        HomeExercise(exercise: $0, sourceTitle: "Machine Learning", isAvailableNow: true)
+    let titles = ["Convolutional Neural Networks", "Pooling Layers", "Activation Functions", "Activation Functions"]
+    return (try? JSONDecoder().decode([Exercise].self, from: data))?.enumerated().map { index, exercise in
+        HomeExercise(exercise: exercise, sourceTitle: "Machine Learning",
+                     isAvailableNow: index != 1, conceptTitle: titles[index])
     } ?? []
 }
 #endif

@@ -1,0 +1,61 @@
+import SwiftUI
+
+struct HomeConceptCarousel<Card: View>: View {
+    let concepts: [HomeConcept]
+    @ViewBuilder let card: (HomeConcept) -> Card
+
+    @State private var usesNarrowLayout = false
+
+    private let cardSpacing: CGFloat = 12
+    private let horizontalInset: CGFloat = 21
+    private let neighboringCardSpace: CGFloat = 16
+    private let narrowHorizontalInset: CGFloat = 12
+    private let narrowNeighboringCardSpace: CGFloat = 12
+
+    var body: some View {
+        let inset = usesNarrowLayout ? narrowHorizontalInset : horizontalInset
+        let peek = usesNarrowLayout ? narrowNeighboringCardSpace : neighboringCardSpace
+
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: cardSpacing) {
+                ForEach(concepts) { concept in
+                    card(concept)
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            max(0, width - (concepts.count > 1 ? peek : 0))
+                        }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, inset, for: .scrollContent)
+        .onGeometryChange(for: Bool.self) { geometry in
+            geometry.size.width <= 410
+        } action: { isNarrow in
+            usesNarrowLayout = isNarrow
+        }
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+        .scrollIndicators(.hidden)
+    }
+}
+
+#if DEBUG
+#Preview("Home Concept Carousel") {
+    let model = ExerciseHomeModel(samples: homePreviewExercises)
+
+    NavigationStack {
+        HomeConceptCarousel(concepts: model.concepts) { concept in
+            HomeConceptCard(concept: concept) {
+                Text(concept.title)
+            } review: {
+                Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
+                    .padding()
+            }
+        }
+        .padding(.vertical, 16)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+    .preferredColorScheme(.dark)
+}
+#endif

@@ -3,6 +3,7 @@ import SwiftUI
 struct ExerciseCoverCarousel: View {
 
     let exercises: [HomeExercise]
+    let palette: RevioBadgePalette
     @Binding var selectedID: UUID?
     var sessionProgress: [UUID: CoverSessionProgress] = [:]
 
@@ -53,9 +54,11 @@ struct ExerciseCoverCarousel: View {
                     ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
                         ExerciseCover(
                             subject: exercise.sourceTitle,
+                            palette: palette,
                             position: index + 1,
                             count: exercises.count,
-                            sessionProgress: sessionProgress[exercise.id]
+                            sessionProgress: sessionProgress[exercise.id],
+                            isDueForReview: exercise.isAvailableNow
                         )
                         .accessibilityLabel(exercise.exercise.question)
                         .accessibilityAddTraits(exercise.id == selectedID ? .isSelected : [])
@@ -128,14 +131,14 @@ struct ExerciseCoverCarousel: View {
 
 #if DEBUG
 #Preview("Exercise Cover Skeleton") {
-    ExerciseCoverCarousel(exercises: [], selectedID: .constant(nil), showsSkeleton: true)
+    ExerciseCoverCarousel(exercises: [], palette: .blue, selectedID: .constant(nil), showsSkeleton: true)
         .background(RevioDesign.Colors.tabPageBackground)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Exercise Cover Carousel") {
     @Previewable @State var selectedID = homePreviewExercises.dropFirst().first?.id
-    ExerciseCoverCarousel(exercises: homePreviewExercises, selectedID: $selectedID)
+    ExerciseCoverCarousel(exercises: homePreviewExercises, palette: .blue, selectedID: $selectedID)
     .frame(maxHeight: .infinity)
     .background(
         RevioDesign.Colors.tabPageBackground

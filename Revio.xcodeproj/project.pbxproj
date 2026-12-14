@@ -14,6 +14,8 @@
 		A10000000000000000000033 /* ExerciseSubjectBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* ExerciseSubjectBadge.swift */; };
 		A10000000000000000000034 /* HomeExercise.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* HomeExercise.swift */; };
 		A10000000000000000000035 /* ReviewExerciseContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* ReviewExerciseContainer.swift */; };
+		A10000000000000000000036 /* HomeConceptCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* HomeConceptCard.swift */; };
+		A10000000000000000000037 /* HomeConceptCarousel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* HomeConceptCarousel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +26,8 @@
 		A10000000000000000000023 /* ExerciseSubjectBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseSubjectBadge.swift; sourceTree = "<group>"; };
 		A10000000000000000000024 /* HomeExercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeExercise.swift; sourceTree = "<group>"; };
 		A10000000000000000000025 /* ReviewExerciseContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReviewExerciseContainer.swift; path = Revio/DesignSystem/ReviewExerciseContainer.swift; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000026 /* HomeConceptCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeConceptCard.swift; sourceTree = "<group>"; };
+		A10000000000000000000027 /* HomeConceptCarousel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeConceptCarousel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -34,6 +38,8 @@
 				App/ExerciseHome/ExerciseCoverCarousel.swift,
 				App/ExerciseHome/ExerciseDetailsCard.swift,
 				App/ExerciseHome/ExerciseSubjectBadge.swift,
+				App/ExerciseHome/HomeConceptCard.swift,
+				App/ExerciseHome/HomeConceptCarousel.swift,
 				App/ExerciseHome/HomeExercise.swift,
 				Configuration/Info.plist,
 				DesignSystem/ReviewExerciseContainer.swift,
@@ -90,6 +96,8 @@
 				A10000000000000000000021 /* ExerciseCover.swift */,
 				A10000000000000000000022 /* ExerciseDetailsCard.swift */,
 				A10000000000000000000023 /* ExerciseSubjectBadge.swift */,
+				A10000000000000000000026 /* HomeConceptCard.swift */,
+				A10000000000000000000027 /* HomeConceptCarousel.swift */,
 				A10000000000000000000024 /* HomeExercise.swift */,
 			);
 			name = ExerciseHome;
@@ -179,6 +187,8 @@
 				A10000000000000000000031 /* ExerciseCover.swift in Sources */,
 				A10000000000000000000032 /* ExerciseDetailsCard.swift in Sources */,
 				A10000000000000000000033 /* ExerciseSubjectBadge.swift in Sources */,
+				A10000000000000000000036 /* HomeConceptCard.swift in Sources */,
+				A10000000000000000000037 /* HomeConceptCarousel.swift in Sources */,
 				A10000000000000000000034 /* HomeExercise.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

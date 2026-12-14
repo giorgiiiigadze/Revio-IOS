@@ -3,22 +3,36 @@ import SwiftUI
 struct ExerciseDetailsCard<Destination: View>: View {
 
     let exercise: HomeExercise
+    let palette: RevioBadgePalette
     var resumesSession = false
+    var usesCompactSpacing = false
+    var onEndSession: (() -> Void)?
     @ViewBuilder let start: () -> Destination
 
     @ScaledMetric(relativeTo: .body)
     private var stepBadgeSize: CGFloat = 36
 
     var body: some View {
-        let palette = RevioBadgePalette.forBadge(exercise.sourceTitle)
-        let usesPremiumStyle = exercise.isAvailableNow && !resumesSession
+        let highlightsReview = exercise.isAvailableNow && !resumesSession
 
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: usesCompactSpacing ? 10 : 14) {
 
             // MARK: - Header
 
-            ExerciseSubjectBadge(subject: exercise.sourceTitle)
-                .padding(.top, 8)
+            HStack {
+                ExerciseSubjectBadge(subject: exercise.sourceTitle)
+
+                if let onEndSession {
+                    Spacer(minLength: 8)
+                    Button("End session", systemImage: "xmark", action: onEndSession)
+                        .labelStyle(.iconOnly)
+                        .font(.body)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(.top, usesCompactSpacing ? 4 : 8)
 
             // MARK: - Question
 
@@ -29,7 +43,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Exercise Steps
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: usesCompactSpacing ? 8 : 10) {
                 step(exercise.firstStepTitle)
 
                 step(
@@ -50,24 +64,14 @@ struct ExerciseDetailsCard<Destination: View>: View {
                     font: RevioDesign.Typography.authAction,
                     face: palette.base,
                     edge: palette.dark,
-                    foreground: usesPremiumStyle ? .black : palette.foreground,
-                    premium: usesPremiumStyle
+                    foreground: palette.foreground
                 )
             )
         }
         .padding(.horizontal, 14)
-        .padding(.top, 14)
-        .padding(.bottom, 14)
+        .padding(.vertical, usesCompactSpacing ? 12 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 42)
-                .strokeBorder(
-                    usesPremiumStyle
-                        ? AnyShapeStyle(RevioPremiumStyle.gradient)
-                        : AnyShapeStyle(HomePalette.border),
-                    lineWidth: 2
-                )
-        }
+        .modifier(ExerciseCardBorder(accent: highlightsReview ? palette.base : nil))
     }
 
     private var actionTitle: LocalizedStringKey {
@@ -78,14 +82,29 @@ struct ExerciseDetailsCard<Destination: View>: View {
     // MARK: - Step Component
 
     private func step(_ title: String) -> some View {
-        HStack(spacing: 12) {
+        let badgeSize = usesCompactSpacing ? stepBadgeSize * 5 / 6 : stepBadgeSize
+
+        return HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 10)
                 .fill(HomePalette.surface)
-                .frame(width: stepBadgeSize, height: stepBadgeSize)
+                .frame(width: badgeSize, height: badgeSize)
                 .accessibilityHidden(true)
 
             Text(title)
                 .font(RevioDesign.Typography.authAction)
+        }
+    }
+}
+
+struct ExerciseCardBorder: ViewModifier {
+    var accent: Color?
+    var cornerRadius: CGFloat = 42
+    var lineWidth: CGFloat = 2
+
+    func body(content: Content) -> some View {
+        content.background {
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(accent ?? HomePalette.border, lineWidth: lineWidth)
         }
     }
 }
@@ -109,7 +128,7 @@ private enum HomePalette {
 #Preview("Exercise Details") {
     NavigationStack {
         if let sample = homePreviewExercises.first {
-            ExerciseDetailsCard(exercise: sample) {
+            ExerciseDetailsCard(exercise: sample, palette: .forBadge(sample.conceptTitle)) {
                 Text(sample.exercise.question)
                     .padding()
             }

@@ -208,12 +208,14 @@ enum RevioBadgePalette: String, CaseIterable {
     var dark: Color { Color(rawValue + "Dark") }
     var ultraLight: Color { Color(rawValue + "UltraLight") }
 
-    var foreground: Color {
+    var usesDarkTextOnBase: Bool {
         switch self {
-        case .green, .lime, .cyan, .amber: .black
-        case .blue, .coral, .purple: .white
+        case .green, .lime, .cyan, .amber: true
+        case .blue, .coral, .purple: false
         }
     }
+
+    var foreground: Color { usesDarkTextOnBase ? .black : .white }
 }
 
 
