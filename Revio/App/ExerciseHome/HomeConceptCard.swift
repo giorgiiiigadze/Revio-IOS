@@ -28,8 +28,8 @@ struct HomeConceptCard<Details: View, Review: View>: View {
                             .accessibilityAddTraits(.isHeader)
 
                         Text(exerciseCount)
-                            .font(.subheadline.weight(.semibold))
-                            .tracking(0.3)
+                            .font(.body)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.center)
@@ -44,8 +44,8 @@ struct HomeConceptCard<Details: View, Review: View>: View {
 
             VStack(spacing: 12) {
                 ExerciseProgressTrack(progress: progress,
-                                      fillColor: palette.base, fillEdgeColor: palette.dark,
-                                      barHeight: 10)
+                                      fillColor: palette.base,
+                                      barHeight: 10, showsEdge: false)
                     .accessibilityHidden(true)
 
                 Text("\(completedCount) of \(totalCount) completed")
@@ -56,7 +56,8 @@ struct HomeConceptCard<Details: View, Review: View>: View {
                 if concept.dueCount > 0 {
                     NavigationLink("Start review", destination: review)
                         .accessibilityLabel("Start review for \(concept.title)")
-                        .buttonStyle(actionStyle(palette))
+                        .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction,
+                                                            foreground: .black, premium: true))
                 } else {
                     NavigationLink("View exercises", destination: details)
                         .buttonStyle(actionStyle(palette))
@@ -81,7 +82,7 @@ struct HomeConceptCard<Details: View, Review: View>: View {
                     .fill(color)
             }
         }
-        .frame(width: 144, height: 128)
+        .frame(width: 168, height: 152)
         .accessibilityHidden(true)
     }
 
@@ -95,11 +96,11 @@ struct HomeConceptCard<Details: View, Review: View>: View {
     }
 
     private func actionStyle(_ palette: RevioBadgePalette) -> RevioPrimaryButtonStyle {
-        let swapsColors = palette.usesDarkTextOnBase && palette != .green
+        let foreground = palette == .lime ? Color(red: 38.0 / 255, green: 51.0 / 255, blue: 0) : .white
         return RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction,
-                                face: swapsColors ? palette.dark : palette.base,
-                                edge: swapsColors ? palette.base : palette.dark,
-                                foreground: .white)
+                                       face: palette.base,
+                                       edge: palette.dark,
+                                       foreground: foreground)
     }
 }
 

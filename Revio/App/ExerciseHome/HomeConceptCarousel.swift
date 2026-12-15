@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeConceptCarousel<Card: View>: View {
     let concepts: [HomeConcept]
+    @Binding var visibleConceptID: UUID?
     @ViewBuilder let card: (HomeConcept) -> Card
 
     @State private var usesNarrowLayout = false
@@ -34,16 +35,18 @@ struct HomeConceptCarousel<Card: View>: View {
             usesNarrowLayout = isNarrow
         }
         .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+        .scrollPosition(id: $visibleConceptID, anchor: .center)
         .scrollIndicators(.hidden)
     }
 }
 
 #if DEBUG
 #Preview("Home Concept Carousel") {
+    @Previewable @State var visibleConceptID: UUID?
     let model = ExerciseHomeModel(samples: homePreviewExercises)
 
     NavigationStack {
-        HomeConceptCarousel(concepts: model.concepts) { concept in
+        HomeConceptCarousel(concepts: model.concepts, visibleConceptID: $visibleConceptID) { concept in
             HomeConceptCard(concept: concept) {
                 Text(concept.title)
             } review: {

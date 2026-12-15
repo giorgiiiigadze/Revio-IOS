@@ -5,6 +5,7 @@ struct ExerciseHomeView: View {
     private let libraryRevision: Int
 
     @Environment(\.scenePhase) private var scenePhase
+    @State private var visibleConceptID: UUID?
 
     init(model: ExerciseHomeModel, libraryRevision: Int) {
         self.model = model
@@ -13,12 +14,14 @@ struct ExerciseHomeView: View {
 
     #if DEBUG
     fileprivate init(samples: [HomeExercise]) {
-        self.init(model: ExerciseHomeModel(samples: samples), libraryRevision: 0)
+        let completed = Set(samples.prefix(1).map(\.id))
+        self.init(model: ExerciseHomeModel(samples: samples, completedExerciseIDs: completed), libraryRevision: 0)
     }
     #endif
 
     var body: some View {
         let concepts = model.concepts
+        let visibleConcept = concepts.first { $0.id == visibleConceptID } ?? concepts.first
         VStack(spacing: 16) {
             if !model.loaded && model.error == nil {
                 ProgressView("Loading concepts…")
@@ -37,11 +40,11 @@ struct ExerciseHomeView: View {
                                        description: Text("Generate exercises from your study material in Learn."))
             }
 
-            if !concepts.isEmpty {
-                ExerciseHomeMascotMessage()
+            if let visibleConcept {
+                ExerciseHomeMascotMessage(message: mascotMessage(for: visibleConcept, among: concepts))
                     .padding(.horizontal, 21)
 
-                HomeConceptCarousel(concepts: concepts) { concept in
+                HomeConceptCarousel(concepts: concepts, visibleConceptID: $visibleConceptID) { concept in
                     HomeConceptCard(concept: concept) {
                         ConceptExercisesView(model: model, concept: concept)
                     } review: {
@@ -58,7 +61,10 @@ struct ExerciseHomeView: View {
         .frame(maxWidth: 600)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .background {
+            ConceptPageBackground(accent: RevioPremiumStyle.gradient,
+                                  showsAccent: (visibleConcept?.dueCount ?? 0) > 0)
+        }
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -79,24 +85,48 @@ struct ExerciseHomeView: View {
             if phase == .active { Task { await model.refreshAll() } }
         }
     }
+
+    private func mascotMessage(for concept: HomeConcept, among concepts: [HomeConcept]) -> String {
+        let subject = concept.subjectTitle
+        let subjectConcepts = concepts.filter { $0.subjectKey == concept.subjectKey }
+        let completed = subjectConcepts.reduce(0) { $0 + $1.completedCount }
+        let total = subjectConcepts.reduce(0) { $0 + $1.exercises.count }
+
+        if completed == 0 {
+            return String(localized: "Up for some \(subject)?")
+        }
+        if completed == total {
+            return String(localized: "\(subject) done. High five!")
+        }
+        return String(localized: "\(subject): \(completed) down, \(total - completed) to go!")
+    }
 }
 
 private struct ConceptPageBackground<Accent: ShapeStyle>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let accent: Accent
+    var showsAccent = true
 
     var body: some View {
         RevioDesign.Colors.tabPageBackground
             .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(accent)
-                    .frame(height: 160)
-                    .mask {
-                        LinearGradient(
-                            colors: [.clear, .black.opacity(0.2)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
+                ZStack {
+                    if showsAccent {
+                        Rectangle()
+                            .fill(accent)
+                            .mask {
+                                LinearGradient(
+                                    colors: [.clear, .black.opacity(0.2)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            }
+                            .transition(.opacity)
                     }
+                }
+                .frame(height: 160)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: showsAccent)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)

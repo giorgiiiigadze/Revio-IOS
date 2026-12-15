@@ -57,8 +57,7 @@ struct ExerciseCoverCarousel: View {
                             palette: palette,
                             position: index + 1,
                             count: exercises.count,
-                            sessionProgress: sessionProgress[exercise.id],
-                            isDueForReview: exercise.isAvailableNow
+                            sessionProgress: sessionProgress[exercise.id]
                         )
                         .accessibilityLabel(exercise.exercise.question)
                         .accessibilityAddTraits(exercise.id == selectedID ? .isSelected : [])

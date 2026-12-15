@@ -23,10 +23,15 @@ struct CoverSessionProgress {
 struct HomeConcept: Identifiable {
     let id: UUID
     let title: String
+    let subjectID: UUID?
     let subjectTitle: String
     let exercises: [HomeExercise]
     let completedExerciseIDs: Set<UUID>
-    var palette: RevioBadgePalette
+    var subjectKey: String {
+        subjectID?.uuidString ?? subjectTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    var palette: RevioBadgePalette { .forBadge(subjectKey) }
 
     var completedCount: Int { exercises.count { completedExerciseIDs.contains($0.id) } }
     var dueCount: Int { exercises.count(where: \.isAvailableNow) }
@@ -38,6 +43,7 @@ struct HomeExercise: Identifiable {
     var isAvailableNow = false
     var conceptTitle = "Practice concept"
     var subjectTitle: String?
+    var subjectID: UUID?
     var id: UUID { exercise.id }
 
     var firstStepTitle: String {
@@ -86,13 +92,21 @@ var homePreviewExercises: [HomeExercise] {
                 "question": "Why do neural networks use nonlinear activation functions?",
                 "difficulty": "medium",
                 "content": {}
+            },
+            {
+                "id": "00000000-0000-0000-0000-000000000008",
+                "concept_id": "00000000-0000-0000-0000-000000000009",
+                "exercise_type": "active_recall",
+                "question": "What happens to current if resistance doubles at a fixed voltage?",
+                "difficulty": "easy",
+                "content": {}
             }
         ]
         """.utf8)
-    let titles = ["Convolutional Neural Networks", "Pooling Layers", "Activation Functions", "Activation Functions"]
+    let titles = ["Convolutional Neural Networks", "Pooling Layers", "Activation Functions", "Activation Functions", "Ohm’s Law"]
     return (try? JSONDecoder().decode([Exercise].self, from: data))?.enumerated().map { index, exercise in
-        HomeExercise(exercise: exercise, sourceTitle: "Machine Learning",
-                     isAvailableNow: index != 1, conceptTitle: titles[index])
+        HomeExercise(exercise: exercise, sourceTitle: index == 4 ? "Electric Circuits" : "Machine Learning",
+                     isAvailableNow: index != 1 && index != 4, conceptTitle: titles[index])
     } ?? []
 }
 #endif

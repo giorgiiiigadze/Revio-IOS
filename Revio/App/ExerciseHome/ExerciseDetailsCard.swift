@@ -13,8 +13,6 @@ struct ExerciseDetailsCard<Destination: View>: View {
     private var stepBadgeSize: CGFloat = 36
 
     var body: some View {
-        let highlightsReview = exercise.isAvailableNow && !resumesSession
-
         VStack(alignment: .leading, spacing: usesCompactSpacing ? 10 : 14) {
 
             // MARK: - Header
@@ -71,7 +69,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
         .padding(.horizontal, 14)
         .padding(.vertical, usesCompactSpacing ? 12 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(ExerciseCardBorder(accent: highlightsReview ? palette.base : nil))
+        .modifier(ExerciseCardBorder())
     }
 
     private var actionTitle: LocalizedStringKey {
@@ -97,14 +95,13 @@ struct ExerciseDetailsCard<Destination: View>: View {
 }
 
 struct ExerciseCardBorder: ViewModifier {
-    var accent: Color?
     var cornerRadius: CGFloat = 42
     var lineWidth: CGFloat = 2
 
     func body(content: Content) -> some View {
         content.background {
             RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(accent ?? HomePalette.border, lineWidth: lineWidth)
+                .strokeBorder(HomePalette.border, lineWidth: lineWidth)
         }
     }
 }

@@ -16,11 +16,12 @@ struct ExerciseHomeHeader: ToolbarContent {
 
 struct ExerciseHomeMascotMessage: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let message: String
 
     var body: some View {
-        let charcoal = Color(white: 0.18)
-        let bubbleColor: Color = colorScheme == .light ? charcoal : .white
-        let textColor: Color = colorScheme == .light ? .white : charcoal
+        let bubbleColor: Color = colorScheme == .light ? RevioDesign.Colors.lightProgressTrack : .white
 
         HStack(spacing: 6) {
             Image("RevMascot")
@@ -29,27 +30,36 @@ struct ExerciseHomeMascotMessage: View {
                 .frame(width: 50, height: 50)
                 .accessibilityHidden(true)
 
-            Text("You've learned it. Now\u{00A0}let's make it stick!")
-                .font(.body.weight(.semibold))
-                .foregroundStyle(textColor)
-                .lineSpacing(2)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .frame(minHeight: 62)
-                .background {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(bubbleColor)
-                        .overlay(alignment: .leading) {
-                            HomeSpeechBubbleTail()
-                                .fill(bubbleColor)
-                                .frame(width: 16, height: 22)
-                                .offset(x: -13, y: 5)
-                        }
-                        .accessibilityHidden(true)
-                }
-                .padding(.leading, 13)
+            ZStack(alignment: .leading) {
+                Text(message)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color(white: 0.18))
+                    .lineSpacing(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(message)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: 3)),
+                        removal: .opacity
+                    ))
+            }
+            .clipped()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(message)
+            .padding(16)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(bubbleColor)
+                    .overlay(alignment: .leading) {
+                        HomeSpeechBubbleTail()
+                            .fill(bubbleColor)
+                            .frame(width: 16, height: 22)
+                            .offset(x: -13, y: 5)
+                    }
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, 13)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: message)
         }
         .frame(maxWidth: 390, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -18,11 +18,14 @@ struct ExerciseProgressTrack: View {
 
     let progress: Double
     var fillColor = Color("GreenBase")
-    var fillEdgeColor = Color(red: 0.02, green: 0.49, blue: 0.41)
-
     var barHeight: CGFloat = 8
+    var showsEdge = true
+
+    private let fillEdgeColor = Color(red: 0.02, green: 0.49, blue: 0.41)
     private let edgeDepth: CGFloat = 1
-    private var trackColor: Color { Color(white: colorScheme == .dark ? 0.18 : 0.90) }
+    private var trackColor: Color {
+        colorScheme == .dark ? Color(white: 0.18) : RevioDesign.Colors.lightProgressTrack
+    }
     private var trackEdgeColor: Color { Color(white: colorScheme == .dark ? 0.22 : 0.82) }
 
     var body: some View {
@@ -42,11 +45,13 @@ struct ExerciseProgressTrack: View {
 
     private func capsule(face: Color, edge: Color) -> some View {
         Capsule()
-            .fill(edge)
+            .fill(showsEdge ? edge : face)
             .overlay(alignment: .top) {
-                Capsule()
-                    .fill(face)
-                    .frame(height: barHeight - edgeDepth)
+                if showsEdge {
+                    Capsule()
+                        .fill(face)
+                        .frame(height: barHeight - edgeDepth)
+                }
             }
     }
 }

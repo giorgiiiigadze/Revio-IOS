@@ -31,28 +31,24 @@ final class ExerciseHomeModel {
     var concepts: [HomeConcept] {
         let grouped = Dictionary(grouping: exercises) { $0.exercise.concept_id }
         var seen = Set<UUID>()
-        var cards = exercises.compactMap { exercise -> HomeConcept? in
+        let cards = exercises.compactMap { exercise -> HomeConcept? in
             let id = exercise.exercise.concept_id
             guard seen.insert(id).inserted, let members = grouped[id] else { return nil }
-            return HomeConcept(id: id, title: exercise.conceptTitle,
-                               subjectTitle: exercise.subjectTitle ?? exercise.sourceTitle, exercises: members,
-                               completedExerciseIDs: completedExerciseIDs,
-                               palette: .forBadge(exercise.conceptTitle))
+            return HomeConcept(
+                id: id,
+                title: exercise.conceptTitle,
+                subjectID: exercise.subjectID,
+                subjectTitle: exercise.subjectTitle ?? exercise.sourceTitle,
+                exercises: members,
+                completedExerciseIDs: completedExerciseIDs
+            )
         }
 
-        for index in cards.indices.dropFirst() {
-            let previousPalette = cards[index - 1].palette
-            guard cards[index].palette == previousPalette else { continue }
-
-            let nextPalette = cards.indices.contains(index + 1) ? cards[index + 1].palette : nil
-            if let alternate = RevioBadgePalette.allCases.first(where: {
-                $0 != previousPalette && $0 != nextPalette
-            }) {
-                cards[index].palette = alternate
-            }
+        let cardsBySubject = Dictionary(grouping: cards, by: \.subjectKey)
+        var seenSubjects = Set<String>()
+        return cards.flatMap { card in
+            seenSubjects.insert(card.subjectKey).inserted ? cardsBySubject[card.subjectKey, default: []] : []
         }
-
-        return cards
     }
 
     func refreshAll() async {
@@ -148,13 +144,15 @@ final class ExerciseHomeModel {
                 for exercise in sourceExercises {
                     let concept = concepts[exercise.concept_id]
                     let due = dueByConcept[exercise.concept_id]
-                    let subjectTitle = concept.flatMap { topics[$0.topic] }.flatMap { subjects[$0.subject]?.title }
+                    let subjectID = concept.flatMap { topics[$0.topic]?.subject } ?? due?.subject.id
+                    let subjectTitle = subjectID.flatMap { subjects[$0]?.title } ?? due?.subject.title
                     catalog.append(HomeExercise(
                         exercise: exercise,
                         sourceTitle: source.title.isEmpty ? "Practice" : source.title,
                         isAvailableNow: due != nil,
                         conceptTitle: concept?.title ?? due?.concept_title ?? "Practice concept",
-                        subjectTitle: subjectTitle ?? due?.subject.title
+                        subjectTitle: subjectTitle,
+                        subjectID: subjectID
                     ))
                 }
             }

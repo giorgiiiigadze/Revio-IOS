@@ -9,12 +9,10 @@ struct ExerciseCover: View {
     let position: Int
     let count: Int
     var sessionProgress: CoverSessionProgress?
-    var isDueForReview = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius)
         let depth = Self.depth
-        let highlightsReview = isDueForReview && sessionProgress?.hasStarted != true
 
         VStack(alignment: .leading, spacing: 12) {
 
@@ -46,12 +44,6 @@ struct ExerciseCover: View {
         )
         .foregroundStyle(palette.foreground)
         .background(palette.base, in: shape)
-        .overlay {
-            if highlightsReview {
-                shape.strokeBorder(palette.foreground.opacity(0.6), lineWidth: 2)
-                    .allowsHitTesting(false)
-            }
-        }
         .background {
             shape
                 .fill(palette.dark)
