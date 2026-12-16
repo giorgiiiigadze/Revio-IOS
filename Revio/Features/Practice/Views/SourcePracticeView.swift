@@ -28,7 +28,7 @@ struct SourcePracticeView: View {
                 Text("Exercise status is unavailable. Check the source status or backend compatibility.")
             }
             if busy { ProgressView("Generating exercises…") }
-            if let error { Text(error).foregroundStyle(.red) }
+            if let error { Text(error).foregroundStyle(RevioDesign.Colors.error) }
         }
     }
 }

@@ -15,10 +15,10 @@ struct ExerciseFeedbackView: View {
     private var isSelfAssessment: Bool { attempt.evaluation_method == "self_assessment" }
     private var isPartial: Bool { attempt.assessment == "partially_correct" }
     private var isCorrect: Bool { attempt.is_correct == true && !isPartial && !isSelfAssessment }
-    private let correctBackground = Color(red: 3.0 / 255.0, green: 53.0 / 255.0, blue: 16.0 / 255.0)
+    private let correctBackground = RevioDesign.Colors.brandEdge
     private let incorrectBackground = Color(white: 56.0 / 255.0)
-    private let continueFace = Color(red: 41.0 / 255.0, green: 204.0 / 255.0, blue: 87.0 / 255.0)
-    private let continueEdge = Color(red: 21.0 / 255.0, green: 180.0 / 255.0, blue: 65.0 / 255.0)
+    private let continueFace = RevioDesign.Colors.brand
+    private let continueEdge = RevioDesign.Colors.brandEdge
 
     private var outcomeLabel: LocalizedStringKey {
         if isSelfAssessment { return "Self-assessment saved" }

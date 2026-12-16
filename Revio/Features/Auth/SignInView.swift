@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SignInView: View {
+    @Environment(MascotLaunch.self) private var launch: MascotLaunch?
     @Environment(\.colorScheme) private var colorScheme
 
     @Binding var email: String
@@ -40,7 +41,14 @@ struct SignInView: View {
                 .onTapGesture { focusedField = nil }
         }
         .foregroundStyle(RevioDesign.Colors.textPrimary)
-        .defaultFocus($focusedField, .email)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                MascotDestination(size: 40)
+            }
+        }
+        .onChange(of: launch?.isVisible) { _, visible in
+            if visible == false { focusEmailOnEntry() }
+        }
         .onAppear { focusEmailOnEntry() }
         .onChange(of: busy) { _, isBusy in
             if !isBusy { focusEmailOnEntry() }
@@ -149,7 +157,7 @@ struct SignInView: View {
     }
 
     private func focusEmailOnEntry() {
-        guard !busy, !requestedInitialFocus else { return }
+        guard launch?.isVisible != true, !busy, !requestedInitialFocus else { return }
         requestedInitialFocus = true
         focusedField = .email
     }

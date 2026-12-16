@@ -3,9 +3,11 @@ import SwiftUI
 /// Shared visual values. Prefer native SwiftUI metrics unless Revio needs a custom treatment.
 enum RevioDesign {
     enum Colors {
-        static let success = Color.green
-        static let warning = Color.orange
-        static let error = Color.red
+        static let brand = Color("BlueBase")
+        static let brandEdge = Color("BlueDark")
+        static let success = brand
+        static let warning = brand
+        static let error = brand
         static let neutral = Color.secondary
         static let background = Color("AuthBackground")
         static let tabPageBackground = Color("TabPageBackground")
@@ -24,6 +26,7 @@ enum RevioDesign {
     enum Typography {
         static let authTitle = Font.custom("Sansation-Bold", size: 26, relativeTo: .title2)
         static let authAction = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
+        static let conceptCardAction = Font.custom("Sansation-Bold", size: 16, relativeTo: .subheadline)
         static let authLink = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
         static let authPrompt = Font.custom("Sansation-Regular", size: 17, relativeTo: .body)
     }
@@ -98,7 +101,7 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
             .background(
                 isEnabled
-                    ? (premium ? AnyShapeStyle(RevioPremiumStyle.gradient) : AnyShapeStyle(face))
+                    ? AnyShapeStyle(face)
                     : AnyShapeStyle(disabledFace),
                 in: Capsule()
             )
@@ -114,8 +117,7 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
             .background {
                 if isEnabled {
                     Capsule()
-                        .fill(premium ? AnyShapeStyle(RevioPremiumStyle.gradient) : AnyShapeStyle(edge))
-                        .brightness(premium ? -0.22 : 0)
+                        .fill(edge)
                         .offset(y: depth)
                 }
             }
@@ -192,42 +194,19 @@ struct AuthProviderOptions: View {
 // Stable badge colors shared by covers, badges, and exercise actions.
 enum RevioBadgePalette: String, CaseIterable {
     case blue = "Blue"
-    case green = "Green"
+
     case coral = "Coral"
-    case lime = "Lime"
     case purple = "Purple"
     case cyan = "Cyan"
-    case amber = "Amber"
 
-    static func forBadge(_ title: String) -> Self {
-        let normalized = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let index = normalized.utf8.reduce(0) { ($0 * 31 + Int($1)) % allCases.count }
-        return allCases[index]
+    static func forConcept(at index: Int) -> Self {
+        allCases[index % allCases.count]
     }
 
-    var base: Color { Color(rawValue + "Base") }
-    var dark: Color { Color(rawValue + "Dark") }
-    var ultraLight: Color { Color(rawValue + "UltraLight") }
-
-    var usesDarkTextOnBase: Bool {
-        switch self {
-        case .green, .lime, .cyan, .amber: true
-        case .blue, .coral, .purple: false
-        }
-    }
-
-    var foreground: Color { usesDarkTextOnBase ? .black : .white }
+    var base: Color { Color(rawValue + "Soft") }
+    var dark: Color { Color(rawValue + "Strong") }
+    var foreground: Color { .black }
 }
-
-
-enum RevioPremiumStyle {
-    static let gradient = LinearGradient(
-        colors: ["Blue", "Purple", "Pink", "Rose", "Gold"].map { Color("Premium" + $0) },
-        startPoint: .leading,
-        endPoint: .trailing
-    )
-}
-
 
 private struct RevioButtonShine: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -19,6 +19,11 @@ struct PracticeSessionView: View {
             preferredExercise: (exercise.id, min(conceptExerciseCount, 50))
         ))
     }
+    private var showsSessionOptions: Bool {
+        if case .resume = model.launch { return false }
+        return model.session != nil && !model.isCompleted && !model.isAbandoned
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
             if let result = model.result, model.isCompleted {
@@ -62,7 +67,7 @@ struct PracticeSessionView: View {
             ExerciseSessionHeader(
                 progress: headerProgress,
                 canClose: !model.isLoading,
-                showsSessionOptions: model.session != nil && !model.isCompleted && !model.isAbandoned,
+                showsSessionOptions: showsSessionOptions,
                 canEndSession: !model.isLoading && !model.pending,
                 close: { dismiss() },
                 endSession: { confirmingAbandon = true }
@@ -176,19 +181,22 @@ private struct ExerciseSessionHeader: View {
                 Spacer(minLength: 0)
             }
 
-            Menu {
-                Button("End session", role: .destructive, action: endSession)
-                    .disabled(!canEndSession)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(width: buttonSize, height: buttonSize)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: Circle())
+            if showsSessionOptions {
+                Menu {
+                    Button("End session", role: .destructive, action: endSession)
+                        .disabled(!canEndSession)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: buttonSize, height: buttonSize)
+                        .contentShape(Circle())
+                        .glassEffect(.regular.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Session options")
+            } else {
+                Color.clear.frame(width: buttonSize, height: buttonSize)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Session options")
-            .disabled(!showsSessionOptions)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)

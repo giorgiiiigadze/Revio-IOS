@@ -4,19 +4,13 @@ struct CoverSessionProgress {
     let sessionID: UUID
     let fraction: Double
     let remainingExercises: Int
-    let hasStarted: Bool
-    let homeResumeDeadline: Date?
+    let lastActivityAt: Date?
 
     init(session: PracticeSession) {
         sessionID = session.id
-        hasStarted = session.hasStarted
         remainingExercises = session.remainingExercises
         fraction = session.progress
-        homeResumeDeadline = HomeSessionVisibility.deadline(for: session.lastActivityAt)
-    }
-
-    func canResumeOnHome(at date: Date) -> Bool {
-        hasStarted && homeResumeDeadline.map { $0 > date } != false
+        lastActivityAt = session.lastActivityAt
     }
 }
 
@@ -31,7 +25,7 @@ struct HomeConcept: Identifiable {
         subjectID?.uuidString ?? subjectTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    var palette: RevioBadgePalette { .forBadge(subjectKey) }
+    var palette: RevioBadgePalette = .blue
 
     var completedCount: Int { exercises.count { completedExerciseIDs.contains($0.id) } }
     var dueCount: Int { exercises.count(where: \.isAvailableNow) }

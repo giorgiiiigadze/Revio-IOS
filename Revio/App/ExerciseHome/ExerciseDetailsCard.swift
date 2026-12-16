@@ -6,7 +6,6 @@ struct ExerciseDetailsCard<Destination: View>: View {
     let palette: RevioBadgePalette
     var resumesSession = false
     var usesCompactSpacing = false
-    var onEndSession: (() -> Void)?
     @ViewBuilder let start: () -> Destination
 
     @ScaledMetric(relativeTo: .body)
@@ -17,20 +16,8 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Header
 
-            HStack {
-                ExerciseSubjectBadge(subject: exercise.sourceTitle)
-
-                if let onEndSession {
-                    Spacer(minLength: 8)
-                    Button("End session", systemImage: "xmark", action: onEndSession)
-                        .labelStyle(.iconOnly)
-                        .font(.body)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                        .buttonStyle(.plain)
-                }
-            }
-            .padding(.top, usesCompactSpacing ? 4 : 8)
+            ExerciseSubjectBadge(subject: exercise.sourceTitle)
+                .padding(.top, usesCompactSpacing ? 4 : 8)
 
             // MARK: - Question
 
@@ -59,10 +46,10 @@ struct ExerciseDetailsCard<Destination: View>: View {
             }
             .buttonStyle(
                 RevioPrimaryButtonStyle(
-                    font: RevioDesign.Typography.authAction,
+                    font: RevioDesign.Typography.conceptCardAction,
                     face: palette.base,
                     edge: palette.dark,
-                    foreground: palette.foreground
+                    foreground: .white
                 )
             )
         }
@@ -125,7 +112,7 @@ private enum HomePalette {
 #Preview("Exercise Details") {
     NavigationStack {
         if let sample = homePreviewExercises.first {
-            ExerciseDetailsCard(exercise: sample, palette: .forBadge(sample.conceptTitle)) {
+            ExerciseDetailsCard(exercise: sample, palette: .blue) {
                 Text(sample.exercise.question)
                     .padding()
             }

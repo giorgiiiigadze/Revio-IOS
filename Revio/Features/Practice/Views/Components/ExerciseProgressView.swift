@@ -17,11 +17,11 @@ struct ExerciseProgressTrack: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let progress: Double
-    var fillColor = Color("GreenBase")
+    var fillColor = RevioDesign.Colors.brand
     var barHeight: CGFloat = 8
     var showsEdge = true
 
-    private let fillEdgeColor = Color(red: 0.02, green: 0.49, blue: 0.41)
+    private let fillEdgeColor = RevioDesign.Colors.brandEdge
     private let edgeDepth: CGFloat = 1
     private var trackColor: Color {
         colorScheme == .dark ? Color(white: 0.18) : RevioDesign.Colors.lightProgressTrack

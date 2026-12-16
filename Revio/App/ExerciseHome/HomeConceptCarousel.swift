@@ -36,6 +36,9 @@ struct HomeConceptCarousel<Card: View>: View {
         }
         .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
         .scrollPosition(id: $visibleConceptID, anchor: .center)
+        .sensoryFeedback(.selection, trigger: visibleConceptID ?? concepts.first?.id) { previous, current in
+            previous != nil && current != nil
+        }
         .scrollIndicators(.hidden)
     }
 }

@@ -23,14 +23,9 @@ struct HomeConceptCard<Details: View, Review: View>: View {
 
                     VStack(spacing: 8) {
                         Text(concept.title)
-                            .font(.custom("Sansation-Bold", size: 20, relativeTo: .title3))
+                            .font(.custom("Sansation-Bold", size: 18, relativeTo: .title3))
                             .foregroundStyle(.primary)
                             .accessibilityAddTraits(.isHeader)
-
-                        Text(exerciseCount)
-                            .font(.body)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
                     }
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -42,22 +37,25 @@ struct HomeConceptCard<Details: View, Review: View>: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the exercises for this concept")
 
-            VStack(spacing: 12) {
+            VStack(spacing: 20) {
                 ExerciseProgressTrack(progress: progress,
                                       fillColor: palette.base,
-                                      barHeight: 10, showsEdge: false)
+                                      barHeight: 8, showsEdge: false)
                     .accessibilityHidden(true)
 
-                Text("\(completedCount) of \(totalCount) completed")
-                    .font(.body)
-                    .monospacedDigit()
+                Text(progressMessage(completed: completedCount, total: totalCount))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel("\(completedCount) of \(totalCount) completed")
 
                 if concept.dueCount > 0 {
                     NavigationLink("Start review", destination: review)
                         .accessibilityLabel("Start review for \(concept.title)")
-                        .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction,
-                                                            foreground: .black, premium: true))
+                        .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
+                                                            face: palette.base, edge: palette.dark,
+                                                            foreground: .white, premium: true))
                 } else {
                     NavigationLink("View exercises", destination: details)
                         .buttonStyle(actionStyle(palette))
@@ -82,8 +80,39 @@ struct HomeConceptCard<Details: View, Review: View>: View {
                     .fill(color)
             }
         }
-        .frame(width: 168, height: 152)
+        .frame(width: 180, height: 180)
         .accessibilityHidden(true)
+    }
+
+    private var reviewMessage: LocalizedStringKey {
+        let due = concept.dueCount
+        if due == 0 {
+            let messages: [LocalizedStringKey] = [
+                "Intermission. Nothing due just yet.",
+                "Your next recall is backstage.",
+                "No reviews due. Cue the credits.",
+                "Your exercises are on a coffee break.",
+                "All quiet in the memory vault.",
+                "The sequel is still in rehearsal.",
+                "No encore just yet.",
+                "Your next review is in the wings."
+            ]
+            let seed = concept.id.uuidString.utf8.reduce(0) { $0 + Int($1) }
+            return messages[seed % messages.count]
+        }
+        if concept.completedCount == concept.exercises.count {
+            return due == 1 ? "One exercise wants an encore." : "\(due) exercises want an encore."
+        }
+        return due == 1 ? "One exercise would like a word." : "\(due) exercises just called a meeting."
+    }
+
+    private func progressMessage(completed: Int, total: Int) -> LocalizedStringKey {
+        if completed == 0 { return "Every story starts somewhere." }
+        if completed == total { return "That’s a wrap!" }
+        if completed * 2 == total { return "Halfway through the plot!" }
+        if completed == total - 1 { return "One last plot twist." }
+        if completed == 1 { return "And so it begins…" }
+        return "The plot thickens…"
     }
 
     private var exerciseCount: LocalizedStringKey {
@@ -96,11 +125,10 @@ struct HomeConceptCard<Details: View, Review: View>: View {
     }
 
     private func actionStyle(_ palette: RevioBadgePalette) -> RevioPrimaryButtonStyle {
-        let foreground = palette == .lime ? Color(red: 38.0 / 255, green: 51.0 / 255, blue: 0) : .white
-        return RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction,
+        return RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
                                        face: palette.base,
                                        edge: palette.dark,
-                                       foreground: foreground)
+                                       foreground: .white)
     }
 }
 

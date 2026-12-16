@@ -3,7 +3,7 @@ import SwiftUI
 struct ReviewExerciseContainer: View {
     let title: String
     let subtitle: String
-    var premium = false
+    var subtitleAboveTitle = false
     var highlighted = false
     var cornerRadius: CGFloat = 24
     var depth: CGFloat = 8
@@ -16,9 +16,7 @@ struct ReviewExerciseContainer: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
-        let outline = highlighted
-            ? AnyShapeStyle(Color("GreenStrong"))
-            : (premium ? AnyShapeStyle(RevioPremiumStyle.gradient) : AnyShapeStyle(border))
+        let outline = highlighted ? RevioDesign.Colors.brand : border
 
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
@@ -28,17 +26,16 @@ struct ReviewExerciseContainer: View {
                     .accessibilityHidden(true)
     
                 VStack(alignment: .leading, spacing: 6) {
+                    if subtitleAboveTitle { subtitleLabel }
                     Text(title)
                         .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
-                    Text(subtitle)
-                        .font(.custom("Sansation-Regular", size: 15, relativeTo: .subheadline))
-                        .foregroundStyle(highlighted ? AnyShapeStyle(Color.white.opacity(0.65)) : AnyShapeStyle(Color.secondary))
+                    if !subtitleAboveTitle { subtitleLabel }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
             .foregroundStyle(highlighted ? Color.white : Color.primary)
-            .background(highlighted ? Color("GreenExtraDark") : RevioDesign.Colors.tabPageBackground, in: shape)
+            .background(highlighted ? RevioDesign.Colors.brandEdge : RevioDesign.Colors.tabPageBackground, in: shape)
             .overlay {
                 shape.strokeBorder(
                     outline,
@@ -56,13 +53,18 @@ struct ReviewExerciseContainer: View {
         .accessibilityElement(children: .combine)
 
     }
+
+    private var subtitleLabel: some View {
+        Text(subtitle)
+            .font(.custom("Sansation-Regular", size: 15, relativeTo: .subheadline))
+            .foregroundStyle(highlighted ? Color.white.opacity(0.65) : Color.secondary)
+    }
 }
 
 #Preview("Exercise Container — Dark") {
     VStack(spacing: 24) {
         ReviewExerciseContainer(title: "Practice", subtitle: "Apply the concept")
-        ReviewExerciseContainer(title: "Flashcards", subtitle: "Key definitions and formulas",
-                      premium: true)
+        ReviewExerciseContainer(title: "Flashcards", subtitle: "Key definitions and formulas")
     }
     .padding(20)
     .frame(maxHeight: .infinity)
@@ -95,7 +97,7 @@ struct ReviewExerciseContainer: View {
 private struct ReviewExerciseContainerButtonStyle: ButtonStyle {
     let cornerRadius: CGFloat
     let depth: CGFloat
-    let edge: AnyShapeStyle
+    let edge: Color
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {

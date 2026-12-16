@@ -15,7 +15,7 @@ struct LearningTabs: View {
     var body: some View {
         TabView {
             NavigationStack {
-                ExerciseHomeView(model: homeModel, libraryRevision: learn.revision)
+                HomeView(model: homeModel, libraryRevision: learn.revision)
             }
             .tabItem { Label("Home", systemImage: "house") }
             NavigationStack { RecallScheduleView(auth: auth) }
@@ -59,7 +59,7 @@ struct LearnView: View {
                 ProgressView(model.phase == .submitting ? "Submitting your information…" :
                     model.phase == .loading ? "Loading generated knowledge…" : "Generating your knowledge…")
             }
-            if let error = model.error { Text(error).foregroundStyle(.red) }
+            if let error = model.error { Text(error).foregroundStyle(RevioDesign.Colors.error) }
             if let source = model.source {
                 Section(source.title.isEmpty ? "Current source" : source.title) {
                     Text("Status: \(source.status.rawValue)")
@@ -134,7 +134,7 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
             ForEach(items) { item in row(item) }
             if busy { ProgressView("Loading…") }
             if loaded && items.isEmpty && error == nil { Text("Nothing here yet. Generate knowledge in Learn.") }
-            if let error { Text(error).foregroundStyle(.red); Button("Retry") { Task { await load(reset: retryReset) } } }
+            if let error { Text(error).foregroundStyle(RevioDesign.Colors.error); Button("Retry") { Task { await load(reset: retryReset) } } }
             if next != nil { Button("Load more") { Task { await load(reset: false) } }.disabled(busy) }
         }
         .scrollContentBackground(.hidden)

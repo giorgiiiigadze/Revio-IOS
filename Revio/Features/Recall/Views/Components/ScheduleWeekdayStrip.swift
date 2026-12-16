@@ -18,7 +18,7 @@ struct ScheduleWeekdayStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var markerSize = 18.0
 
-    private let green = Color("GreenStrong")
+    private let checkmarkColor = RevioDesign.Colors.brand
 
     var body: some View {
         if showsSkeleton {
@@ -83,13 +83,13 @@ struct ScheduleWeekdayStrip: View {
 
             Group {
                 if isOverdue {
-                    filledMarker("exclamationmark", color: Color("AmberStrong"))
+                    filledMarker("exclamationmark", color: RevioDesign.Colors.brandEdge)
                 } else if day.pendingReviews > 0 {
                     Circle()
                         .strokeBorder(colorScheme == .dark ? Color.white : Color.black, lineWidth: 1.5)
                         .frame(width: markerSize, height: markerSize)
                 } else if totalReviews > 0 {
-                    filledMarker("checkmark", color: green)
+                    filledMarker("checkmark", color: checkmarkColor)
                 }
             }
             .frame(height: markerSize)

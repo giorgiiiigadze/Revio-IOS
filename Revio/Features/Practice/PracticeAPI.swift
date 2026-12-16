@@ -97,14 +97,6 @@ struct SessionResult: Decodable {
 }
 struct RecallSkip: Decodable { let concept_id: UUID; let reason: String }
 
-enum HomeSessionVisibility {
-    static let inactivityLimit: TimeInterval = 7 * 24 * 60 * 60
-
-    static func deadline(for lastActivityAt: Date?) -> Date? {
-        lastActivityAt?.addingTimeInterval(inactivityLimit)
-    }
-}
-
 struct PracticeSession: Decodable, Identifiable {
     let id: UUID
     let scope_type: String

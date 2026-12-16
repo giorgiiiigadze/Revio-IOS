@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct ExerciseHomeView: View {
+struct HomeView: View {
     let model: ExerciseHomeModel
     private let libraryRevision: Int
 
@@ -22,49 +22,77 @@ struct ExerciseHomeView: View {
     var body: some View {
         let concepts = model.concepts
         let visibleConcept = concepts.first { $0.id == visibleConceptID } ?? concepts.first
-        VStack(spacing: 16) {
-            if !model.loaded && model.error == nil {
-                ProgressView("Loading concepts…")
-                    .frame(maxWidth: .infinity)
-            } else if let error = model.error {
-                VStack(spacing: 8) {
-                    Text(error).font(.subheadline)
-                    Button("Retry") { Task { await model.refreshAll() } }
-                        .buttonStyle(.bordered)
-                }
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 21)
-                .frame(maxWidth: .infinity)
-            } else if concepts.isEmpty {
-                ContentUnavailableView("No concepts yet", systemImage: "rectangle.on.rectangle",
-                                       description: Text("Generate exercises from your study material in Learn."))
-            }
-
-            if let visibleConcept {
-                ExerciseHomeMascotMessage(message: mascotMessage(for: visibleConcept, among: concepts))
+        ScrollView {
+            VStack(spacing: 16) {
+                if !model.loaded && model.error == nil {
+                    ProgressView("Loading concepts…")
+                        .frame(maxWidth: .infinity)
+                } else if let error = model.error {
+                    VStack(spacing: 8) {
+                        Text(error).font(.subheadline)
+                        Button("Retry") { Task { await model.refreshAll() } }
+                            .buttonStyle(.bordered)
+                    }
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, 21)
+                    .frame(maxWidth: .infinity)
+                } else if concepts.isEmpty {
+                    ContentUnavailableView("No concepts yet", systemImage: "rectangle.on.rectangle",
+                                           description: Text("Generate exercises from your study material in Learn."))
+                }
 
-                HomeConceptCarousel(concepts: concepts, visibleConceptID: $visibleConceptID) { concept in
-                    HomeConceptCard(concept: concept) {
-                        ConceptExercisesView(model: model, concept: concept)
-                    } review: {
-                        if let auth = model.auth {
-                            PracticeSessionView(auth: auth, launch: .recall(.concept(concept.id), excludingInactive: true))
-                        } else {
-                            Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
-                                .padding()
+                if visibleConcept != nil {
+                    HomeConceptCarousel(concepts: concepts, visibleConceptID: $visibleConceptID) { concept in
+                        HomeConceptCard(concept: concept) {
+                            ConceptExercisesView(model: model, concept: concept)
+                        } review: {
+                            if let auth = model.auth {
+                                PracticeSessionView(auth: auth, launch: .recall(.concept(concept.id)))
+                            } else {
+                                Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
+                                    .padding()
+                            }
                         }
                     }
+
+                    VStack(spacing: 20) {
+                        SectionDivider(title: "Coming Up")
+                        ReviewExerciseContainer(
+                            title: "What is the main purpose of an activation function in a neural network?",
+                            subtitle: "Tomorrow · 2:10 AM",
+                            subtitleAboveTitle: true,
+                            isClickable: false
+                        )
+                    }
+                    .padding(.horizontal, 21)
+                    .padding(.top, 8)
                 }
             }
+            .frame(maxWidth: 600)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 600)
-        .padding(.vertical, 16)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let visibleConcept {
+                let precedingConcepts = concepts.prefix { $0.subjectKey != visibleConcept.subjectKey }
+                let sectionNumber = Set(precedingConcepts.map(\.subjectKey)).count + 1
+
+                HomeSectionContainer(
+                    title: "Section \(sectionNumber), \(visibleConcept.subjectTitle)",
+                    subtitle: "Refresh your knowledge",
+                    palette: visibleConcept.palette
+                )
+                .padding(.horizontal, 21)
+                .transaction {
+                    $0.animation = nil
+                    $0.disablesAnimations = true
+                }
+                .frame(maxWidth: 600)
+                .padding(.top, 16)
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            ConceptPageBackground(accent: RevioPremiumStyle.gradient,
-                                  showsAccent: (visibleConcept?.dueCount ?? 0) > 0)
-        }
+        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -85,52 +113,6 @@ struct ExerciseHomeView: View {
             if phase == .active { Task { await model.refreshAll() } }
         }
     }
-
-    private func mascotMessage(for concept: HomeConcept, among concepts: [HomeConcept]) -> String {
-        let subject = concept.subjectTitle
-        let subjectConcepts = concepts.filter { $0.subjectKey == concept.subjectKey }
-        let completed = subjectConcepts.reduce(0) { $0 + $1.completedCount }
-        let total = subjectConcepts.reduce(0) { $0 + $1.exercises.count }
-
-        if completed == 0 {
-            return String(localized: "Up for some \(subject)?")
-        }
-        if completed == total {
-            return String(localized: "\(subject) done. High five!")
-        }
-        return String(localized: "\(subject): \(completed) down, \(total - completed) to go!")
-    }
-}
-
-private struct ConceptPageBackground<Accent: ShapeStyle>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let accent: Accent
-    var showsAccent = true
-
-    var body: some View {
-        RevioDesign.Colors.tabPageBackground
-            .overlay(alignment: .bottom) {
-                ZStack {
-                    if showsAccent {
-                        Rectangle()
-                            .fill(accent)
-                            .mask {
-                                LinearGradient(
-                                    colors: [.clear, .black.opacity(0.2)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            }
-                            .transition(.opacity)
-                    }
-                }
-                .frame(height: 160)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: showsAccent)
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-    }
 }
 
 private struct ConceptExercisesView: View {
@@ -139,21 +121,14 @@ private struct ConceptExercisesView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedID: UUID?
-    @State private var resumeClock = Date.now
     @State private var usesCompactLayout = false
-    @State private var confirmingEndSession = false
-    @State private var sessionToEnd: UUID?
-    @State private var endingSessionID: UUID?
-    @State private var endSessionError: String?
-
     var body: some View {
         let catalog = model.exercises.filter { $0.exercise.concept_id == concept.id }
-        let resumableProgress = model.sessionProgress.filter { $0.value.canResumeOnHome(at: resumeClock) }
+        let resumableProgress = model.sessionProgress
         let resumable = catalog.filter { resumableProgress[$0.id] != nil }
         let due = catalog.filter { $0.isAvailableNow && resumableProgress[$0.id] == nil }
         let other = catalog.filter { !$0.isAvailableNow && resumableProgress[$0.id] == nil }
         let exercises = resumable + due + other
-        let nextDeadline = resumableProgress.values.compactMap(\.homeResumeDeadline).min()
         let auth = model.auth
         let error = model.error
         let selectedExercise = exercises.first { $0.id == selectedID } ?? exercises.first
@@ -196,19 +171,13 @@ private struct ConceptExercisesView: View {
                         exercise: exercise,
                         palette: palette,
                         resumesSession: resumesSession,
-                        usesCompactSpacing: usesCompactLayout,
-                        onEndSession: savedSession.map { session in
-                            {
-                                sessionToEnd = session.sessionID
-                                confirmingEndSession = true
-                            }
-                        }
+                        usesCompactSpacing: usesCompactLayout
                     ) {
                         ExerciseCountdownView {
                             if let auth, let savedSession {
                                 PracticeSessionView(auth: auth, launch: .resume(savedSession.sessionID))
                             } else if let auth, exercise.isAvailableNow {
-                                PracticeSessionView(auth: auth, launch: .recall(.concept(concept.id), excludingInactive: true))
+                                PracticeSessionView(auth: auth, launch: .recall(.concept(concept.id)))
                             } else if let auth {
                                 PracticeSessionView(auth: auth, exercise: exercise.exercise, conceptExerciseCount: catalog.count)
                             } else {
@@ -217,7 +186,6 @@ private struct ConceptExercisesView: View {
                             }
                         }
                     }
-                    .disabled(endingSessionID != nil)
                 }
                 .padding(.horizontal, 21)
                 .padding(.bottom, 16)
@@ -227,41 +195,26 @@ private struct ConceptExercisesView: View {
             geometry.size.width <= 420
         } action: { usesCompactLayout = $0 }
         .foregroundStyle(.primary)
-        .background(ConceptPageBackground(accent: palette.base))
+        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .navigationTitle(concept.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(concept.title)
+                    .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
         .toolbar(.visible, for: .navigationBar)
-        .confirmationDialog("End this session?", isPresented: $confirmingEndSession, presenting: sessionToEnd) { id in
-            Button("End session", role: .destructive) { Task { await endSession(id) } }
-        } message: { _ in
-            Text("Recorded answers remain saved. This session will no longer accept answers.")
-        }
-        .alert("Couldn’t end session", isPresented: Binding(
-            get: { endSessionError != nil },
-            set: { if !$0 { endSessionError = nil } }
-        ), presenting: endSessionError) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text(message)
-        }
         .onChange(of: exercises.map(\.id)) { previous, current in
             guard !current.contains(where: { $0 == selectedID }) else { return }
             let previousIndex = previous.firstIndex { $0 == selectedID } ?? 0
             selectedID = current[safe: min(previousIndex, current.count - 1)]
         }
         .onAppear {
-            resumeClock = .now
             Task { await model.refreshAll() }
-        }
-        .task(id: nextDeadline) {
-            guard let nextDeadline else { return }
-            do {
-                try await Task.sleep(for: .seconds(max(0, nextDeadline.timeIntervalSinceNow)))
-                resumeClock = .now
-            } catch {
-                return
-            }
         }
         .task {
             guard auth != nil else { return }
@@ -269,7 +222,6 @@ private struct ConceptExercisesView: View {
                 do { try await Task.sleep(for: .seconds(30)) }
                 catch { return }
                 if scenePhase == .active {
-                    resumeClock = .now
                     await model.refreshAll()
                 }
             }
@@ -279,21 +231,8 @@ private struct ConceptExercisesView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                resumeClock = .now
                 Task { await model.refreshAll() }
             }
-        }
-    }
-
-    private func endSession(_ id: UUID) async {
-        guard endingSessionID == nil else { return }
-        endingSessionID = id
-        defer { endingSessionID = nil }
-
-        do {
-            try await model.endSession(id)
-        } catch {
-            endSessionError = learningError(error)
         }
     }
 }
@@ -305,9 +244,29 @@ private extension Array {
 }
 
 #if DEBUG
-#Preview("Exercise Home — Dark") {
+#Preview("Splash → Home") {
+    @Previewable @State var launch = MascotLaunch()
+
+    NavigationStack {
+        HomeView(samples: homePreviewExercises)
+    }
+    .id(ObjectIdentifier(launch))
+    .environment(launch)
+    .overlay(alignment: .bottom) {
+        if launch.isVisible {
+            MascotSplashScreen(launch: launch, ready: true)
+                .ignoresSafeArea()
+        } else {
+            Button("Replay splash") { launch = MascotLaunch() }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Home — Dark") {
     TabView {
-        NavigationStack { ExerciseHomeView(samples: homePreviewExercises) }
+        NavigationStack { HomeView(samples: homePreviewExercises) }
             .tabItem { Label("Home", systemImage: "house") }
         Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }
@@ -319,9 +278,9 @@ private extension Array {
 #endif
 
 #if DEBUG
-#Preview("Exercise Home — Light") {
+#Preview("Home — Light") {
     TabView {
-        NavigationStack { ExerciseHomeView(samples: homePreviewExercises) }
+        NavigationStack { HomeView(samples: homePreviewExercises) }
             .tabItem { Label("Home", systemImage: "house") }
         Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }

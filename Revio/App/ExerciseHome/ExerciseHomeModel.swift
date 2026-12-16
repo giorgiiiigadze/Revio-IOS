@@ -11,7 +11,6 @@ final class ExerciseHomeModel {
     private(set) var error: String?
     private var loading = false
     private var loadingSessionProgress = false
-    private var endedSessionIDs: Set<UUID> = []
     private var checkedFinishedSessionIDs: Set<UUID> = []
     private var completedExerciseIDs: Set<UUID> = []
 
@@ -46,8 +45,13 @@ final class ExerciseHomeModel {
 
         let cardsBySubject = Dictionary(grouping: cards, by: \.subjectKey)
         var seenSubjects = Set<String>()
-        return cards.flatMap { card in
+        let orderedCards = cards.flatMap { card in
             seenSubjects.insert(card.subjectKey).inserted ? cardsBySubject[card.subjectKey, default: []] : []
+        }
+        return orderedCards.enumerated().map { index, card in
+            var card = card
+            card.palette = .forConcept(at: index)
+            return card
         }
     }
 
@@ -93,7 +97,7 @@ final class ExerciseHomeModel {
                       let exerciseID = session.lastInteractedExerciseID else { continue }
                 let progress = CoverSessionProgress(session: session)
                 let existing = progressByExercise[exerciseID]
-                if existing == nil || (progress.homeResumeDeadline ?? .distantPast) > (existing?.homeResumeDeadline ?? .distantPast) {
+                if existing == nil || (progress.lastActivityAt ?? .distantPast) > (existing?.lastActivityAt ?? .distantPast) {
                     progressByExercise[exerciseID] = progress
                 }
             }
@@ -101,19 +105,10 @@ final class ExerciseHomeModel {
             guard auth.hasSession else { return }
             checkedFinishedSessionIDs = checkedFinished
             completedExerciseIDs = completed
-            sessionProgress = progressByExercise.filter { !endedSessionIDs.contains($0.value.sessionID) }
+            sessionProgress = progressByExercise
         } catch {
             // Keep the last successfully fetched progress if a refresh fails.
         }
-    }
-
-    func endSession(_ id: UUID) async throws {
-        guard let auth, auth.hasSession else { return }
-        _ = try await PracticeService(auth: auth).finalize(id, abandon: true)
-        guard auth.hasSession else { return }
-        endedSessionIDs.insert(id)
-        sessionProgress = sessionProgress.filter { $0.value.sessionID != id }
-        NotificationCenter.default.post(name: .revioLearningChanged, object: auth)
     }
 
     func refresh() async {

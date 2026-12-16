@@ -45,7 +45,7 @@ struct RateUsView: View {
             }
             .font(.system(size: 30, weight: .semibold))
             .foregroundStyle(.linearGradient(
-                colors: [Color("AmberLight"), Color("AmberStrong")],
+                colors: [RevioDesign.Colors.brand, RevioDesign.Colors.brandEdge],
                 startPoint: .top,
                 endPoint: .bottom
             ))

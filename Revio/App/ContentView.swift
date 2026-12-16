@@ -23,7 +23,7 @@ struct ContentView: View {
     @State private var launchState = LaunchState.restoring
     @State private var user: AuthUser?
     @State private var homeModel: ExerciseHomeModel?
-    @State private var hasLaidOutHome = false
+    @State private var splash = MascotLaunch()
     @State private var email = ""
     @State private var password = ""
     @State private var firstName = ""
@@ -34,9 +34,11 @@ struct ContentView: View {
     @State private var showingProfile = false
 
     var body: some View {
-        Group {
-            if launchState != .ready {
-                splashScreen
+        ZStack {
+            if case let .failed(reason) = launchState {
+                launchError(reason)
+            } else if launchState != .ready {
+                Color("LaunchBlue").ignoresSafeArea()
             } else if let user, let service, let homeModel {
                 LearningTabs(
                     auth: service,
@@ -44,19 +46,6 @@ struct ContentView: View {
                     showProfile: { showingProfile = true }
                 )
                     .id("\(service.baseURL.absoluteString)-\(user.id)")
-                    .onGeometryChange(for: Bool.self) { geometry in
-                        geometry.size.width > 0 && geometry.size.height > 0
-                    } action: { hasLayout in
-                        if hasLayout { hasLaidOutHome = true }
-                    }
-                    .transaction { transaction in
-                        if !hasLaidOutHome { transaction.disablesAnimations = true }
-                    }
-                    .allowsHitTesting(hasLaidOutHome)
-                    .accessibilityHidden(!hasLaidOutHome)
-                    .overlay {
-                        if !hasLaidOutHome { splashScreen }
-                    }
                     .sheet(isPresented: $showingProfile) {
                         NavigationStack {
                             Form {
@@ -98,6 +87,15 @@ struct ContentView: View {
                 }
             }
         }
+        .environment(splash)
+        .accessibilityHidden(splash.isVisible)
+        .allowsHitTesting(!splash.isVisible)
+        .overlay {
+            if splash.isVisible {
+                MascotSplashScreen(launch: splash, ready: launchState == .ready)
+                    .ignoresSafeArea()
+            }
+        }
         .onChange(of: service?.hasSession) { _, hasSession in
             if hasSession == false {
                 showingProfile = false
@@ -112,22 +110,19 @@ struct ContentView: View {
         }
     }
 
-    private var splashScreen: some View {
+    private func launchError(_ reason: String) -> some View {
         VStack(spacing: RevioDesign.Spacing.large) {
             Text("Revio")
                 .font(RevioDesign.Typography.authTitle)
                 .accessibilityAddTraits(.isHeader)
-
-            if case let .failed(reason) = launchState {
-                Text(reason)
-                    .foregroundStyle(RevioDesign.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                Button("Try again") { launchState = .restoring }
-                    .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
-            } else {
-                ProgressView()
-                    .accessibilityLabel("Loading Revio")
+            Text(reason)
+                .foregroundStyle(RevioDesign.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+            Button("Try again") {
+                splash = MascotLaunch()
+                launchState = .restoring
             }
+            .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
         }
         .padding(RevioDesign.Spacing.large)
         .frame(maxWidth: RevioDesign.Size.contentMaxWidth)
@@ -155,6 +150,7 @@ struct ContentView: View {
             if service?.hasSession == false {
                 launchState = .ready
             } else {
+                splash.isVisible = false
                 launchState = .failed(error.localizedDescription)
             }
         }
@@ -165,7 +161,6 @@ struct ContentView: View {
         await homeModel.refreshAll()
         try Task.checkCancellation()
         guard service.hasSession else { return }
-        hasLaidOutHome = false
         self.homeModel = homeModel
         self.user = user
     }
@@ -186,6 +181,7 @@ struct ContentView: View {
         perform {
             let service = try api()
             try await service.login(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            splash = MascotLaunch()
             launchState = .loadingHome
             defer { launchState = .ready }
             let user = try await service.me()
