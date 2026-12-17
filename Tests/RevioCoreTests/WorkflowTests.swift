@@ -130,6 +130,35 @@ final class WorkflowTests: XCTestCase {
         _ = try await service.knowledge(id)
         XCTAssertEqual(calls, 2)
     }
+    func testDeleteConceptUpdatesCachedKnowledgeOnlyAfterSuccess() async throws {
+        let (auth, model) = try await make()
+        let conceptID = UUID()
+        let siblingID = UUID()
+        model.knowledge = SourceKnowledge(subjects: [], topics: [], concepts: [
+            Concept(id: conceptID, topic: id, title: "Eigenvalues", explanation: ""),
+            Concept(id: siblingID, topic: id, title: "Eigenvectors", explanation: "")
+        ])
+
+        Stub.handler = { _ in (500, "{}") }
+        do {
+            try await model.deleteConcept(conceptID)
+            XCTFail("Expected deletion to fail")
+        } catch {
+            XCTAssertEqual((error as? APIError)?.status, 500)
+        }
+        XCTAssertEqual(model.knowledge?.concepts.map(\.id), [conceptID, siblingID])
+
+        let changed = expectation(forNotification: .revioLearningChanged, object: auth)
+        Stub.handler = { request in
+            XCTAssertEqual(request.httpMethod, "DELETE")
+            XCTAssertEqual(request.url?.path(percentEncoded: false), "/api/concepts/\(conceptID.uuidString.lowercased())/")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-access")
+            return (204, "")
+        }
+        try await model.deleteConcept(conceptID)
+        XCTAssertEqual(model.knowledge?.concepts.map(\.id), [siblingID])
+        await fulfillment(of: [changed], timeout: 1)
+    }
     func testBusyPreventsDuplicateSubmission() async throws {
         let (_, model) = try await make()
         model.text = "Notes"; model.busy = true

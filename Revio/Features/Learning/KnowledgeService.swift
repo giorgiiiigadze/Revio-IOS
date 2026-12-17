@@ -60,6 +60,9 @@ struct KnowledgeService {
     func process(_ id: UUID) async throws {
         _ = try await auth.authenticatedData("sources/\(id)/process/", method: "POST", timeout: 180)
     }
+    func deleteConcept(_ id: UUID) async throws {
+        _ = try await auth.authenticatedData("concepts/\(id.uuidString.lowercased())/", method: "DELETE")
+    }
     func source(_ id: UUID) async throws -> SourceMaterial { try await get("sources/\(id)/") }
     func knowledge(_ id: UUID) async throws -> SourceKnowledge {
         var path: String? = "sources/\(id)/knowledge/"

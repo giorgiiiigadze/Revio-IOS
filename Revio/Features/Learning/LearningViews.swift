@@ -25,7 +25,7 @@ struct LearningTabs: View {
             NavigationStack {
                 APIList(service: learn.service, path: "subjects/", title: "Library") { (subject: Subject) in
                     NavigationLink(subject.title) {
-                        SubjectView(service: learn.service, subject: subject)
+                        SubjectView(model: learn, subject: subject)
                     }
                 }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }
@@ -71,7 +71,7 @@ struct LearnView: View {
                 }.disabled(model.busy)
             }
             if let knowledge = model.knowledge {
-                KnowledgeRows(knowledge: knowledge, service: model.service)
+                KnowledgeRows(knowledge: knowledge, model: model)
                 if let source = model.source {
                     SourcePracticeView(source: source, auth: model.service.auth) { await model.recover() }
                 }
@@ -101,7 +101,7 @@ struct LearnView: View {
 
 struct KnowledgeRows: View {
     let knowledge: SourceKnowledge
-    let service: KnowledgeService
+    let model: LearnModel
     var body: some View {
         if knowledge.concepts.isEmpty { Text("No generated knowledge is available yet.") }
         ForEach(knowledge.subjects) { subject in
@@ -109,7 +109,7 @@ struct KnowledgeRows: View {
                 ForEach(knowledge.topics.filter { $0.subject == subject.id }) { topic in
                     DisclosureGroup(topic.title) {
                         ForEach(knowledge.concepts.filter { $0.topic == topic.id }) { concept in
-                            NavigationLink(concept.title) { ConceptView(concept: concept, service: service) }
+                            NavigationLink(concept.title) { ConceptView(concept: concept, model: model) }
                         }
                     }
                 }
@@ -129,6 +129,7 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var retryReset = true
+    @State private var loadRevision = 0
     var body: some View {
         List {
             ForEach(items) { item in row(item) }
@@ -145,17 +146,21 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
         .refreshable { await load(reset: true) }
     }
     private func load(reset: Bool) async {
-        guard !busy else { return }
+        guard reset || !busy else { return }
+        loadRevision += 1
+        let revision = loadRevision
         busy = true; error = nil
-        defer { busy = false }
+        defer { if revision == loadRevision { busy = false } }
         do {
             let page: Page<[Item]> = try await service.get(reset ? path : (next ?? path))
             let nextPath = try page.next.map(service.nextPath)
+            guard revision == loadRevision else { return }
             if reset { items = page.results } else {
                 items += page.results.filter { item in !items.contains { $0.id == item.id } }
             }
             next = nextPath; loaded = true
         } catch {
+            guard revision == loadRevision, !Task.isCancelled else { return }
             retryReset = reset
             self.error = learningError(error)
         }
@@ -163,12 +168,13 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
 }
 
 struct SubjectView: View {
-    let service: KnowledgeService
+    let model: LearnModel
     let subject: Subject
+    private var service: KnowledgeService { model.service }
     var body: some View {
         APIList(service: service, path: "subjects/\(subject.id)/topics/", title: subject.title) { (topic: Topic) in
             NavigationLink(topic.title) {
-                TopicView(service: service, topic: topic)
+                TopicView(model: model, topic: topic)
             }
         }.toolbar { ToolbarItem(placement: .secondaryAction) {
             NavigationLink("Practice subject") { PracticeSessionView(auth: service.auth, target: .subject(subject.id)) }
@@ -178,36 +184,95 @@ struct SubjectView: View {
     }
 }
 struct TopicView: View {
-    let service: KnowledgeService
+    let model: LearnModel
     let topic: Topic
+    private var service: KnowledgeService { model.service }
     var body: some View {
         APIList(service: service, path: "topics/\(topic.id)/concepts/", title: topic.title) { (concept: Concept) in
-            NavigationLink(concept.title) { ConceptView(concept: concept, service: service) }
+            NavigationLink(concept.title) { ConceptView(concept: concept, model: model) }
         }.toolbar { ToolbarItem(placement: .secondaryAction) {
             NavigationLink("Practice topic") { PracticeSessionView(auth: service.auth, target: .topic(topic.id)) }
         } }
     }
 }
 struct ConceptView: View {
+    @Environment(\.dismiss) private var dismiss
     let concept: Concept
-    var service: KnowledgeService? = nil
+    let model: LearnModel
     @State private var detail: Concept?
     @State private var error: String?
+    @State private var confirmingDelete = false
+    @State private var deleting = false
+    @State private var deleteError: String?
+
+    private var title: String { (detail ?? concept).title }
+
     var body: some View {
         List {
-            Text((detail ?? concept).explanation).textSelection(.enabled)
-            if let service {
-                NavigationLink("Practice Concept") { PracticeSessionView(auth: service.auth, target: .concept(concept.id)) }
-                ConceptRecallSection(conceptID: concept.id, auth: service.auth)
+            if let deleteError {
+                Text(deleteError).foregroundStyle(RevioDesign.Colors.error)
             }
+            Text((detail ?? concept).explanation).textSelection(.enabled)
+            NavigationLink("Practice Concept") {
+                PracticeSessionView(auth: model.service.auth, target: .concept(concept.id))
+            }.disabled(deleting)
+            ConceptRecallSection(conceptID: concept.id, auth: model.service.auth)
+                .disabled(deleting)
             if let error { Text(error); Button("Retry") { Task { await load() } } }
-        }.navigationTitle((detail ?? concept).title)
-            .task { await load() }
-            .refreshable { await load() }
+        }
+        .navigationTitle(title)
+        .navigationBarBackButtonHidden()
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward") { dismiss() }
+                    .labelStyle(.iconOnly)
+                    .font(.headline.weight(.bold))
+                    .buttonStyle(RevioPlainButtonStyle())
+            }
+            .sharedBackgroundVisibility(.hidden)
+
+            ToolbarItem(placement: .topBarTrailing) {
+                if deleting {
+                    ProgressView().accessibilityLabel("Deleting concept")
+                } else {
+                    Menu {
+                        Button("Delete concept", systemImage: "trash", role: .destructive) {
+                            confirmingDelete = true
+                        }
+                    } label: {
+                        Label("Concept options", systemImage: "ellipsis.circle")
+                            .labelStyle(.iconOnly)
+                    }
+                }
+            }
+        }
+        .alert("Delete concept?", isPresented: $confirmingDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { Task { await deleteConcept() } }
+        } message: {
+            Text("“\(title)” and its exercises will be permanently deleted. Upcoming reviews will be removed from your schedule. Past reviews will stay in your session history.")
+        }
+        .task { await load() }
+        .refreshable { await load() }
     }
+
     private func load() async {
-        guard let service else { return }
-        do { detail = try await service.get("concepts/\(concept.id)/"); error = nil }
+        do { detail = try await model.service.get("concepts/\(concept.id)/"); error = nil }
         catch { self.error = learningError(error) }
+    }
+
+    private func deleteConcept() async {
+        guard !deleting else { return }
+        deleting = true
+        deleteError = nil
+        defer { deleting = false }
+        do {
+            try await model.deleteConcept(concept.id)
+            dismiss()
+        } catch let error as URLError where error.code == .timedOut {
+            deleteError = "Deleting the concept timed out. Please try again."
+        } catch {
+            deleteError = learningError(error)
+        }
     }
 }

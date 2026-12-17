@@ -10,6 +10,7 @@ final class ExerciseHomeModel {
     private(set) var loaded = false
     private(set) var error: String?
     private var loading = false
+    private var catalogRevision = 0
     private var loadingSessionProgress = false
     private var checkedFinishedSessionIDs: Set<UUID> = []
     private var completedExerciseIDs: Set<UUID> = []
@@ -55,8 +56,8 @@ final class ExerciseHomeModel {
         }
     }
 
-    func refreshAll() async {
-        async let catalog: Void = refresh()
+    func refreshAll(restartCatalog: Bool = false) async {
+        async let catalog: Void = refresh(restart: restartCatalog)
         async let progress: Void = refreshSessionProgress()
         _ = await (catalog, progress)
     }
@@ -111,10 +112,12 @@ final class ExerciseHomeModel {
         }
     }
 
-    func refresh() async {
-        guard let auth, !loading, auth.hasSession else { return }
+    func refresh(restart: Bool = false) async {
+        guard let auth, auth.hasSession, restart || !loading else { return }
+        catalogRevision += 1
+        let revision = catalogRevision
         loading = true
-        defer { loading = false }
+        defer { if revision == catalogRevision { loading = false } }
         do {
             let sources: [SourceMaterial] = try await PracticeService(auth: auth).pages("sources/")
             let dueStates = try await RecallService(auth: auth).due()
@@ -125,6 +128,7 @@ final class ExerciseHomeModel {
             var seen = Set<UUID>()
             for source in sources {
                 try Task.checkCancellation()
+                guard revision == catalogRevision else { return }
                 let sourceExercises = try await service.exercises(.source(source.id)).filter { exercise in
                     switch exercise.content {
                     case .invalid, .unsupported: return false
@@ -152,7 +156,7 @@ final class ExerciseHomeModel {
                 }
             }
             try Task.checkCancellation()
-            guard auth.hasSession else { return }
+            guard revision == catalogRevision, auth.hasSession else { return }
             // Alternate badges while preserving each badge's exercise order.
             var badgePositions: [String: Int] = [:]
             let ranked = catalog.enumerated().map { index, item in
@@ -168,7 +172,7 @@ final class ExerciseHomeModel {
             loaded = true
             error = nil
         } catch {
-            guard !Task.isCancelled, auth.hasSession else { return }
+            guard revision == catalogRevision, !Task.isCancelled, auth.hasSession else { return }
             self.error = learningError(error)
         }
     }

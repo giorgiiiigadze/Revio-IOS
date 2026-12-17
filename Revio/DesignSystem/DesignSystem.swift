@@ -59,6 +59,16 @@ enum RevioDesign {
     }
 }
 
+struct RevioPlainButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .frame(minWidth: RevioDesign.Size.controlMinHeight, minHeight: RevioDesign.Size.controlMinHeight)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
 struct RevioInputStyle: ViewModifier {
     let focused: Bool
 

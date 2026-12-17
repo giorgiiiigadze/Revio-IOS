@@ -13,6 +13,7 @@ final class LearnModel {
     var busy = false
     var revision = 0
     private var operation = 0
+    private var deletedConceptIDs: Set<UUID> = []
     @ObservationIgnored private var logoutObserver: NSObjectProtocol?
     let service: KnowledgeService
 
@@ -21,6 +22,7 @@ final class LearnModel {
         logoutObserver = NotificationCenter.default.addObserver(forName: .revioSessionCleared, object: nil, queue: nil) { [weak self] notification in
             MainActor.assumeIsolated {
                 guard let self, let auth = notification.object as? AuthService, auth === self.service.auth else { return }
+                self.deletedConceptIDs.removeAll()
                 self.reset()
             }
         }
@@ -57,10 +59,17 @@ final class LearnModel {
     private func loadKnowledge(_ id: UUID, _ version: Int) async throws {
         phase = .loading
         let current = try await service.source(id)
-        let loaded = try await service.knowledge(id)
+        var loaded = try await service.knowledge(id)
         try check(version)
+        loaded.concepts.removeAll { deletedConceptIDs.contains($0.id) }
         source = current; knowledge = loaded
         phase = .completed; revision += 1
+    }
+    func deleteConcept(_ id: UUID) async throws {
+        try await service.deleteConcept(id)
+        deletedConceptIDs.insert(id)
+        knowledge?.concepts.removeAll { $0.id == id }
+        NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
     }
     func recover(_ existing: SourceMaterial? = nil, retry: Bool = false) async {
         guard let id = (existing ?? source)?.id else { return }

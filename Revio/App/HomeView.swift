@@ -107,7 +107,7 @@ struct HomeView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
-            Task { await model.refreshAll() }
+            Task { await model.refreshAll(restartCatalog: true) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refreshAll() } }
@@ -119,6 +119,7 @@ private struct ConceptExercisesView: View {
     let model: ExerciseHomeModel
     let concept: HomeConcept
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedID: UUID?
     @State private var usesCompactLayout = false
@@ -199,7 +200,16 @@ private struct ConceptExercisesView: View {
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .navigationTitle(concept.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden()
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward") { dismiss() }
+                    .labelStyle(.iconOnly)
+                    .font(.headline.weight(.bold))
+                    .buttonStyle(RevioPlainButtonStyle())
+            }
+            .sharedBackgroundVisibility(.hidden)
+
             ToolbarItem(placement: .principal) {
                 Text(concept.title)
                     .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
