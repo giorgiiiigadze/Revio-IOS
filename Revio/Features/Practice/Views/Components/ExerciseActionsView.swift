@@ -19,7 +19,7 @@ struct ExerciseActionsView: View {
         } else if isFlashcard {
             if model.canRetrySubmission {
                 Button("Retry saved answer") { Task { await model.submit() } }
-                    .buttonStyle(RevioPrimaryButtonStyle())
+                    .modifier(ExercisePrimaryActionStyle())
             }
             Button("Skip exercise") { Task { await model.skip() } }
                 .disabled(model.inputLocked)
@@ -28,7 +28,7 @@ struct ExerciseActionsView: View {
                 Button {
                     Task { await model.skip() }
                 } label: {
-                    Text("Skip").frame(minWidth: 54)
+                    Text("Skip").frame(minWidth: 46)
                 }
                 .buttonStyle(ExerciseSkipButtonStyle())
                 .fixedSize(horizontal: true, vertical: false)
@@ -37,14 +37,28 @@ struct ExerciseActionsView: View {
                 Button(model.canRetrySubmission ? "Retry saved answer" : "Check") {
                     Task { await model.submit() }
                 }
-                .buttonStyle(RevioPrimaryButtonStyle(
-                    font: RevioDesign.Typography.authAction,
-                    disabledFace: Color(white: 0.56),
-                    disabledForeground: Color(white: 0.24)
-                ))
+                .modifier(ExercisePrimaryActionStyle(font: RevioDesign.Typography.authAction))
                 .disabled(!model.canContinue && !model.canRetrySubmission)
             }
         }
+    }
+}
+
+struct ExercisePrimaryActionStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var font: Font = .body.weight(.semibold)
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        content.buttonStyle(RevioPrimaryButtonStyle(
+            font: font,
+            face: dark ? .white : Color(white: 28.0 / 255),
+            edge: dark ? RevioDesign.Colors.actionEdge : .black,
+            foreground: dark ? .black : .white,
+            disabledFace: Color(white: dark ? 0.56 : 0.9),
+            disabledForeground: Color(white: dark ? 0.24 : 0.42)
+        ))
     }
 }
 
@@ -54,12 +68,12 @@ private struct ExerciseSkipButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let depth = RevioDesign.Size.buttonDepth
         let pressed = isEnabled && configuration.isPressed
-        let stroke = Color(white: isEnabled ? 0.70 : 0.30)
+        let stroke = Color(white: 67.0 / 255).opacity(isEnabled ? 1 : 0.55)
         let shape = Capsule()
 
         configuration.label
             .font(RevioDesign.Typography.authAction)
-            .foregroundStyle(.white.opacity(isEnabled ? 1 : 0.45))
+            .foregroundStyle(RevioDesign.Colors.textPrimary.opacity(isEnabled ? 1 : 0.45))
             .padding(.horizontal, RevioDesign.Spacing.large)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(minHeight: RevioDesign.Size.buttonMinHeight)

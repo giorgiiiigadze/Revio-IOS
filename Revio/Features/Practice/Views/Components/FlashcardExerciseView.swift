@@ -17,7 +17,11 @@ struct FlashcardExerciseView: View {
                 ForEach(FlashcardRating.allCases, id: \.self) { rating in
                     Button(rating.rawValue.capitalized) { rate(rating) }.buttonStyle(.bordered).disabled(busy)
                 }
-            } else { Button("Reveal answer", action: reveal).buttonStyle(RevioPrimaryButtonStyle()).disabled(busy) }
+            } else {
+                Button("Reveal answer", action: reveal)
+                    .modifier(ExercisePrimaryActionStyle())
+                    .disabled(busy)
+            }
         }
     }
 }

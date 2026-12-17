@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ExerciseFeedbackView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     static let appearanceAnimation = Animation.spring(duration: 0.25, bounce: 0.3)
     static let appearanceTransition = AnyTransition.asymmetric(
         insertion: .move(edge: .bottom),
@@ -15,10 +17,12 @@ struct ExerciseFeedbackView: View {
     private var isSelfAssessment: Bool { attempt.evaluation_method == "self_assessment" }
     private var isPartial: Bool { attempt.assessment == "partially_correct" }
     private var isCorrect: Bool { attempt.is_correct == true && !isPartial && !isSelfAssessment }
-    private let correctBackground = RevioDesign.Colors.brandEdge
-    private let incorrectBackground = Color(white: 56.0 / 255.0)
-    private let continueFace = RevioDesign.Colors.brand
-    private let continueEdge = RevioDesign.Colors.brandEdge
+    private var panelBackground: Color {
+        if colorScheme == .dark {
+            return isCorrect ? RevioDesign.Colors.successBackground : Color(white: 56.0 / 255)
+        }
+        return isCorrect ? RevioDesign.Colors.success.opacity(0.15) : Color(white: 0.94)
+    }
 
     private var outcomeLabel: LocalizedStringKey {
         if isSelfAssessment { return "Self-assessment saved" }
@@ -36,19 +40,20 @@ struct ExerciseFeedbackView: View {
 
             Button("Continue", action: continueExercise)
                 .buttonStyle(RevioPrimaryButtonStyle(
-                    face: isCorrect ? continueFace : Color(white: 0.37),
-                    edge: isCorrect ? continueEdge : Color(white: 0.27),
-                    foreground: .white
+                    face: isCorrect ? RevioDesign.Colors.success : Color(white: 0.37),
+                    edge: isCorrect ? RevioDesign.Colors.successEdge : Color(white: 0.27),
+                    foreground: isCorrect && colorScheme == .light ? .black : .white
                 ))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(outcomeLabel))
-        .padding(.horizontal, 26)
-        .padding(.top, 34)
+        .padding(.horizontal)
+        .padding(.top, RevioDesign.Spacing.medium)
+        .padding(.bottom, RevioDesign.Spacing.small)
         .frame(maxWidth: .infinity)
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                .fill(isCorrect ? correctBackground : incorrectBackground)
+                .fill(panelBackground)
                 .ignoresSafeArea(.container, edges: .bottom)
         }
         .sheet(isPresented: $showingDetails) {

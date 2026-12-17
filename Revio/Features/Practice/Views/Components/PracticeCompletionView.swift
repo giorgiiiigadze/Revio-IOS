@@ -21,6 +21,6 @@ struct PracticeCompletionView: View {
                 VStack(alignment: .leading) { Text(update.concept_title); Text(update.next_review_at, format: .dateTime.month().day().hour().minute()).font(.subheadline) }
             }
         } else { Text("No recall dates changed in this session.") }
-        Button("Return", action: done).buttonStyle(RevioPrimaryButtonStyle())
+        Button("Return", action: done).modifier(ExercisePrimaryActionStyle())
     }
 }

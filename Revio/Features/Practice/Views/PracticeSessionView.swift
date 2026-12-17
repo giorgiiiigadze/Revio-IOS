@@ -6,8 +6,11 @@ struct PracticeSessionView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: PracticeSessionModel
     @State private var confirmingAbandon = false
-    init(auth: AuthService, target: PracticeTarget) {
+    private var restartPreview: (() -> Void)?
+
+    init(auth: AuthService, target: PracticeTarget, restartPreview: (() -> Void)? = nil) {
         _model = State(initialValue: PracticeSessionModel(auth: auth, launch: .practice(target)))
+        self.restartPreview = restartPreview
     }
     init(auth: AuthService, launch: SessionLaunch) {
         _model = State(initialValue: PracticeSessionModel(auth: auth, launch: launch))
@@ -39,6 +42,7 @@ struct PracticeSessionView: View {
                             .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 0)
                         exerciseContent(exercise)
+                            .offset(y: -RevioDesign.Spacing.medium)
                         Spacer(minLength: 0)
                     } else {
                         ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
@@ -49,7 +53,8 @@ struct PracticeSessionView: View {
                     }
                 } else if model.readyToComplete {
                     Text("All exercises are resolved. Finish to save your results and schedule recalls.")
-                    Button("Finish session") { Task { await model.finish() } }.buttonStyle(RevioPrimaryButtonStyle())
+                    Button("Finish session") { Task { await model.finish() } }
+                        .modifier(ExercisePrimaryActionStyle())
                 } else if model.session == nil && !model.isLoading {
                     Button("Open or recover session") { Task { await model.load() } }
                 }
@@ -69,7 +74,8 @@ struct PracticeSessionView: View {
                 canClose: !model.isLoading,
                 showsSessionOptions: showsSessionOptions,
                 canEndSession: !model.isLoading && !model.pending,
-                close: { dismiss() },
+                closeLabel: restartPreview == nil ? "Save and close" : "Restart preview",
+                close: restartPreview ?? { dismiss() },
                 endSession: { confirmingAbandon = true }
             )
         }
@@ -86,6 +92,7 @@ struct PracticeSessionView: View {
                         ExerciseActionsView(model: model, isFlashcard: false)
                     }
                     .padding(.horizontal)
+                    .padding(.top, RevioDesign.Spacing.medium)
                     .padding(.bottom, RevioDesign.Spacing.small)
                     .transition(.identity)
                 }
@@ -95,7 +102,6 @@ struct PracticeSessionView: View {
                        value: model.feedback?.id)
         }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar, .tabBar)
         .confirmationDialog("End this session?", isPresented: $confirmingAbandon) {
@@ -158,25 +164,19 @@ private struct ExerciseSessionHeader: View {
     let canClose: Bool
     let showsSessionOptions: Bool
     let canEndSession: Bool
+    let closeLabel: LocalizedStringKey
     let close: () -> Void
     let endSession: () -> Void
 
-    private let buttonSize: CGFloat = 44
+    private let buttonSize = RevioDesign.Size.controlMinHeight
+    private let closeIconSize: CGFloat = 16
 
     var body: some View {
         HStack(spacing: RevioDesign.Spacing.medium) {
-            Button(action: close) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 20, weight: .semibold))
-                    .frame(width: buttonSize, height: buttonSize)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Save and close")
-            .disabled(!canClose)
-
             if let progress {
                 progress
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                    .padding(.leading, closeIconSize + RevioDesign.Spacing.medium)
             } else {
                 Spacer(minLength: 0)
             }
@@ -194,11 +194,23 @@ private struct ExerciseSessionHeader: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Session options")
-            } else {
-                Color.clear.frame(width: buttonSize, height: buttonSize)
             }
         }
-        .padding(.horizontal, 16)
+        .frame(minHeight: buttonSize)
+        .overlay(alignment: .leading) {
+            Button(action: close) {
+                Image(systemName: "xmark")
+                    .font(.system(size: closeIconSize, weight: .semibold))
+                    .foregroundStyle(RevioDesign.Colors.textSecondary)
+                    .frame(width: buttonSize, height: buttonSize, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(closeLabel))
+            .accessibilitySortPriority(1)
+            .disabled(!canClose)
+        }
+        .padding(.horizontal)
         .padding(.vertical, 4)
         .background(RevioDesign.Colors.exerciseSessionBackground)
     }

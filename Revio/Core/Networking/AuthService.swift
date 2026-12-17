@@ -34,6 +34,17 @@ final class AuthService {
     private var refreshTask: Task<Void, Error>?
     private let session: URLSession
 
+    #if DEBUG
+    private var previewResponse: ((String, String, [String: Any]?) throws -> Data)?
+
+    init(previewResponse: @escaping (String, String, [String: Any]?) throws -> Data) {
+        baseURL = URL(string: "https://preview.invalid")!
+        account = baseURL.absoluteString
+        session = .shared
+        self.previewResponse = previewResponse
+    }
+    #endif
+
     init(baseURL: URL, session: URLSession = .shared) {
         self.session = session
         self.baseURL = baseURL
@@ -43,7 +54,12 @@ final class AuthService {
         }
     }
 
-    var hasSession: Bool { tokens != nil }
+    var hasSession: Bool {
+        #if DEBUG
+        if previewResponse != nil { return true }
+        #endif
+        return tokens != nil
+    }
 
     func register(email: String, password: String, firstName: String, lastName: String) async throws {
         _ = try await request("register/", body: ["email": email, "password": password,
@@ -116,6 +132,9 @@ final class AuthService {
 
     func authenticatedData(_ path: String, method: String = "GET", body: [String: Any]? = nil,
                            timeout: TimeInterval = 30) async throws -> Data {
+        #if DEBUG
+        if let previewResponse { return try previewResponse(path, method, body) }
+        #endif
         let previousAccess = tokens?.access
         guard previousAccess != nil else { throw APIError(status: 401, message: "Please sign in.") }
         do {

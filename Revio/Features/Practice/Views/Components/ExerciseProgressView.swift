@@ -1,12 +1,19 @@
 import SwiftUI
 
 struct ExerciseProgressView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let progress: Double
     let currentNumber: Int
     let totalCount: Int
 
     var body: some View {
-        ExerciseProgressTrack(progress: progress)
+        ExerciseProgressTrack(
+            progress: progress,
+            fillColor: RevioDesign.Colors.exerciseProgressFill,
+            fillEdgeColor: RevioDesign.Colors.exerciseProgressEdge
+        )
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: progress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Exercise \(currentNumber) of \(totalCount)")
             .accessibilityValue(Text(min(max(progress, 0), 1), format: .percent.precision(.fractionLength(0))))
@@ -18,10 +25,10 @@ struct ExerciseProgressTrack: View {
 
     let progress: Double
     var fillColor = RevioDesign.Colors.brand
+    var fillEdgeColor = RevioDesign.Colors.brandEdge
     var barHeight: CGFloat = 8
     var showsEdge = true
 
-    private let fillEdgeColor = RevioDesign.Colors.brandEdge
     private let edgeDepth: CGFloat = 1
     private var trackColor: Color {
         colorScheme == .dark ? Color(white: 0.18) : RevioDesign.Colors.lightProgressTrack
@@ -34,10 +41,9 @@ struct ExerciseProgressTrack: View {
             ZStack(alignment: .leading) {
                 capsule(face: trackColor, edge: trackEdgeColor)
 
-                if fraction > 0 {
-                    capsule(face: fillColor, edge: fillEdgeColor)
-                        .frame(width: geometry.size.width * fraction)
-                }
+                capsule(face: fillColor, edge: fillEdgeColor)
+                    .frame(width: geometry.size.width * fraction)
+                    .clipped()
             }
         }
         .frame(height: barHeight)

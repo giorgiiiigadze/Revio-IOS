@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct MultipleChoiceExerciseView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let options: [ExerciseOption]
     @Binding var answer: String
     var correctOption: String? = nil
@@ -19,7 +21,9 @@ struct MultipleChoiceExerciseView: View {
         let correct = correctOption == option.id
         let incorrectSelection = selected && isIncorrect && !correct
         let highlighted = selected || correct
-        let accent = RevioDesign.Colors.brand
+        let fill = incorrectSelection ? RevioDesign.Colors.incorrectAnswerFill : RevioDesign.Colors.green
+        let border = incorrectSelection ? RevioDesign.Colors.incorrectAnswerBorder : RevioDesign.Colors.green
+        let neutralBorder = Color(white: colorScheme == .dark ? 0.23 : 0.8)
         let shape = RoundedRectangle(cornerRadius: 16)
 
         return Button {
@@ -28,22 +32,14 @@ struct MultipleChoiceExerciseView: View {
             Text(option.text)
                 .font(RevioDesign.Typography.authPrompt)
                 .multilineTextAlignment(.leading)
-                .padding(.trailing, correct || incorrectSelection ? 28 : 0)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
-                .background(highlighted ? accent.opacity(0.38) : .clear, in: shape)
-                .overlay { shape.strokeBorder(highlighted ? accent : Color(white: 0.23), lineWidth: 2) }
-                .overlay(alignment: .trailing) {
-                    if correct || incorrectSelection {
-                        Image(systemName: correct ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .padding(.trailing, 16)
-                            .accessibilityHidden(true)
-                    }
-                }
+                .background(highlighted ? fill.opacity(0.4) : .clear, in: shape)
+                .overlay { shape.strokeBorder(highlighted ? border : neutralBorder, lineWidth: 2) }
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RevioPlainButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(correct ? "Correct option" : incorrectSelection ? "Your incorrect selection" : "")
     }

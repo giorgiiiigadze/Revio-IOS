@@ -5,14 +5,21 @@ enum RevioDesign {
     enum Colors {
         static let brand = Color("BlueBase")
         static let brandEdge = Color("BlueDark")
-        static let success = brand
+        static let green = Color(red: 0, green: 208.0 / 255, blue: 67.0 / 255)
+        static let incorrectAnswerFill = Color(red: 191.0 / 255, green: 36.0 / 255, blue: 29.0 / 255)
+        static let incorrectAnswerBorder = Color(red: 1, green: 98.0 / 255, blue: 89.0 / 255)
+        static let success = Color(red: 40.0 / 255, green: 204.0 / 255, blue: 87.0 / 255)
+        static let successEdge = Color(red: 20.0 / 255, green: 180.0 / 255, blue: 64.0 / 255)
+        static let successBackground = Color(red: 1.0 / 255, green: 55.0 / 255, blue: 15.0 / 255)
         static let warning = brand
         static let error = brand
         static let neutral = Color.secondary
         static let background = Color("AuthBackground")
         static let tabPageBackground = Color("TabPageBackground")
         static let lightProgressTrack = Color(white: 0.90)
-        static let exerciseSessionBackground = Color(white: 28.0 / 255.0)
+        static let exerciseProgressFill = Color(red: 42.0 / 255, green: 230.0 / 255, blue: 107.0 / 255)
+        static let exerciseProgressEdge = Color(red: 8.0 / 255, green: 127.0 / 255, blue: 109.0 / 255)
+        static let exerciseSessionBackground = tabPageBackground
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary
         static let textSecondary = Color.secondary

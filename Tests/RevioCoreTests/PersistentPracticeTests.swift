@@ -44,6 +44,49 @@ final class PersistentPracticeTests: XCTestCase {
          "completed_at": "2026-12-06T12:00:00Z", "recall_updates": [["concept_id": conceptID.uuidString, "concept_title": "Concept", "next_review_at": "2026-12-06T12:01:00.123Z"]]]
     }
     func model(_ auth: AuthService) -> PracticeSessionModel { PracticeSessionModel(auth: auth, launch: .resume(sessionID)) }
+    #if DEBUG
+    func testPracticePreviewRunsThroughFeedbackResumeAndCompletion() async {
+        let preview = PracticeSessionPreview()
+        let target = SessionLaunch.practice(.concept(preview.conceptID))
+        let model = PracticeSessionModel(auth: preview.makeAuth(), launch: target)
+        await model.load()
+        XCTAssertEqual(model.current?.exercise_type, "multiple_choice")
+        model.answer = "a"
+        await model.submit()
+        XCTAssertEqual(model.feedback?.is_correct, false)
+        XCTAssertEqual(model.feedback?.correct_answer?.option_id, "b")
+        model.continueAfterFeedback()
+        XCTAssertEqual(model.progress, 0.25)
+
+        let resumed = PracticeSessionModel(auth: preview.makeAuth(), launch: target)
+        await resumed.load()
+        XCTAssertEqual(resumed.session?.id, model.session?.id)
+        XCTAssertEqual(resumed.current?.exercise_type, "fill_in_blank")
+        resumed.answer = "chlorophyll"
+        await resumed.submit()
+        XCTAssertEqual(resumed.feedback?.is_correct, true)
+        resumed.continueAfterFeedback()
+
+        XCTAssertEqual(resumed.current?.exercise_type, "active_recall")
+        await resumed.skip()
+        XCTAssertEqual(resumed.current?.exercise_type, "flashcard")
+        await resumed.reveal()
+        XCTAssertNotNil(resumed.row?.revealed_at)
+        await resumed.submit(rating: .good)
+        XCTAssertEqual(resumed.feedback?.evaluation_method, "self_assessment")
+        resumed.continueAfterFeedback()
+        XCTAssertTrue(resumed.readyToComplete)
+
+        await resumed.finish()
+        XCTAssertTrue(resumed.isCompleted)
+        XCTAssertNil(resumed.error)
+        XCTAssertEqual(resumed.result?.correct_answers, 1)
+        XCTAssertEqual(resumed.result?.incorrect_answers, 1)
+        XCTAssertEqual(resumed.result?.skipped_exercises, 1)
+        XCTAssertEqual(resumed.result?.flashcard_ratings, ["good": 1])
+    }
+    #endif
+
     func testHomeResumeCoverUsesTheLastInteractedExercise() async throws {
         let skipped = exercise(position: 2, skipped: true)
         let untouched = exercise(position: 0, id: UUID())
