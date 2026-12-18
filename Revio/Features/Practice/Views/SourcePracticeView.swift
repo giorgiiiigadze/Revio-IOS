@@ -10,7 +10,7 @@ struct SourcePracticeView: View {
         Section("Practice") {
             switch source.exercise_status {
             case "completed":
-                NavigationLink("Start Practice") { PracticeSessionView(auth: auth, target: .source(source.id)) }
+                PracticeSessionButton("Start Practice") { PracticeSessionView(auth: auth, target: .source(source.id)) }
             case "failed", "pending", "processing":
                 Text(source.exercise_status == "processing" ? "Exercises are processing. Retry only to recover an interrupted attempt; active generation is protected by the server." : "Knowledge is available. Exercise generation is incomplete.")
                 Button("Retry exercise generation") {

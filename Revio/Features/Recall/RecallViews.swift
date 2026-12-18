@@ -12,7 +12,7 @@ struct RecallHomeView: View {
                 if let summary = model.summary {
                     if summary.available_now_count > 0 {
                         Text("\(summary.available_now_count) concepts available now").font(.headline)
-                        NavigationLink("Start available recalls") { PracticeSessionView(auth: auth, launch: .recall(.all)) }
+                        PracticeSessionButton("Start available recalls") { PracticeSessionView(auth: auth, launch: .recall(.all)) }
                     } else if summary.next_recall_at != nil && summary.due_today_count > 0 {
                         Text("Your next recalls are scheduled for later.")
                     } else if summary.hasHistory {
@@ -38,7 +38,7 @@ struct RecallHomeView: View {
             if !model.sessions.isEmpty {
                 Section("Continue a saved session") {
                     ForEach(model.sessions) { session in
-                        NavigationLink("Resume \(session.session_type) session") {
+                        PracticeSessionButton("Resume \(session.session_type) session") {
                             ExerciseCountdownView {
                                 PracticeSessionView(auth: auth, launch: .resume(session.id))
                             }
@@ -73,7 +73,7 @@ struct RecallStateRow: View {
             Text(state.next_review_at, format: .dateTime.month().day().hour().minute())
             if eligible {
                 Text(Calendar.current.startOfDay(for: .now) > state.next_review_at ? "Overdue" : "Due now").foregroundStyle(RevioDesign.Colors.warning)
-                NavigationLink("Recall this concept") { PracticeSessionView(auth: auth, launch: .recall(.concept(state.concept_id))) }
+                PracticeSessionButton("Recall this concept") { PracticeSessionView(auth: auth, launch: .recall(.concept(state.concept_id))) }
             } else { Text("Upcoming").foregroundStyle(.secondary) }
         }
     }
@@ -176,7 +176,7 @@ struct ConceptRecallSection: View {
                     if let last = state.last_reviewed_at { Text("Last reviewed: \(last.formatted(date: .abbreviated, time: .shortened))") }
                     Text("Next recall: \(state.next_review_at.formatted(date: .abbreviated, time: .shortened))")
                     if state.next_review_at <= .now {
-                        NavigationLink("Start due recall") { PracticeSessionView(auth: auth, launch: .recall(.concept(conceptID))) }
+                        PracticeSessionButton("Start due recall") { PracticeSessionView(auth: auth, launch: .recall(.concept(conceptID))) }
                     } else { Text("Scheduled for later") }
                 } else { Text("No recall schedule yet. Complete practice with an answer to start scheduling recalls.") }
             }
@@ -223,7 +223,7 @@ struct SubjectRecallAction: View {
     let auth: AuthService
     @State private var available = 0
     var body: some View {
-        NavigationLink("Recall due concepts") { PracticeSessionView(auth: auth, launch: .recall(.subject(subjectID))) }
+        PracticeSessionButton("Recall due concepts") { PracticeSessionView(auth: auth, launch: .recall(.subject(subjectID))) }
             .disabled(available == 0)
             .task { await refresh() }
             .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await refresh() } }

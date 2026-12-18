@@ -25,7 +25,7 @@ struct SectionPageView: View {
             .accessibilityLabel("Close section")
 
             Text(title)
-                .font(RevioDesign.Typography.authTitle)
+                .font(RevioDesign.Typography.pageTitle)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)

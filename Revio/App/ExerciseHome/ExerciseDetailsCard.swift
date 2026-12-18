@@ -40,10 +40,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Start Button
 
-            NavigationLink(destination: start) {
-                Text(actionTitle)
-                    .frame(maxWidth: .infinity)
-            }
+            PracticeSessionButton(actionTitle, destination: start)
             .buttonStyle(
                 RevioPrimaryButtonStyle(
                     font: RevioDesign.Typography.conceptCardAction,

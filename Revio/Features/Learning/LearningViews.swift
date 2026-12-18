@@ -30,6 +30,7 @@ struct LearningTabs: View {
                 }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }
         }
+        .modifier(PracticeSessionHost())
         .tint(colorScheme == .dark ? .white : .black)
     }
     @ToolbarContentBuilder private var profileButton: some ToolbarContent {
@@ -177,7 +178,7 @@ struct SubjectView: View {
                 TopicView(model: model, topic: topic)
             }
         }.toolbar { ToolbarItem(placement: .secondaryAction) {
-            NavigationLink("Practice subject") { PracticeSessionView(auth: service.auth, target: .subject(subject.id)) }
+            PracticeSessionButton("Practice subject") { PracticeSessionView(auth: service.auth, target: .subject(subject.id)) }
         }; ToolbarItem(placement: .secondaryAction) {
             SubjectRecallAction(subjectID: subject.id, auth: service.auth)
         } }
@@ -191,7 +192,7 @@ struct TopicView: View {
         APIList(service: service, path: "topics/\(topic.id)/concepts/", title: topic.title) { (concept: Concept) in
             NavigationLink(concept.title) { ConceptView(concept: concept, model: model) }
         }.toolbar { ToolbarItem(placement: .secondaryAction) {
-            NavigationLink("Practice topic") { PracticeSessionView(auth: service.auth, target: .topic(topic.id)) }
+            PracticeSessionButton("Practice topic") { PracticeSessionView(auth: service.auth, target: .topic(topic.id)) }
         } }
     }
 }
@@ -213,7 +214,7 @@ struct ConceptView: View {
                 Text(deleteError).foregroundStyle(RevioDesign.Colors.error)
             }
             Text((detail ?? concept).explanation).textSelection(.enabled)
-            NavigationLink("Practice Concept") {
+            PracticeSessionButton("Practice Concept") {
                 PracticeSessionView(auth: model.service.auth, target: .concept(concept.id))
             }.disabled(deleting)
             ConceptRecallSection(conceptID: concept.id, auth: model.service.auth)
