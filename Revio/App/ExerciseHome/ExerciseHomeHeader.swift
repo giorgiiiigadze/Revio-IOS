@@ -8,8 +8,18 @@ struct ExerciseHomeHeader: ToolbarContent {
         .sharedBackgroundVisibility(.hidden)
 
         ToolbarItem(placement: .topBarTrailing) {
-            Button("2") {}
-                .accessibilityLabel("Placeholder 2")
+            NavigationLink {
+                StreakView()
+            } label: {
+                Image("HomeFlame")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 38, height: 38)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Streak")
         }
+        .sharedBackgroundVisibility(.hidden)
     }
 }

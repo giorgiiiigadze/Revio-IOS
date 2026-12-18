@@ -6,10 +6,11 @@ import Observation
 final class ExerciseHomeModel {
     let auth: AuthService?
     private(set) var exercises: [HomeExercise] = []
+    private(set) var upcomingReviews: [RecallState] = []
     private(set) var sessionProgress: [UUID: CoverSessionProgress] = [:]
     private(set) var loaded = false
-    private(set) var error: String?
-    private var loading = false
+    private(set) var error: PageLoadFailure?
+    private(set) var loading = false
     private var catalogRevision = 0
     private var loadingSessionProgress = false
     private var checkedFinishedSessionIDs: Set<UUID> = []
@@ -20,11 +21,14 @@ final class ExerciseHomeModel {
     }
 
     #if DEBUG
-    init(samples: [HomeExercise], completedExerciseIDs: Set<UUID> = []) {
+    init(samples: [HomeExercise], completedExerciseIDs: Set<UUID> = [], loaded: Bool = true,
+         failure: PageLoadFailure? = nil, upcomingReviews: [RecallState] = []) {
         auth = nil
         exercises = samples
         self.completedExerciseIDs = completedExerciseIDs
-        loaded = true
+        self.loaded = loaded
+        error = failure
+        self.upcomingReviews = upcomingReviews
     }
     #endif
 
@@ -39,6 +43,7 @@ final class ExerciseHomeModel {
                 title: exercise.conceptTitle,
                 subjectID: exercise.subjectID,
                 subjectTitle: exercise.subjectTitle ?? exercise.sourceTitle,
+                illustrationKey: exercise.illustrationKey,
                 exercises: members,
                 completedExerciseIDs: completedExerciseIDs
             )
@@ -119,8 +124,11 @@ final class ExerciseHomeModel {
         loading = true
         defer { if revision == catalogRevision { loading = false } }
         do {
+            let recallService = RecallService(auth: auth)
+            async let dueRequest = recallService.due()
+            async let upcomingRequest = recallService.upcoming()
             let sources: [SourceMaterial] = try await PracticeService(auth: auth).pages("sources/")
-            let dueStates = try await RecallService(auth: auth).due()
+            let (dueStates, upcomingStates) = try await (dueRequest, upcomingRequest)
             let dueByConcept = Dictionary(dueStates.map { ($0.concept_id, $0) }, uniquingKeysWith: { first, _ in first })
             let knowledgeService = KnowledgeService(auth: auth)
             let service = ExerciseService(auth: auth)
@@ -144,14 +152,15 @@ final class ExerciseHomeModel {
                     let concept = concepts[exercise.concept_id]
                     let due = dueByConcept[exercise.concept_id]
                     let subjectID = concept.flatMap { topics[$0.topic]?.subject } ?? due?.subject.id
-                    let subjectTitle = subjectID.flatMap { subjects[$0]?.title } ?? due?.subject.title
+                    let subject = subjectID.flatMap { subjects[$0] }
                     catalog.append(HomeExercise(
                         exercise: exercise,
                         sourceTitle: source.title.isEmpty ? "Practice" : source.title,
                         isAvailableNow: due != nil,
                         conceptTitle: concept?.title ?? due?.concept_title ?? "Practice concept",
-                        subjectTitle: subjectTitle,
-                        subjectID: subjectID
+                        subjectTitle: subject?.title ?? due?.subject.title,
+                        subjectID: subjectID,
+                        illustrationKey: subject?.illustration_key ?? due?.subject.illustration_key
                     ))
                 }
             }
@@ -169,11 +178,16 @@ final class ExerciseHomeModel {
                 if $0.position == $1.position { return $0.originalIndex < $1.originalIndex }
                 return $0.position < $1.position
             }.map(\.item)
+            let now = Date()
+            var upcomingConcepts = Set(dueByConcept.keys)
+            upcomingReviews = upcomingStates
+                .sorted { $0.next_review_at < $1.next_review_at }
+                .filter { $0.next_review_at > now && upcomingConcepts.insert($0.concept_id).inserted }
             loaded = true
             error = nil
         } catch {
             guard revision == catalogRevision, !Task.isCancelled, auth.hasSession else { return }
-            self.error = learningError(error)
+            self.error = PageLoadFailure(error)
         }
     }
 }

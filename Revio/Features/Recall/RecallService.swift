@@ -16,7 +16,11 @@ struct RecallSummary: Decodable {
     let timezone: String
     var hasHistory: Bool { available_now_count + due_today_count + upcoming_count + completed_today_count > 0 || next_recall_at != nil }
 }
-struct RecallLabel: Decodable { let id: UUID; let title: String }
+struct RecallLabel: Decodable {
+    let id: UUID
+    let title: String
+    let illustration_key: String?
+}
 struct RecallState: Decodable, Identifiable {
     let id: UUID
     let concept_id: UUID

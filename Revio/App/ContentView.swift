@@ -4,7 +4,7 @@ struct ContentView: View {
     private enum LaunchState: Equatable {
         case restoring
         case loadingHome
-        case failed(String)
+        case failed(PageLoadFailure)
         case ready
     }
 
@@ -35,8 +35,11 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if case let .failed(reason) = launchState {
-                launchError(reason)
+            if case let .failed(failure) = launchState {
+                ServerUnavailableView(failure: failure) {
+                    splash = MascotLaunch()
+                    launchState = .restoring
+                }
             } else if launchState != .ready {
                 Color("LaunchBlue").ignoresSafeArea()
             } else if let user, let service, let homeModel {
@@ -110,33 +113,13 @@ struct ContentView: View {
         }
     }
 
-    private func launchError(_ reason: String) -> some View {
-        VStack(spacing: RevioDesign.Spacing.large) {
-            Text("Revio")
-                .font(RevioDesign.Typography.authTitle)
-                .accessibilityAddTraits(.isHeader)
-            Text(reason)
-                .foregroundStyle(RevioDesign.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-            Button("Try again") {
-                splash = MascotLaunch()
-                launchState = .restoring
-            }
-            .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.authAction))
-        }
-        .padding(RevioDesign.Spacing.large)
-        .frame(maxWidth: RevioDesign.Size.contentMaxWidth)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { RevioDesign.Colors.background.ignoresSafeArea() }
-    }
-
     private func restoreSession() async {
         do {
             let service = try api()
             if service.hasSession {
                 do {
                     let user = try await service.me()
-                    try await preloadHome(for: user, using: service)
+                    try prepareHome(for: user, using: service)
                 } catch let error as APIError where error.status == 401 {
                     try Task.checkCancellation()
                     // A 401 here means refresh failed or the refreshed token was rejected.
@@ -151,17 +134,15 @@ struct ContentView: View {
                 launchState = .ready
             } else {
                 splash.isVisible = false
-                launchState = .failed(error.localizedDescription)
+                launchState = .failed(PageLoadFailure(error))
             }
         }
     }
 
-    private func preloadHome(for user: AuthUser, using service: AuthService) async throws {
-        let homeModel = ExerciseHomeModel(auth: service)
-        await homeModel.refreshAll()
+    private func prepareHome(for user: AuthUser, using service: AuthService) throws {
         try Task.checkCancellation()
         guard service.hasSession else { return }
-        self.homeModel = homeModel
+        self.homeModel = ExerciseHomeModel(auth: service)
         self.user = user
     }
 
@@ -186,7 +167,7 @@ struct ContentView: View {
             defer { launchState = .ready }
             let user = try await service.me()
             password = ""
-            try await preloadHome(for: user, using: service)
+            try prepareHome(for: user, using: service)
         }
     }
 

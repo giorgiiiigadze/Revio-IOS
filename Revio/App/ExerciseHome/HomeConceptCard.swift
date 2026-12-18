@@ -71,8 +71,8 @@ struct HomeConceptCard<Details: View, Review: View>: View {
         let color: Color = colorScheme == .light ? Color(white: 0.17) : .white
 
         return Group {
-            if concept.subjectTitle.caseInsensitiveCompare("Machine Learning") == .orderedSame {
-                Image("MachineLearningIllustration")
+            if let illustrationName {
+                Image(illustrationName)
                     .resizable()
                     .scaledToFit()
             } else {
@@ -82,6 +82,14 @@ struct HomeConceptCard<Details: View, Review: View>: View {
         }
         .frame(width: 180, height: 180)
         .accessibilityHidden(true)
+    }
+
+    private var illustrationName: String? {
+        switch concept.illustrationKey {
+        case "biology": "BiologyIllustration"
+        case "computer_science": "MachineLearningIllustration"
+        default: nil
+        }
     }
 
     private var reviewMessage: LocalizedStringKey {

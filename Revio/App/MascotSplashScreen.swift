@@ -69,7 +69,7 @@ struct MascotSplashScreen: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             let target = !reduceMotion ? launch.headerFrame : nil
-            withAnimation(.timingCurve(0.18, 0.68, 0.32, 1, duration: target == nil ? 0.22 : 0.62), completionCriteria: .removed) {
+            withAnimation(.timingCurve(0.18, 0.68, 0.32, 1, duration: target == nil ? 0.22 : 0.48), completionCriteria: .removed) {
                 destination = target
                 revealing = true
             } completion: {

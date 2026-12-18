@@ -14,6 +14,7 @@ struct Subject: Decodable, Identifiable {
     let id: UUID
     let title: String
     let description: String
+    let illustration_key: String?
 }
 struct Topic: Decodable, Identifiable {
     let id: UUID

@@ -19,6 +19,7 @@ struct HomeConcept: Identifiable {
     let title: String
     let subjectID: UUID?
     let subjectTitle: String
+    let illustrationKey: String?
     let exercises: [HomeExercise]
     let completedExerciseIDs: Set<UUID>
     var subjectKey: String {
@@ -38,6 +39,7 @@ struct HomeExercise: Identifiable {
     var conceptTitle = "Practice concept"
     var subjectTitle: String?
     var subjectID: UUID?
+    var illustrationKey: String?
     var id: UUID { exercise.id }
 
     var firstStepTitle: String {
@@ -100,7 +102,8 @@ var homePreviewExercises: [HomeExercise] {
     let titles = ["Convolutional Neural Networks", "Pooling Layers", "Activation Functions", "Activation Functions", "Ohm’s Law"]
     return (try? JSONDecoder().decode([Exercise].self, from: data))?.enumerated().map { index, exercise in
         HomeExercise(exercise: exercise, sourceTitle: index == 4 ? "Electric Circuits" : "Machine Learning",
-                     isAvailableNow: index != 1 && index != 4, conceptTitle: titles[index])
+                     isAvailableNow: index != 1 && index != 4, conceptTitle: titles[index],
+                     illustrationKey: index == 4 ? nil : "computer_science")
     } ?? []
 }
 #endif

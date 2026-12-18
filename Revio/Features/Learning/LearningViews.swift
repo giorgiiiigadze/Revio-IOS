@@ -221,16 +221,7 @@ struct ConceptView: View {
             if let error { Text(error); Button("Retry") { Task { await load() } } }
         }
         .navigationTitle(title)
-        .navigationBarBackButtonHidden()
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Back", systemImage: "chevron.backward") { dismiss() }
-                    .labelStyle(.iconOnly)
-                    .font(.headline.weight(.bold))
-                    .buttonStyle(RevioPlainButtonStyle())
-            }
-            .sharedBackgroundVisibility(.hidden)
-
             ToolbarItem(placement: .topBarTrailing) {
                 if deleting {
                     ProgressView().accessibilityLabel("Deleting concept")

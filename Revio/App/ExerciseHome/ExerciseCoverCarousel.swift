@@ -10,8 +10,6 @@ struct ExerciseCoverCarousel: View {
     var showsSkeleton = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
-
     private let spacing: CGFloat = 4
     private let peekRatio: CGFloat = 0.12
     private let neighborScale: CGFloat = 0.92
@@ -94,36 +92,17 @@ struct ExerciseCoverCarousel: View {
     }
 
     private func skeleton(width: CGFloat, height: CGFloat, neighborDrop: CGFloat) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
-
+        CarouselSkeletonPulse {
             HStack(alignment: .top, spacing: spacing) {
                 ForEach(0..<3) { index in
                     let isCenter = index == 1
-                    skeletonCover
+                    CarouselSkeletonCard(cornerRadius: ExerciseCover.cornerRadius, depth: ExerciseCover.depth)
                         .frame(width: width, height: height)
                         .scaleEffect(isCenter ? 1 : neighborScale, anchor: .top)
                         .offset(y: isCenter ? 0 : neighborDrop)
                 }
             }
-            .opacity(reduceMotion ? 1 : 0.85 + 0.15 * cos(phase * 2 * .pi))
         }
-    }
-
-    private var skeletonCover: some View {
-        let shape = RoundedRectangle(cornerRadius: ExerciseCover.cornerRadius)
-        let face = Color(white: colorScheme == .dark ? 28.0 / 255 : 0.96)
-        let detail = Color(white: colorScheme == .dark ? 48.0 / 255 : 0.88)
-
-        return shape
-            .fill(face)
-            .overlay { shape.strokeBorder(detail, lineWidth: 2) }
-            .background {
-                shape
-                    .fill(detail)
-                    .offset(y: ExerciseCover.depth)
-            }
-            .padding(.bottom, ExerciseCover.depth)
     }
 
 }
