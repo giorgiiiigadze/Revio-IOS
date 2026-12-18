@@ -205,7 +205,7 @@ private struct ExerciseSessionHeader: View {
                     .frame(width: buttonSize, height: buttonSize, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RevioPlainButtonStyle())
             .accessibilityLabel(Text(closeLabel))
             .accessibilitySortPriority(1)
             .disabled(!canClose)

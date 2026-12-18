@@ -6,6 +6,7 @@ struct HomeView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var visibleConceptID: UUID?
+    @State private var presentedSection: HomeConcept?
 
     init(model: ExerciseHomeModel, libraryRevision: Int) {
         self.model = model
@@ -45,6 +46,9 @@ struct HomeView: View {
         .toolbar(model.error == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar(model.error == nil ? .automatic : .hidden, for: .tabBar)
         .toolbar { ExerciseHomeHeader() }
+        .fullScreenCover(item: $presentedSection) { concept in
+            SectionPageView(title: concept.subjectTitle, palette: concept.palette)
+        }
         .task(id: libraryRevision) { await model.refreshAll() }
         .task {
             guard model.auth != nil else { return }
@@ -90,20 +94,14 @@ struct HomeView: View {
 
                 if visibleConcept != nil || !model.upcomingReviews.isEmpty {
                     LazyVStack(spacing: 20) {
-                        SectionDivider(title: "Coming Up")
-                        if model.upcomingReviews.isEmpty {
-                            Text("No upcoming reviews scheduled.")
-                                .font(RevioDesign.Typography.authPrompt)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(model.upcomingReviews) { review in
-                                ReviewExerciseContainer(
-                                    title: review.concept_title,
-                                    subtitle: upcomingSubtitle(for: review.next_review_at),
-                                    subtitleAboveTitle: true,
-                                    isClickable: false
-                                )
-                            }
+                        SectionDivider(title: model.upcomingReviews.isEmpty ? "No upcoming reviews" : "Coming Up")
+                        ForEach(model.upcomingReviews) { review in
+                            ReviewExerciseContainer(
+                                title: review.concept_title,
+                                subtitle: upcomingSubtitle(for: review.next_review_at),
+                                subtitleAboveTitle: true,
+                                isClickable: false
+                            )
                         }
                     }
                     .padding(.horizontal, 21)
@@ -123,12 +121,11 @@ struct HomeView: View {
                     title: "Section \(sectionNumber), \(visibleConcept.subjectTitle)",
                     subtitle: "Refresh your knowledge",
                     palette: visibleConcept.palette
-                )
-                .padding(.horizontal, 21)
-                .transaction {
-                    $0.animation = nil
-                    $0.disablesAnimations = true
+                ) {
+                    presentedSection = visibleConcept
                 }
+                .accessibilityHint("Opens this section")
+                .padding(.horizontal, 21)
                 .frame(maxWidth: 600)
                 .padding(.top, 16)
             }
@@ -235,7 +232,7 @@ private struct ConceptExercisesView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(concept.title)
-                    .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
+                    .font(RevioDesign.Typography.pageTitle)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
             }

@@ -43,7 +43,7 @@ struct ReviewExerciseContainer: View {
                 )
             }
         }
-        .buttonStyle(ReviewExerciseContainerButtonStyle(
+        .buttonStyle(RevioRaisedContainerButtonStyle(
             cornerRadius: cornerRadius,
             depth: depth,
             edge: outline
@@ -91,24 +91,4 @@ struct ReviewExerciseContainer: View {
     .frame(maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
-}
-
-
-private struct ReviewExerciseContainerButtonStyle: ButtonStyle {
-    let cornerRadius: CGFloat
-    let depth: CGFloat
-    let edge: Color
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .offset(y: isEnabled && configuration.isPressed ? depth : 0)
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(edge)
-                    .offset(y: depth)
-            }
-            .padding(.bottom, depth)
-            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-    }
 }

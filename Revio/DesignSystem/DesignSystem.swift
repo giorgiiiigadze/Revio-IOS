@@ -31,6 +31,7 @@ enum RevioDesign {
     }
 
     enum Typography {
+        static let pageTitle = Font.custom("Sansation-Bold", size: 17, relativeTo: .headline)
         static let authTitle = Font.custom("Sansation-Bold", size: 26, relativeTo: .title2)
         static let authAction = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
         static let conceptCardAction = Font.custom("Sansation-Bold", size: 16, relativeTo: .subheadline)
@@ -73,6 +74,25 @@ struct RevioPlainButtonStyle: ButtonStyle {
             .frame(minWidth: RevioDesign.Size.controlMinHeight, minHeight: RevioDesign.Size.controlMinHeight)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+struct RevioRaisedContainerButtonStyle: ButtonStyle {
+    let cornerRadius: CGFloat
+    let depth: CGFloat
+    let edge: Color
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .offset(y: isEnabled && configuration.isPressed ? depth : 0)
+            .background {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(edge)
+                    .offset(y: depth)
+            }
+            .padding(.bottom, depth)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
     }
 }
 
