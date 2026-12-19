@@ -7,10 +7,15 @@ struct CoverSessionProgress {
     let lastActivityAt: Date?
 
     init(session: PracticeSession) {
-        sessionID = session.id
-        remainingExercises = session.remainingExercises
-        fraction = session.progress
-        lastActivityAt = session.lastActivityAt
+        self.init(sessionID: session.id, totalExercises: session.total_exercises,
+                  remainingExercises: session.remainingExercises, lastActivityAt: session.lastActivityAt)
+    }
+
+    init(sessionID: UUID, totalExercises: Int, remainingExercises: Int, lastActivityAt: Date?) {
+        self.sessionID = sessionID
+        self.remainingExercises = remainingExercises
+        self.lastActivityAt = lastActivityAt
+        fraction = totalExercises > 0 ? Double(totalExercises - remainingExercises) / Double(totalExercises) : 0
     }
 }
 

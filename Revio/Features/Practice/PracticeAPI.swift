@@ -192,10 +192,11 @@ struct PracticeService {
     func history() async throws -> [SessionHistory] {
         try await pages("practice/sessions/?status=in_progress")
     }
-    func pages<T: Decodable>(_ path: String) async throws -> [T] {
+    func pages<T: Decodable>(_ path: String, maxPages: Int? = 100) async throws -> [T] {
         var next: String? = path, visited = Set<String>(), result: [T] = []
         while let path = next {
-            guard visited.count < 100, visited.insert(path).inserted else { throw URLError(.badServerResponse) }
+            guard maxPages.map({ visited.count < $0 }) != false,
+                  visited.insert(path).inserted else { throw URLError(.badServerResponse) }
             let page: Page<[T]> = try await read(path)
             result += page.results
             next = try page.next.map(KnowledgeService(auth: auth).nextPath)

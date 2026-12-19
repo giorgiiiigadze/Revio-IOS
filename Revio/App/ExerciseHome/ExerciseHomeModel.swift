@@ -1,6 +1,28 @@
 import Foundation
 import Observation
 
+private struct HomeCatalogEntry: Decodable {
+    let exercise: Exercise
+    let source_title: String
+    let concept_title: String
+    let subject_title: String
+    let subject_id: UUID
+    let illustration_key: String?
+}
+
+private struct HomeProgressResponse: Decodable {
+    struct Session: Decodable {
+        let session_id: UUID
+        let exercise_id: UUID
+        let total_exercises: Int
+        let remaining_exercises: Int
+        let last_activity_at: Date?
+    }
+
+    let completed_exercise_ids: [UUID]
+    let sessions: [Session]
+}
+
 @MainActor
 @Observable
 final class ExerciseHomeModel {
@@ -8,13 +30,28 @@ final class ExerciseHomeModel {
     private(set) var exercises: [HomeExercise] = []
     private(set) var upcomingReviews: [RecallState] = []
     private(set) var sessionProgress: [UUID: CoverSessionProgress] = [:]
-    private(set) var loaded = false
-    private(set) var error: PageLoadFailure?
     private(set) var loading = false
-    private var catalogRevision = 0
-    private var loadingSessionProgress = false
-    private var checkedFinishedSessionIDs: Set<UUID> = []
+    private var catalogReady = false
+    private var recallsReady = false
+    private var progressReady = false
+    private var catalogError: PageLoadFailure?
+    private var recallError: PageLoadFailure?
+    private var progressError: PageLoadFailure?
+    private var catalogInvalidated = true
+    private var liveInvalidated = true
+    private var lastCatalogRefresh: Date?
+    private var lastLiveRefresh: Date?
+    private var dueByConcept: [UUID: RecallState] = [:]
+    private var legacySessions: [UUID: PracticeSession] = [:]
     private var completedExerciseIDs: Set<UUID> = []
+
+    var loaded: Bool { catalogReady && recallsReady && progressReady }
+    var error: PageLoadFailure? { catalogError ?? recallError ?? progressError }
+    var refreshErrorTitle: String {
+        if catalogError != nil { return "Couldn't update your exercises" }
+        if recallError != nil { return "Couldn't update your reviews" }
+        return "Couldn't update your practice progress"
+    }
 
     init(auth: AuthService) {
         self.auth = auth
@@ -26,8 +63,10 @@ final class ExerciseHomeModel {
         auth = nil
         exercises = samples
         self.completedExerciseIDs = completedExerciseIDs
-        self.loaded = loaded
-        error = failure
+        catalogReady = loaded
+        recallsReady = loaded
+        progressReady = loaded
+        catalogError = failure
         self.upcomingReviews = upcomingReviews
     }
     #endif
@@ -61,114 +100,85 @@ final class ExerciseHomeModel {
         }
     }
 
-    func refreshAll(restartCatalog: Bool = false) async {
-        async let catalog: Void = refresh(restart: restartCatalog)
-        async let progress: Void = refreshSessionProgress()
-        _ = await (catalog, progress)
+    func invalidateCatalog() {
+        catalogInvalidated = true
     }
 
-    func refreshSessionProgress() async {
-        guard let auth, auth.hasSession, !loadingSessionProgress else { return }
-        loadingSessionProgress = true
-        defer { loadingSessionProgress = false }
+    func invalidateLiveData() {
+        liveInvalidated = true
+    }
 
-        do {
-            let api = PracticeService(auth: auth)
-            let history: [SessionHistory] = try await api.pages("practice/sessions/")
-            // Backfill saved history in batches and only fetch each finalized session once.
-            let uncheckedFinished = history.filter {
-                ($0.status == "completed" || $0.status == "abandoned") && !checkedFinishedSessionIDs.contains($0.id)
-            }
-            let active = history.filter { $0.status == "in_progress" }
-            let entries = active + uncheckedFinished.prefix(20)
-            var completed = completedExerciseIDs
-            var checkedFinished = checkedFinishedSessionIDs
-            var progressByExercise: [UUID: CoverSessionProgress] = [:]
-            for entry in entries {
-                try Task.checkCancellation()
-                let session: PracticeSession
-                do {
-                    session = try await api.session(entry.id)
-                } catch {
-                    try Task.checkCancellation()
-                    if entry.status == "in_progress" { throw error }
-                    continue
-                }
-                guard auth.hasSession else { return }
-                completed.formUnion(session.exercises.lazy.filter { $0.attempt?.completed == true }.map(\.id))
-                if session.status == "completed" || session.status == "abandoned" {
-                    checkedFinished.insert(session.id)
-                }
-                guard session.status == "in_progress", session.hasStarted,
-                      let exerciseID = session.lastInteractedExerciseID else { continue }
-                let progress = CoverSessionProgress(session: session)
-                let existing = progressByExercise[exerciseID]
-                if existing == nil || (progress.lastActivityAt ?? .distantPast) > (existing?.lastActivityAt ?? .distantPast) {
-                    progressByExercise[exerciseID] = progress
-                }
-            }
-            try Task.checkCancellation()
-            guard auth.hasSession else { return }
-            checkedFinishedSessionIDs = checkedFinished
-            completedExerciseIDs = completed
-            sessionProgress = progressByExercise
-        } catch {
-            // Keep the last successfully fetched progress if a refresh fails.
+    func refreshAll(restartCatalog: Bool = false, force: Bool = true) async {
+        guard let auth, auth.hasSession else { return }
+        if restartCatalog { invalidateCatalog() }
+        if force { invalidateLiveData() }
+        guard !loading else { return }
+
+        let now = Date()
+        guard needsLiveRefresh(at: now) || needsCatalogRefresh(at: now) else { return }
+        loading = true
+        defer { loading = false }
+
+        repeat {
+            let fetchCatalog = needsCatalogRefresh(at: .now)
+            let refreshLive = needsLiveRefresh(at: .now)
+            catalogInvalidated = false
+            liveInvalidated = false
+            async let catalog: Void = fetchCatalog ? refreshCatalog(auth: auth) : ()
+            async let live: Void = refreshLive ? refreshLiveData(auth: auth) : ()
+            _ = await (catalog, live)
+        } while (catalogInvalidated || liveInvalidated) && !Task.isCancelled && auth.hasSession
+    }
+
+    private func needsCatalogRefresh(at date: Date) -> Bool {
+        if catalogInvalidated || catalogError != nil { return true }
+        return lastCatalogRefresh.map { date.timeIntervalSince($0) >= 300 } ?? true
+    }
+
+    private func needsLiveRefresh(at date: Date) -> Bool {
+        if liveInvalidated { return true }
+        return lastLiveRefresh.map { date.timeIntervalSince($0) >= 30 } ?? true
+    }
+
+    private func refreshLiveData(auth: AuthService) async {
+        async let recalls: Void = refreshRecalls(auth: auth)
+        async let progress: Void = refreshSessionProgress(auth: auth)
+        _ = await (recalls, progress)
+        if Task.isCancelled {
+            liveInvalidated = true
+        } else if auth.hasSession {
+            lastLiveRefresh = .now
         }
     }
 
-    func refresh(restart: Bool = false) async {
-        guard let auth, auth.hasSession, restart || !loading else { return }
-        catalogRevision += 1
-        let revision = catalogRevision
-        loading = true
-        defer { if revision == catalogRevision { loading = false } }
+    private func refreshCatalog(auth: AuthService) async {
         do {
-            let recallService = RecallService(auth: auth)
-            async let dueRequest = recallService.due()
-            async let upcomingRequest = recallService.upcoming()
-            let sources: [SourceMaterial] = try await PracticeService(auth: auth).pages("sources/")
-            let (dueStates, upcomingStates) = try await (dueRequest, upcomingRequest)
-            let dueByConcept = Dictionary(dueStates.map { ($0.concept_id, $0) }, uniquingKeysWith: { first, _ in first })
-            let knowledgeService = KnowledgeService(auth: auth)
-            let service = ExerciseService(auth: auth)
-            var catalog: [HomeExercise] = []
-            var seen = Set<UUID>()
-            for source in sources {
-                try Task.checkCancellation()
-                guard revision == catalogRevision else { return }
-                let sourceExercises = try await service.exercises(.source(source.id)).filter { exercise in
-                    switch exercise.content {
-                    case .invalid, .unsupported: return false
-                    default: return seen.insert(exercise.id).inserted
-                    }
+            let catalog: [HomeExercise]
+            do {
+                let entries: [HomeCatalogEntry] = try await PracticeService(auth: auth).pages("home/catalog/", maxPages: nil)
+                catalog = entries.map { entry in
+                    HomeExercise(exercise: entry.exercise, sourceTitle: entry.source_title.isEmpty ? "Practice" : entry.source_title,
+                                 conceptTitle: entry.concept_title, subjectTitle: entry.subject_title,
+                                 subjectID: entry.subject_id, illustrationKey: entry.illustration_key)
                 }
-                guard !sourceExercises.isEmpty else { continue }
-                let knowledge = try await knowledgeService.knowledge(source.id)
-                let concepts = Dictionary(knowledge.concepts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                let topics = Dictionary(knowledge.topics.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                let subjects = Dictionary(knowledge.subjects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                for exercise in sourceExercises {
-                    let concept = concepts[exercise.concept_id]
-                    let due = dueByConcept[exercise.concept_id]
-                    let subjectID = concept.flatMap { topics[$0.topic]?.subject } ?? due?.subject.id
-                    let subject = subjectID.flatMap { subjects[$0] }
-                    catalog.append(HomeExercise(
-                        exercise: exercise,
-                        sourceTitle: source.title.isEmpty ? "Practice" : source.title,
-                        isAvailableNow: due != nil,
-                        conceptTitle: concept?.title ?? due?.concept_title ?? "Practice concept",
-                        subjectTitle: subject?.title ?? due?.subject.title,
-                        subjectID: subjectID,
-                        illustrationKey: subject?.illustration_key ?? due?.subject.illustration_key
-                    ))
+            } catch let error as APIError where error.status == 404 {
+                // Older development servers expose the individual source endpoints.
+                catalog = try await legacyCatalog(auth: auth)
+            }
+
+            try Task.checkCancellation()
+            guard auth.hasSession else { return }
+            var seen = Set<UUID>()
+            let supported = catalog.filter {
+                switch $0.exercise.content {
+                case .invalid, .unsupported: return false
+                default: return seen.insert($0.id).inserted
                 }
             }
-            try Task.checkCancellation()
-            guard revision == catalogRevision, auth.hasSession else { return }
+
             // Alternate badges while preserving each badge's exercise order.
             var badgePositions: [String: Int] = [:]
-            let ranked = catalog.enumerated().map { index, item in
+            let ranked = supported.enumerated().map { index, item in
                 let badge = item.sourceTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 let position = badgePositions[badge, default: 0]
                 badgePositions[badge] = position + 1
@@ -178,16 +188,148 @@ final class ExerciseHomeModel {
                 if $0.position == $1.position { return $0.originalIndex < $1.originalIndex }
                 return $0.position < $1.position
             }.map(\.item)
+            applyRecallAvailability()
+            catalogReady = true
+            catalogError = nil
+            lastCatalogRefresh = .now
+        } catch {
+            if Task.isCancelled { catalogInvalidated = true }
+            guard !Task.isCancelled, auth.hasSession else { return }
+            catalogError = PageLoadFailure(error)
+        }
+    }
+
+    private func refreshRecalls(auth: AuthService) async {
+        do {
+            let service = RecallService(auth: auth)
+            async let dueRequest = service.due()
+            async let upcomingRequest = service.upcoming()
+            let (due, upcoming) = try await (dueRequest, upcomingRequest)
+            try Task.checkCancellation()
+            guard auth.hasSession else { return }
+
+            dueByConcept = Dictionary(due.map { ($0.concept_id, $0) }, uniquingKeysWith: { first, _ in first })
+            applyRecallAvailability()
             let now = Date()
             var upcomingConcepts = Set(dueByConcept.keys)
-            upcomingReviews = upcomingStates
-                .sorted { $0.next_review_at < $1.next_review_at }
+            upcomingReviews = upcoming.sorted { $0.next_review_at < $1.next_review_at }
                 .filter { $0.next_review_at > now && upcomingConcepts.insert($0.concept_id).inserted }
-            loaded = true
-            error = nil
+            recallsReady = true
+            recallError = nil
         } catch {
-            guard revision == catalogRevision, !Task.isCancelled, auth.hasSession else { return }
-            self.error = PageLoadFailure(error)
+            guard !Task.isCancelled, auth.hasSession else { return }
+            recallError = PageLoadFailure(error)
         }
+    }
+
+    private func applyRecallAvailability() {
+        exercises = exercises.map { exercise in
+            var updated = exercise
+            let due = dueByConcept[exercise.exercise.concept_id]
+            updated.isAvailableNow = due != nil
+            if let due {
+                if updated.conceptTitle == "Practice concept" { updated.conceptTitle = due.concept_title }
+                if updated.subjectTitle == nil { updated.subjectTitle = due.subject.title }
+                if updated.subjectID == nil { updated.subjectID = due.subject.id }
+                if updated.illustrationKey == nil { updated.illustrationKey = due.subject.illustration_key }
+            }
+            return updated
+        }
+    }
+
+    private func refreshSessionProgress(auth: AuthService) async {
+        do {
+            var completed = Set<UUID>()
+            var progress: [UUID: CoverSessionProgress] = [:]
+            do {
+                let response: HomeProgressResponse = try await PracticeService(auth: auth).read("home/progress/")
+                completed = Set(response.completed_exercise_ids)
+                for session in response.sessions {
+                    guard session.total_exercises > 0,
+                          (0...session.total_exercises).contains(session.remaining_exercises) else {
+                        throw URLError(.badServerResponse)
+                    }
+                    let cover = CoverSessionProgress(sessionID: session.session_id, totalExercises: session.total_exercises,
+                                                     remainingExercises: session.remaining_exercises,
+                                                     lastActivityAt: session.last_activity_at)
+                    insertProgress(cover, for: session.exercise_id, into: &progress)
+                }
+            } catch let error as APIError where error.status == 404 {
+                (completed, progress) = try await legacyProgress(auth: auth)
+            }
+            try Task.checkCancellation()
+            guard auth.hasSession else { return }
+            completedExerciseIDs = completed
+            sessionProgress = progress
+            progressReady = true
+            progressError = nil
+        } catch {
+            guard !Task.isCancelled, auth.hasSession else { return }
+            progressError = PageLoadFailure(error)
+        }
+    }
+
+    private func insertProgress(_ cover: CoverSessionProgress, for exerciseID: UUID,
+                                into progress: inout [UUID: CoverSessionProgress]) {
+        if let existing = progress[exerciseID],
+           (existing.lastActivityAt ?? .distantPast) >= (cover.lastActivityAt ?? .distantPast) { return }
+        progress[exerciseID] = cover
+    }
+
+    private func legacyCatalog(auth: AuthService) async throws -> [HomeExercise] {
+        let sources: [SourceMaterial] = try await PracticeService(auth: auth).pages("sources/")
+        let knowledgeService = KnowledgeService(auth: auth)
+        let service = ExerciseService(auth: auth)
+        var catalog: [HomeExercise] = []
+        var seen = Set<UUID>()
+        for source in sources {
+            try Task.checkCancellation()
+            let sourceExercises = try await service.exercises(.source(source.id)).filter {
+                switch $0.content {
+                case .invalid, .unsupported: return false
+                default: return seen.insert($0.id).inserted
+                }
+            }
+            guard !sourceExercises.isEmpty else { continue }
+            let knowledge = try await knowledgeService.knowledge(source.id)
+            let concepts = Dictionary(knowledge.concepts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let topics = Dictionary(knowledge.topics.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let subjects = Dictionary(knowledge.subjects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for exercise in sourceExercises {
+                let concept = concepts[exercise.concept_id]
+                let subjectID = concept.flatMap { topics[$0.topic]?.subject }
+                let subject = subjectID.flatMap { subjects[$0] }
+                catalog.append(HomeExercise(exercise: exercise, sourceTitle: source.title.isEmpty ? "Practice" : source.title,
+                                            conceptTitle: concept?.title ?? "Practice concept",
+                                            subjectTitle: subject?.title, subjectID: subjectID,
+                                            illustrationKey: subject?.illustration_key))
+            }
+        }
+        return catalog
+    }
+
+    private func legacyProgress(auth: AuthService) async throws -> (Set<UUID>, [UUID: CoverSessionProgress]) {
+        let api = PracticeService(auth: auth)
+        let history: [SessionHistory] = try await api.pages("practice/sessions/", maxPages: nil)
+        var completed = Set<UUID>()
+        var progress: [UUID: CoverSessionProgress] = [:]
+        for entry in history {
+            try Task.checkCancellation()
+            let session: PracticeSession
+            if let saved = legacySessions[entry.id], saved.status == entry.status,
+               saved.lastActivityAt == entry.lastActivityAt {
+                session = saved
+            } else {
+                session = try await api.session(entry.id)
+                legacySessions[entry.id] = session
+            }
+            completed.formUnion(session.exercises.lazy.filter { $0.attempt?.completed == true }.map(\.id))
+            if session.status == "in_progress", session.hasStarted, let exerciseID = session.lastInteractedExerciseID {
+                insertProgress(CoverSessionProgress(session: session), for: exerciseID, into: &progress)
+            }
+        }
+        let ids = Set(history.map(\.id))
+        legacySessions = legacySessions.filter { ids.contains($0.key) }
+        return (completed, progress)
     }
 }

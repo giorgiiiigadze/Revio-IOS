@@ -2,15 +2,12 @@ import SwiftUI
 
 struct HomeView: View {
     let model: ExerciseHomeModel
-    private let libraryRevision: Int
 
-    @Environment(\.scenePhase) private var scenePhase
     @State private var visibleConceptID: UUID?
     @State private var presentedSection: HomeConcept?
 
-    init(model: ExerciseHomeModel, libraryRevision: Int) {
+    init(model: ExerciseHomeModel) {
         self.model = model
-        self.libraryRevision = libraryRevision
     }
 
     #if DEBUG
@@ -25,15 +22,16 @@ struct HomeView: View {
                                review_count: 1)
         }
         self.init(model: ExerciseHomeModel(samples: samples, completedExerciseIDs: completed,
-                                           upcomingReviews: upcomingReviews), libraryRevision: 0)
+                                           upcomingReviews: upcomingReviews))
     }
     #endif
 
     var body: some View {
+        let blockingFailure = model.loaded ? nil : model.error
         Group {
-            if let failure = model.error {
+            if let failure = blockingFailure {
                 ServerUnavailableView(failure: failure, isRetrying: model.loading) {
-                    Task { await model.refreshAll() }
+                    Task { await model.refreshAll(restartCatalog: true) }
                 }
             } else {
                 homeContent
@@ -43,29 +41,11 @@ struct HomeView: View {
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(model.error == nil ? .visible : .hidden, for: .navigationBar)
-        .toolbar(model.error == nil ? .automatic : .hidden, for: .tabBar)
+        .toolbar(blockingFailure == nil ? .visible : .hidden, for: .navigationBar)
+        .toolbar(blockingFailure == nil ? .automatic : .hidden, for: .tabBar)
         .toolbar { ExerciseHomeHeader() }
         .fullScreenCover(item: $presentedSection) { concept in
             SectionPageView(title: concept.subjectTitle, palette: concept.palette)
-        }
-        .task(id: libraryRevision) { await model.refreshAll() }
-        .task {
-            guard model.auth != nil else { return }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(30)) }
-                catch { return }
-                if scenePhase == .active { await model.refreshAll() }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
-            Task { await model.refreshAll(restartCatalog: true) }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
-            Task { await model.refreshAll(restartCatalog: true) }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refreshAll() } }
         }
     }
 
@@ -74,6 +54,10 @@ struct HomeView: View {
         let visibleConcept = concepts.first { $0.id == visibleConceptID } ?? concepts.first
         return ScrollView {
             VStack(spacing: 16) {
+                if model.loaded, model.error != nil {
+                    HomeRefreshNotice(model: model)
+                        .padding(.horizontal, 21)
+                }
                 if model.loaded && concepts.isEmpty {
                     ContentUnavailableView("No concepts yet", systemImage: "rectangle.on.rectangle",
                                            description: Text("Generate exercises from your study material in Learn."))
@@ -112,6 +96,7 @@ struct HomeView: View {
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
         }
+        .refreshable { await model.refreshAll(restartCatalog: true) }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let visibleConcept {
                 let precedingConcepts = concepts.prefix { $0.subjectKey != visibleConcept.subjectKey }
@@ -150,7 +135,6 @@ private struct ConceptExercisesView: View {
     let model: ExerciseHomeModel
     let concept: HomeConcept
 
-    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedID: UUID?
     @State private var usesCompactLayout = false
     var body: some View {
@@ -161,7 +145,7 @@ private struct ConceptExercisesView: View {
         let other = catalog.filter { !$0.isAvailableNow && resumableProgress[$0.id] == nil }
         let exercises = resumable + due + other
         let auth = model.auth
-        let error = model.error
+        let error = model.loaded ? nil : model.error
         let selectedExercise = exercises.first { $0.id == selectedID } ?? exercises.first
         let palette = concept.palette
         let savedSession = selectedExercise.flatMap { resumableProgress[$0.id] }
@@ -171,10 +155,14 @@ private struct ConceptExercisesView: View {
         Group {
             if let error {
                 ServerUnavailableView(failure: error, isRetrying: model.loading) {
-                    Task { await model.refreshAll() }
+                    Task { await model.refreshAll(restartCatalog: true) }
                 }
             } else {
                 VStack(spacing: carouselSpacing) {
+                    if model.loaded, model.error != nil {
+                        HomeRefreshNotice(model: model)
+                            .padding(.horizontal, 21)
+                    }
                     VStack(spacing: 16) {
                         if !exercises.isEmpty || !model.loaded {
                             ExerciseCoverCarousel(
@@ -243,27 +231,26 @@ private struct ConceptExercisesView: View {
             let previousIndex = previous.firstIndex { $0 == selectedID } ?? 0
             selectedID = current[safe: min(previousIndex, current.count - 1)]
         }
-        .onAppear {
-            Task { await model.refreshAll() }
+    }
+}
+
+private struct HomeRefreshNotice: View {
+    let model: ExerciseHomeModel
+
+    var body: some View {
+        HStack(spacing: RevioDesign.Spacing.small) {
+            Label(model.refreshErrorTitle, systemImage: "exclamationmark.circle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button("Retry") { Task { await model.refreshAll(restartCatalog: true) } }
+                .font(.footnote.weight(.semibold))
+                .disabled(model.loading)
         }
-        .task {
-            guard auth != nil else { return }
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(30)) }
-                catch { return }
-                if scenePhase == .active {
-                    await model.refreshAll()
-                }
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
-            Task { await model.refreshAll() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                Task { await model.refreshAll() }
-            }
-        }
+        .padding(RevioDesign.Spacing.medium)
+        .background(RevioDesign.Colors.surface, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -308,12 +295,12 @@ private extension Array {
 
 #Preview("Home — Server unavailable") {
     @Previewable @State var model = ExerciseHomeModel(
-        samples: homePreviewExercises,
+        samples: [], loaded: false,
         failure: PageLoadFailure(APIError(status: 503, message: ""))
     )
 
     TabView {
-        NavigationStack { HomeView(model: model, libraryRevision: 0) }
+        NavigationStack { HomeView(model: model) }
             .tabItem { Label("Home", systemImage: "house") }
         Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }
@@ -327,7 +314,7 @@ private extension Array {
     @Previewable @State var model = ExerciseHomeModel(samples: [], loaded: false)
 
     TabView {
-        NavigationStack { HomeView(model: model, libraryRevision: 0) }
+        NavigationStack { HomeView(model: model) }
             .tabItem { Label("Home", systemImage: "house") }
         Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }

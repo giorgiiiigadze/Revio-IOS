@@ -12,11 +12,12 @@ extension EnvironmentValues {
 /// Keeps the full-screen session above the tab view, even if its launching row changes.
 struct PracticeSessionHost: ViewModifier {
     @State private var presentation: PracticeSessionPresentation?
+    var onDismiss: () -> Void = {}
 
     func body(content: Content) -> some View {
         content
             .environment(\.practiceSessionPresentation, $presentation)
-            .fullScreenCover(item: $presentation) { presentation in
+            .fullScreenCover(item: $presentation, onDismiss: onDismiss) { presentation in
                 presentation.destination
                     .interactiveDismissDisabled()
             }

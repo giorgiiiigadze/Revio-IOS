@@ -1,11 +1,15 @@
 import SwiftUI
 
 struct LearningTabs: View {
+    private enum Tab: Hashable { case home, schedule, learn, library }
+
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     let auth: AuthService
     let homeModel: ExerciseHomeModel
     let showProfile: () -> Void
     @State private var learn: LearnModel
+    @State private var selectedTab: Tab = .home
     init(auth: AuthService, homeModel: ExerciseHomeModel, showProfile: @escaping () -> Void) {
         self.auth = auth
         self.homeModel = homeModel
@@ -13,25 +17,57 @@ struct LearningTabs: View {
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
     }
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             NavigationStack {
-                HomeView(model: homeModel, libraryRevision: learn.revision)
+                HomeView(model: homeModel)
             }
-            .tabItem { Label("Home", systemImage: "house") }
+            .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
             NavigationStack { RecallScheduleView(auth: auth) }
-                .tabItem { Label("Schedule", systemImage: "calendar") }
+                .tabItem { Label("Schedule", systemImage: "calendar") }.tag(Tab.schedule)
             NavigationStack { LearnView(model: learn).toolbar { profileButton } }
-                .tabItem { Label("Learn", systemImage: "pencil") }
+                .tabItem { Label("Learn", systemImage: "pencil") }.tag(Tab.learn)
             NavigationStack {
                 APIList(service: learn.service, path: "subjects/", title: "Library") { (subject: Subject) in
                     NavigationLink(subject.title) {
                         SubjectView(model: learn, subject: subject)
                     }
                 }.id(learn.revision).toolbar { profileButton }
-            }.tabItem { Label("Library", systemImage: "books.vertical") }
+            }.tabItem { Label("Library", systemImage: "books.vertical") }.tag(Tab.library)
         }
-        .modifier(PracticeSessionHost())
+        .modifier(PracticeSessionHost(onDismiss: {
+            homeModel.invalidateLiveData()
+            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+        }))
         .tint(colorScheme == .dark ? .white : .black)
+        .task(id: selectedTab) {
+            guard selectedTab == .home else { return }
+            if scenePhase == .active { await homeModel.refreshAll(force: false) }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) }
+                catch { return }
+                if scenePhase == .active { await homeModel.refreshAll(force: false) }
+            }
+        }
+        .onChange(of: learn.revision) { _, _ in
+            homeModel.invalidateCatalog()
+            homeModel.invalidateLiveData()
+            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { notification in
+            guard let changedAuth = notification.object as? AuthService, changedAuth === auth else { return }
+            homeModel.invalidateCatalog()
+            homeModel.invalidateLiveData()
+            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            homeModel.invalidateLiveData()
+            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, selectedTab == .home {
+                Task { await homeModel.refreshAll(force: false) }
+            }
+        }
     }
     @ToolbarContentBuilder private var profileButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

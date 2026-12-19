@@ -117,33 +117,48 @@ struct ContentView: View {
         do {
             let service = try api()
             if service.hasSession {
-                do {
-                    let user = try await service.me()
-                    try prepareHome(for: user, using: service)
-                } catch let error as APIError where error.status == 401 {
-                    try Task.checkCancellation()
-                    // A 401 here means refresh failed or the refreshed token was rejected.
-                    if service.hasSession { service.clear() }
-                }
-            }
-            try Task.checkCancellation()
-            launchState = .ready
-        } catch {
-            guard !Task.isCancelled else { return }
-            if service?.hasSession == false {
-                launchState = .ready
+                let user = try await service.me()
+                try await prepareHome(for: user, using: service)
             } else {
-                splash.isVisible = false
-                launchState = .failed(PageLoadFailure(error))
+                try Task.checkCancellation()
+                launchState = .ready
             }
+        } catch {
+            handleLaunchFailure(error)
         }
     }
 
-    private func prepareHome(for user: AuthUser, using service: AuthService) throws {
+    private func prepareHome(for user: AuthUser, using service: AuthService) async throws {
+        let model = ExerciseHomeModel(auth: service)
+        await model.refreshAll()
         try Task.checkCancellation()
-        guard service.hasSession else { return }
-        self.homeModel = ExerciseHomeModel(auth: service)
+        guard service.hasSession else {
+            launchState = .ready
+            return
+        }
+        if let failure = model.error {
+            splash.isVisible = false
+            launchState = .failed(failure)
+            return
+        }
+        guard model.loaded else { throw URLError(.badServerResponse) }
+        self.homeModel = model
         self.user = user
+        // The first Home frame already contains its section, concepts, and saved progress.
+        launchState = .ready
+    }
+
+    private func handleLaunchFailure(_ error: Error) {
+        guard !Task.isCancelled else { return }
+        if let error = error as? APIError, error.status == 401, service?.hasSession == true {
+            service?.clear()
+        }
+        if service?.hasSession == false {
+            launchState = .ready
+        } else {
+            splash.isVisible = false
+            launchState = .failed(PageLoadFailure(error))
+        }
     }
 
     private func register() {
@@ -164,10 +179,13 @@ struct ContentView: View {
             try await service.login(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
             splash = MascotLaunch()
             launchState = .loadingHome
-            defer { launchState = .ready }
-            let user = try await service.me()
             password = ""
-            try prepareHome(for: user, using: service)
+            do {
+                let user = try await service.me()
+                try await prepareHome(for: user, using: service)
+            } catch {
+                handleLaunchFailure(error)
+            }
         }
     }
 
