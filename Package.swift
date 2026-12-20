@@ -6,7 +6,7 @@ let package = Package(name: "RevioCore", platforms: [.macOS(.v14)],
         .target(name: "RevioCore", path: "Revio",
             exclude: [
                 "App", "Configuration", "DesignSystem", "Features/Auth", "Resources",
-                "Features/Learning/LearningViews.swift", "Features/Recall/RecallViews.swift",
+                "Features/Learning/LearningViews.swift", "Features/Learning/LibraryView.swift", "Features/Recall/RecallViews.swift",
                 "Features/Recall/Views", "Features/Practice/Views"
             ]),
         .testTarget(name: "RevioCoreTests", dependencies: ["RevioCore"], path: "Tests/RevioCoreTests")

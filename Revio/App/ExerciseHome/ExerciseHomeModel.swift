@@ -47,6 +47,11 @@ final class ExerciseHomeModel {
 
     var loaded: Bool { catalogReady && recallsReady && progressReady }
     var error: PageLoadFailure? { catalogError ?? recallError ?? progressError }
+    var reviewDatesByConcept: [UUID: Date] {
+        var dates = dueByConcept.mapValues(\.next_review_at)
+        for review in upcomingReviews { dates[review.concept_id] = review.next_review_at }
+        return dates
+    }
     var refreshErrorTitle: String {
         if catalogError != nil { return "Couldn't update your exercises" }
         if recallError != nil { return "Couldn't update your reviews" }

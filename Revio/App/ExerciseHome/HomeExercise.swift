@@ -33,6 +33,14 @@ struct HomeConcept: Identifiable {
 
     var palette: RevioBadgePalette = .blue
 
+    var illustrationName: String? {
+        switch illustrationKey {
+        case "biology": "BiologyIllustration"
+        case "computer_science": "MachineLearningIllustration"
+        default: nil
+        }
+    }
+
     var completedCount: Int { exercises.count { completedExerciseIDs.contains($0.id) } }
     var dueCount: Int { exercises.count(where: \.isAvailableNow) }
 }

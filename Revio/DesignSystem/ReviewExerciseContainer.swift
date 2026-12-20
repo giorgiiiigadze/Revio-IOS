@@ -8,20 +8,28 @@ struct ReviewExerciseContainer: View {
     var cornerRadius: CGFloat = 24
     var depth: CGFloat = 8
     var isClickable = true
+    var reviewDate: Date? = nil
     var action: () -> Void = {}
 
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 46
 
     private let border = Color("ExerciseContainerBorder")
+    private let overdueRed = RevioDesign.Colors.incorrectAnswerBorder
+
+    private var isOverdue: Bool {
+        guard let reviewDate else { return false }
+        return reviewDate < Calendar.current.startOfDay(for: .now)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
-        let outline = highlighted ? RevioDesign.Colors.brand : border
+        let outline = isOverdue ? overdueRed.opacity(0.2) : (highlighted ? RevioDesign.Colors.brand : border)
+        let edge = isOverdue ? overdueRed.opacity(0.36) : outline
 
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(highlighted ? Color.white.opacity(0.1) : Color("HomeStepSurface"))
+                    .fill(isOverdue ? Color.primary.opacity(0.08) : Color("HomeStepSurface"))
                     .frame(width: iconSize, height: iconSize)
                     .accessibilityHidden(true)
     
@@ -34,8 +42,15 @@ struct ReviewExerciseContainer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
-            .foregroundStyle(highlighted ? Color.white : Color.primary)
-            .background(highlighted ? RevioDesign.Colors.brandEdge : RevioDesign.Colors.tabPageBackground, in: shape)
+            .foregroundStyle(.primary)
+            .background {
+                shape.fill(RevioDesign.Colors.tabPageBackground)
+                    .overlay {
+                        if isOverdue {
+                            shape.fill(overdueRed.opacity(0.2))
+                        }
+                    }
+            }
             .overlay {
                 shape.strokeBorder(
                     outline,
@@ -46,7 +61,7 @@ struct ReviewExerciseContainer: View {
         .buttonStyle(RevioRaisedContainerButtonStyle(
             cornerRadius: cornerRadius,
             depth: depth,
-            edge: outline
+            edge: edge
         ))
         .disabled(!isClickable)
         .accessibilityRemoveTraits(isClickable ? [] : .isButton)
@@ -55,9 +70,30 @@ struct ReviewExerciseContainer: View {
     }
 
     private var subtitleLabel: some View {
-        Text(subtitle)
+        Group {
+            if let reviewDate {
+                if isOverdue {
+                    Text(Calendar.current.isDateInYesterday(reviewDate) ? "Due yesterday" : "Due \(reviewDay(for: reviewDate))")
+                } else {
+                    HStack(spacing: 10) {
+                        Label(reviewDay(for: reviewDate), systemImage: "calendar")
+                        Label(reviewDate.formatted(date: .omitted, time: .shortened), systemImage: "clock")
+                    }
+                }
+            } else {
+                Text(subtitle)
+            }
+        }
             .font(.custom("Sansation-Regular", size: 15, relativeTo: .subheadline))
-            .foregroundStyle(highlighted ? Color.white.opacity(0.65) : Color.secondary)
+            .foregroundStyle(.secondary)
+    }
+
+    private func reviewDay(for date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInTomorrow(date) { return "Tomorrow" }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 }
 
@@ -86,6 +122,19 @@ struct ReviewExerciseContainer: View {
         title: "Warm Up",
         subtitle: "Get ready for further learning",
         highlighted: true
+    )
+    .padding(20)
+    .frame(maxHeight: .infinity)
+    .background(RevioDesign.Colors.tabPageBackground)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Exercise Container — Overdue") {
+    ReviewExerciseContainer(
+        title: "Cellular Respiration",
+        subtitle: "Overdue",
+        subtitleAboveTitle: true,
+        reviewDate: Calendar.current.date(byAdding: .day, value: -1, to: .now)
     )
     .padding(20)
     .frame(maxHeight: .infinity)

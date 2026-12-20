@@ -131,12 +131,13 @@ struct HomeView: View {
     }
 }
 
-private struct ConceptExercisesView: View {
+struct ConceptExercisesView: View {
     let model: ExerciseHomeModel
     let concept: HomeConcept
 
     @State private var selectedID: UUID?
     @State private var usesCompactLayout = false
+
     var body: some View {
         let catalog = model.exercises.filter { $0.exercise.concept_id == concept.id }
         let resumableProgress = model.sessionProgress
@@ -163,6 +164,7 @@ private struct ConceptExercisesView: View {
                         HomeRefreshNotice(model: model)
                             .padding(.horizontal, 21)
                     }
+
                     VStack(spacing: 16) {
                         if !exercises.isEmpty || !model.loaded {
                             ExerciseCoverCarousel(
@@ -234,7 +236,7 @@ private struct ConceptExercisesView: View {
     }
 }
 
-private struct HomeRefreshNotice: View {
+struct HomeRefreshNotice: View {
     let model: ExerciseHomeModel
 
     var body: some View {

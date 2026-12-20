@@ -10,6 +10,8 @@ struct LearningTabs: View {
     let showProfile: () -> Void
     @State private var learn: LearnModel
     @State private var selectedTab: Tab = .home
+    @State private var browsingSubjects = false
+    private var showsExerciseCatalog: Bool { selectedTab == .home || selectedTab == .library }
     init(auth: AuthService, homeModel: ExerciseHomeModel, showProfile: @escaping () -> Void) {
         self.auth = auth
         self.homeModel = homeModel
@@ -27,20 +29,23 @@ struct LearningTabs: View {
             NavigationStack { LearnView(model: learn).toolbar { profileButton } }
                 .tabItem { Label("Learn", systemImage: "pencil") }.tag(Tab.learn)
             NavigationStack {
-                APIList(service: learn.service, path: "subjects/", title: "Library") { (subject: Subject) in
-                    NavigationLink(subject.title) {
-                        SubjectView(model: learn, subject: subject)
+                LibraryView(model: homeModel, browseSubjects: { browsingSubjects = true }, showProfile: showProfile)
+                    .navigationDestination(isPresented: $browsingSubjects) {
+                        APIList(service: learn.service, path: "subjects/", title: "Subjects") { (subject: Subject) in
+                            NavigationLink(subject.title) {
+                                SubjectView(model: learn, subject: subject)
+                            }
+                        }.id(learn.revision)
                     }
-                }.id(learn.revision).toolbar { profileButton }
             }.tabItem { Label("Library", systemImage: "books.vertical") }.tag(Tab.library)
         }
         .modifier(PracticeSessionHost(onDismiss: {
             homeModel.invalidateLiveData()
-            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+            if showsExerciseCatalog { Task { await homeModel.refreshAll(force: false) } }
         }))
         .tint(colorScheme == .dark ? .white : .black)
         .task(id: selectedTab) {
-            guard selectedTab == .home else { return }
+            guard showsExerciseCatalog else { return }
             if scenePhase == .active { await homeModel.refreshAll(force: false) }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) }
@@ -51,20 +56,20 @@ struct LearningTabs: View {
         .onChange(of: learn.revision) { _, _ in
             homeModel.invalidateCatalog()
             homeModel.invalidateLiveData()
-            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+            if showsExerciseCatalog { Task { await homeModel.refreshAll(force: false) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { notification in
             guard let changedAuth = notification.object as? AuthService, changedAuth === auth else { return }
             homeModel.invalidateCatalog()
             homeModel.invalidateLiveData()
-            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+            if showsExerciseCatalog { Task { await homeModel.refreshAll(force: false) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             homeModel.invalidateLiveData()
-            if selectedTab == .home { Task { await homeModel.refreshAll(force: false) } }
+            if showsExerciseCatalog { Task { await homeModel.refreshAll(force: false) } }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, selectedTab == .home {
+            if phase == .active, showsExerciseCatalog {
                 Task { await homeModel.refreshAll(force: false) }
             }
         }
