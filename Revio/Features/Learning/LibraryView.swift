@@ -83,6 +83,7 @@ struct LibraryView: View {
                     .padding(.vertical, 16)
                     .frame(maxWidth: .infinity)
                 }
+                .scrollIndicators(.hidden)
             }
         }
     }
@@ -110,6 +111,7 @@ struct LibraryView: View {
                     if let concept = group.concepts.first {
                         LibrarySubjectHeader(
                             title: group.title,
+                            conceptCount: group.concepts.count,
                             illustrationName: concept.illustrationName
                         )
                         .padding(.top, group.id == firstVisibleGroupID ? 0 : sectionHeaderSpacing)
@@ -132,7 +134,7 @@ struct LibraryView: View {
                     endPoint: .bottom
                 )
                 .frame(height: 200)
-                .opacity(0.4)
+                .opacity(0.25)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -171,28 +173,34 @@ struct LibraryView: View {
 
 struct LibrarySubjectHeader: View {
     let title: String
-    var description = "Small steps, big progress. Keep your momentum going."
+    let conceptCount: Int
+    var description = "Small steps, big progress. Keep your momentum going and make every review count."
     let illustrationName: String?
 
     private let illustrationSize: CGFloat = 100
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
+                Text(conceptCount == 1 ? "1 concept" : "\(conceptCount) concepts")
+                    .font(.system(size: 12, weight: .heavy))
+                    .tracking(1)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.primary.opacity(0.2))
+
                 Text(title)
-                    .font(.custom("Sansation-Bold", size: 20, relativeTo: .title2))
+                    .font(.title3.weight(.heavy))
                     .accessibilityAddTraits(.isHeader)
 
                 Text(description)
-                    .font(.custom("Sansation-Regular", size: 14, relativeTo: .subheadline))
+                    .font(.custom("Sansation-Regular", size: 16, relativeTo: .subheadline))
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: illustrationSize, alignment: .topLeading)
 
             illustration
         }
-        .padding(.horizontal, 2)
         .padding(.top, 12)
     }
 
@@ -278,6 +286,7 @@ struct MascotSpeechHeader<Trailing: View>: ToolbarContent {
 #Preview("Library Subject Header", traits: .sizeThatFitsLayout) {
     LibrarySubjectHeader(
         title: "Machine Learning",
+        conceptCount: 6,
         illustrationName: "MachineLearningIllustration"
     )
     .frame(width: 350)

@@ -6,6 +6,7 @@ struct PracticeSessionView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: PracticeSessionModel
     @State private var confirmingAbandon = false
+    @State private var confirmingExit = false
     private var restartPreview: (() -> Void)?
 
     init(auth: AuthService, target: PracticeTarget, restartPreview: (() -> Void)? = nil) {
@@ -74,8 +75,14 @@ struct PracticeSessionView: View {
                 canClose: !model.isLoading,
                 showsSessionOptions: showsSessionOptions,
                 canEndSession: !model.isLoading && !model.pending,
-                closeLabel: restartPreview == nil ? "Save and close" : "Restart preview",
-                close: restartPreview ?? { dismiss() },
+                closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
+                close: {
+                    if model.isCompleted || model.isAbandoned {
+                        dismiss()
+                    } else {
+                        confirmingExit = true
+                    }
+                },
                 endSession: { confirmingAbandon = true }
             )
         }
@@ -102,6 +109,31 @@ struct PracticeSessionView: View {
                        value: model.feedback?.id)
         }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
+        .allowsHitTesting(!confirmingExit)
+        .accessibilityHidden(confirmingExit)
+        .overlay {
+            ZStack(alignment: .bottom) {
+                if confirmingExit {
+                    Color.black.opacity(0.4)
+                        .ignoresSafeArea()
+                        .onTapGesture { confirmingExit = false }
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+
+                    PracticeExitConfirmation(
+                        keepGoing: { confirmingExit = false },
+                        quit: {
+                            confirmingExit = false
+                            if let restartPreview { restartPreview() } else { dismiss() }
+                        }
+                    )
+                    .transition(ExerciseFeedbackView.appearanceTransition)
+                }
+            }
+            .allowsHitTesting(confirmingExit)
+        }
+        .animation(reduceMotion || !confirmingExit ? nil : ExerciseFeedbackView.appearanceAnimation,
+                   value: confirmingExit)
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar, .tabBar)
         .confirmationDialog("End this session?", isPresented: $confirmingAbandon) {
@@ -156,6 +188,44 @@ struct PracticeSessionView: View {
         case .activeRecall: ActiveRecallExerciseView(answer: $model.answer).disabled(model.inputLocked)
         case .unsupported, .invalid: Text("This exercise cannot be displayed. You can skip it.")
         }
+    }
+}
+
+struct PracticeExitConfirmation: View {
+    let keepGoing: () -> Void
+    let quit: () -> Void
+
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
+
+        VStack(spacing: 16) {
+            Text("Are you sure you want to leave?\nUnsubmitted answers may be lost.")
+                .font(RevioDesign.Typography.authAction)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.primary)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 8) {
+                Button("Keep Going", action: keepGoing)
+                    .buttonStyle(RevioPrimaryButtonStyle())
+
+                Button("Quit Now", role: .destructive, action: quit)
+                    .font(RevioDesign.Typography.authAction)
+                    .foregroundStyle(RevioDesign.Colors.incorrectAnswerBorder)
+                    .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.controlMinHeight)
+                    .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .background {
+            shape
+                .fill(Color("HomeStepSurface"))
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .accessibilityAddTraits(.isModal)
     }
 }
 
@@ -217,6 +287,14 @@ private struct ExerciseSessionHeader: View {
 }
 
 #if DEBUG
+#Preview("Practice Exit Confirmation", traits: .sizeThatFitsLayout) {
+    PracticeExitConfirmation(keepGoing: {}, quit: {})
+        .frame(width: 390)
+        .padding(.top, 20)
+        .background(RevioDesign.Colors.exerciseSessionBackground)
+        .preferredColorScheme(.dark)
+}
+
 private extension PracticeSessionView {
     init(previewSession: PracticeSession) {
         let model = PracticeSessionModel(previewSession: previewSession)

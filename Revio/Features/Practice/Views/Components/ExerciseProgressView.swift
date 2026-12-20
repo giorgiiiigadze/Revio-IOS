@@ -28,6 +28,7 @@ struct ExerciseProgressTrack: View {
     var fillEdgeColor = RevioDesign.Colors.brandEdge
     var barHeight: CGFloat = 8
     var showsEdge = true
+    var trackOpacity: Double = 1
 
     private let edgeDepth: CGFloat = 1
     private var trackColor: Color {
@@ -40,6 +41,7 @@ struct ExerciseProgressTrack: View {
             let fraction = min(max(progress, 0), 1)
             ZStack(alignment: .leading) {
                 capsule(face: trackColor, edge: trackEdgeColor)
+                    .opacity(trackOpacity)
 
                 capsule(face: fillColor, edge: fillEdgeColor)
                     .frame(width: geometry.size.width * fraction)

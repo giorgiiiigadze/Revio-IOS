@@ -5,7 +5,7 @@ struct ReviewExerciseContainer: View {
     let subtitle: String
     var subtitleAboveTitle = false
     var highlighted = false
-    var cornerRadius: CGFloat = 24
+    var cornerRadius: CGFloat = 20
     var depth: CGFloat = 8
     var isClickable = true
     var reviewDate: Date? = nil
