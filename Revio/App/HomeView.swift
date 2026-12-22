@@ -52,6 +52,7 @@ struct HomeView: View {
     private var homeContent: some View {
         let concepts = model.concepts
         let visibleConcept = concepts.first { $0.id == visibleConceptID } ?? concepts.first
+        let showsFirstRecallCard = model.loaded && model.error == nil && model.upcomingReviews.isEmpty
         return ScrollView {
             VStack(spacing: 16) {
                 if model.loaded, model.error != nil {
@@ -76,16 +77,21 @@ struct HomeView: View {
                     }
                 }
 
-                if visibleConcept != nil || !model.upcomingReviews.isEmpty {
+                if showsFirstRecallCard || !model.upcomingReviews.isEmpty {
                     LazyVStack(spacing: 20) {
-                        SectionDivider(title: model.upcomingReviews.isEmpty ? "No upcoming reviews" : "Coming Up")
-                        ForEach(model.upcomingReviews) { review in
-                            ReviewExerciseContainer(
-                                title: review.concept_title,
-                                subtitle: upcomingSubtitle(for: review.next_review_at),
-                                subtitleAboveTitle: true,
-                                isClickable: false
-                            )
+                        if showsFirstRecallCard {
+                            ScheduleFirstRecallCard()
+                        } else {
+                            SectionDivider(title: "Coming Up")
+
+                            ForEach(model.upcomingReviews) { review in
+                                ReviewExerciseContainer(
+                                    title: review.concept_title,
+                                    subtitle: upcomingSubtitle(for: review.next_review_at),
+                                    subtitleAboveTitle: true,
+                                    isClickable: false
+                                )
+                            }
                         }
                     }
                     .padding(.horizontal, 21)
@@ -286,6 +292,20 @@ private extension Array {
 #Preview("Home — Dark") {
     TabView {
         NavigationStack { HomeView(samples: homePreviewExercises) }
+            .tabItem { Label("Home", systemImage: "house") }
+        Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
+        Color.clear.tabItem { Label("Learn", systemImage: "pencil") }
+        Color.clear.tabItem { Label("Library", systemImage: "books.vertical") }
+    }
+    .preferredColorScheme(.dark)
+    .tint(.white)
+}
+
+#Preview("Home — First recall") {
+    @Previewable @State var model = ExerciseHomeModel(samples: homePreviewExercises)
+
+    TabView {
+        NavigationStack { HomeView(model: model) }
             .tabItem { Label("Home", systemImage: "house") }
         Color.clear.tabItem { Label("Schedule", systemImage: "calendar") }
         Color.clear.tabItem { Label("Learn", systemImage: "pencil") }

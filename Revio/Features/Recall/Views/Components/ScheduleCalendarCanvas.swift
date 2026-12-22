@@ -3,27 +3,34 @@ import SwiftUI
 struct ScheduleCalendarCanvas: View {
     var date = Date.now
     var headerText: Text?
+    var showsFirstRecallCard = false
 
     private let headerHeight: CGFloat = 92
     private let topCornerRadius: CGFloat = 30
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading) {
-                if let headerText {
-                    headerText
-                        .font(RevioDesign.Typography.authAction)
-                        .foregroundStyle(.black)
+            if showsFirstRecallCard {
+                ScheduleFirstRecallCard()
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+            } else {
+                VStack(alignment: .leading) {
+                    if let headerText {
+                        headerText
+                            .font(RevioDesign.Typography.authAction)
+                            .foregroundStyle(.black)
+                    }
                 }
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, minHeight: headerHeight, alignment: .leading)
-            .background {
-                UnevenRoundedRectangle(
-                    topLeadingRadius: topCornerRadius,
-                    topTrailingRadius: topCornerRadius
-                )
-                .fill(.white)
+                .padding(20)
+                .frame(maxWidth: .infinity, minHeight: headerHeight, alignment: .leading)
+                .background {
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: topCornerRadius,
+                        topTrailingRadius: topCornerRadius
+                    )
+                    .fill(.white)
+                }
             }
 
             ScheduleTimeline(date: date)

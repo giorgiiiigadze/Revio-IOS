@@ -341,7 +341,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = Giorgi.Revio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REVIO_API_ORIGIN = "";
-				"REVIO_API_ORIGIN[sdk=iphoneos*]" = "http://192.168.100.178:8001";
+				"REVIO_API_ORIGIN[sdk=iphoneos*]" = "http://giorgis-MacBook-Air.local:8001";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;

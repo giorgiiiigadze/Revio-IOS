@@ -83,7 +83,10 @@ struct RecallScheduleView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var model: RecallScheduleModel
-    init(auth: AuthService) { self.auth = auth; _model = State(initialValue: RecallScheduleModel(auth: auth)) }
+    init(auth: AuthService) {
+        self.auth = auth
+        _model = State(initialValue: RecallScheduleModel(auth: auth))
+    }
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
@@ -119,7 +122,11 @@ struct RecallScheduleView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
 
-            ScheduleCalendarCanvas(date: model.date, headerText: nextReviewText)
+            ScheduleCalendarCanvas(
+                date: model.date,
+                headerText: nextReviewText,
+                showsFirstRecallCard: showsFirstRecallCard
+            )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RevioDesign.Colors.background.ignoresSafeArea())
@@ -148,6 +155,10 @@ struct RecallScheduleView: View {
                 pendingReviews: pendingCounts[day, default: 0]
             )
         }
+    }
+
+    private var showsFirstRecallCard: Bool {
+        !model.showsSkeleton && model.error == nil && model.nextReview == nil && model.completedCountsByDay.isEmpty
     }
 
     private var nextReviewText: Text? {

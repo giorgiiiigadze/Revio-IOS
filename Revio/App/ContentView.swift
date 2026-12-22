@@ -9,6 +9,7 @@ struct ContentView: View {
     }
 
     @AppStorage("apiBaseURL") private var savedServer = ""
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
     private var server: String {
         if let configured = Bundle.main.object(forInfoDictionaryKey: "RevioAPIOrigin") as? String,
@@ -75,6 +76,10 @@ struct ContentView: View {
                             }
                         }
                     }
+            } else if !hasCompletedOnboarding {
+                OnboardingFlowView {
+                    hasCompletedOnboarding = true
+                }
             } else {
                 NavigationStack {
                     Group {
@@ -144,6 +149,7 @@ struct ContentView: View {
         guard model.loaded else { throw URLError(.badServerResponse) }
         self.homeModel = model
         self.user = user
+        hasCompletedOnboarding = true
         // The first Home frame already contains its section, concepts, and saved progress.
         launchState = .ready
     }
