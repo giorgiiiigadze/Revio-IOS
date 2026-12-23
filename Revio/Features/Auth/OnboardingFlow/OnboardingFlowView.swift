@@ -29,7 +29,7 @@ struct OnboardingFlowView: View {
                 }
             )
         } else {
-            OnboardingView {
+            WelcomeView {
                 questionIndex = 0
             }
         }

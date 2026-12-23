@@ -22,7 +22,11 @@ struct OnboardingQuestionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(spacing: RevioDesign.Spacing.medium) {
-                    AnimatedRevMascot(size: 48, reaction: selectedAnswer?.mascotReaction, reactionID: selectedAnswerID)
+                    Image("RevMascot")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 48, height: 48)
+                        .accessibilityHidden(true)
 
                     Text(question.prompt)
                         .font(.custom("Sansation-Bold", size: 20, relativeTo: .title3))

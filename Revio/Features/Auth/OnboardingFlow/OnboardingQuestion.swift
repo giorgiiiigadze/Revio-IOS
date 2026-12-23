@@ -3,7 +3,6 @@ import Foundation
 struct OnboardingAnswer: Identifiable {
     let id: String
     let title: String
-    var mascotReaction: MascotReaction = .happy
 }
 
 struct OnboardingQuestion: Identifiable {
@@ -20,8 +19,8 @@ extension OnboardingQuestion {
             answers: [
                 OnboardingAnswer(id: "delighted", title: "Delighted!"),
                 OnboardingAnswer(id: "good", title: "Pretty good"),
-                OnboardingAnswer(id: "curious", title: "Curious", mascotReaction: .surprised),
-                OnboardingAnswer(id: "tired", title: "A little tired", mascotReaction: .sad)
+                OnboardingAnswer(id: "curious", title: "Curious"),
+                OnboardingAnswer(id: "tired", title: "A little tired")
             ]
         ),
         OnboardingQuestion(
