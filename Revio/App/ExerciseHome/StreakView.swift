@@ -136,10 +136,8 @@ struct StreakContainer: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 20)
-//        .padding(.vertical, RevioDesign.Spacing.section)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity)
-//        .background(Color.red)
     }
 }
 

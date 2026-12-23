@@ -33,6 +33,9 @@ struct ContentView: View {
     @State private var busy = false
     @State private var message: String?
     @State private var showingProfile = false
+    #if DEBUG
+    @State private var showingOnboardingPreview = false
+    #endif
 
     var body: some View {
         ZStack {
@@ -64,6 +67,13 @@ struct ContentView: View {
                                         }
                                     }
                                 }
+                                #if DEBUG
+                                Section("Developer") {
+                                    Button("View Onboarding") {
+                                        showingOnboardingPreview = true
+                                    }
+                                }
+                                #endif
                                 if let message { Section { Text(message).font(.footnote) } }
                                 if busy { ProgressView() }
                             }
@@ -75,6 +85,20 @@ struct ContentView: View {
                                 }
                             }
                         }
+                        #if DEBUG
+                        .fullScreenCover(isPresented: $showingOnboardingPreview) {
+                            OnboardingFlowView {
+                                showingOnboardingPreview = false
+                            }
+                            .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
+                                Button("Close") {
+                                    showingOnboardingPreview = false
+                                }
+                                .buttonStyle(.bordered)
+                                .padding(.trailing, RevioDesign.Spacing.large)
+                            }
+                        }
+                        #endif
                     }
             } else if !hasCompletedOnboarding {
                 OnboardingFlowView {
@@ -107,6 +131,9 @@ struct ContentView: View {
         .onChange(of: service?.hasSession) { _, hasSession in
             if hasSession == false {
                 showingProfile = false
+                #if DEBUG
+                showingOnboardingPreview = false
+                #endif
                 user = nil
                 homeModel = nil
             }

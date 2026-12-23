@@ -13,7 +13,6 @@ enum RevioDesign {
         static let successBackground = Color(red: 1.0 / 255, green: 55.0 / 255, blue: 15.0 / 255)
         static let warning = brand
         static let error = brand
-        static let neutral = Color.secondary
         static let background = Color("AuthBackground")
         static let tabPageBackground = Color("TabPageBackground")
         static let lightProgressTrack = Color(white: 0.90)
@@ -53,7 +52,6 @@ enum RevioDesign {
         static let buttonMinHeight: CGFloat = 48
         static let buttonDepth: CGFloat = 4
         static let contentMaxWidth: CGFloat = 420
-        static let recallPreviewHeight: CGFloat = 240
         static let providerIcon: CGFloat = 22
     }
 

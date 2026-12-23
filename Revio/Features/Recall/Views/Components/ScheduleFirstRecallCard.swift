@@ -9,8 +9,7 @@ struct ScheduleFirstRecallCard: View {
     private let illustrationOverhang: CGFloat = 20
     private let illustrationSpacing: CGFloat = 8
 
-    private let backgroundColor = Color(red: 18.0 / 255, green: 31.0 / 255, blue: 87.0 / 255)
-    private let borderColor = Color(red: 0, green: 57.0 / 255, blue: 1)
+    private let backgroundColor = Color("BlueDark")
     private let subtitleColor = Color(red: 197.0 / 255, green: 203.0 / 255, blue: 222.0 / 255)
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -28,12 +27,12 @@ struct ScheduleFirstRecallCard: View {
             }
 
             Text("Schedule your first recall")
-                .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
+                .font(.custom("Sansation-Bold", size: 18, relativeTo: .headline))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
 
-            Text("Time flies. Knowledge doesn't have to.")
-                .font(.custom("Sansation-Regular", size: 14, relativeTo: .subheadline))
+            Text("Recall your knowledge.")
+                .font(.custom("Sansation-Regular", size: 18, relativeTo: .subheadline))
                 .foregroundStyle(subtitleColor)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -42,7 +41,6 @@ struct ScheduleFirstRecallCard: View {
         .padding(.vertical, contentPadding)
         .frame(maxWidth: .infinity, minHeight: illustrationHeight - illustrationOverhang + 8, alignment: .topLeading)
         .background(backgroundColor, in: shape)
-        .overlay { shape.strokeBorder(borderColor, lineWidth: 1.5) }
         .overlay(alignment: .topTrailing) {
             if !stacksIllustration {
                 clockIllustration

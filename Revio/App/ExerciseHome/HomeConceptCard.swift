@@ -84,28 +84,6 @@ struct HomeConceptCard<Details: View, Review: View>: View {
         .accessibilityHidden(true)
     }
 
-    private var reviewMessage: LocalizedStringKey {
-        let due = concept.dueCount
-        if due == 0 {
-            let messages: [LocalizedStringKey] = [
-                "Intermission. Nothing due just yet.",
-                "Your next recall is backstage.",
-                "No reviews due. Cue the credits.",
-                "Your exercises are on a coffee break.",
-                "All quiet in the memory vault.",
-                "The sequel is still in rehearsal.",
-                "No encore just yet.",
-                "Your next review is in the wings."
-            ]
-            let seed = concept.id.uuidString.utf8.reduce(0) { $0 + Int($1) }
-            return messages[seed % messages.count]
-        }
-        if concept.completedCount == concept.exercises.count {
-            return due == 1 ? "One exercise wants an encore." : "\(due) exercises want an encore."
-        }
-        return due == 1 ? "One exercise would like a word." : "\(due) exercises just called a meeting."
-    }
-
     private func progressMessage(completed: Int, total: Int) -> LocalizedStringKey {
         if completed == 0 { return "Every story starts somewhere." }
         if completed == total { return "That’s a wrap!" }
@@ -113,15 +91,6 @@ struct HomeConceptCard<Details: View, Review: View>: View {
         if completed == total - 1 { return "One last plot twist." }
         if completed == 1 { return "And so it begins…" }
         return "The plot thickens…"
-    }
-
-    private var exerciseCount: LocalizedStringKey {
-        let dueCount = concept.dueCount
-        if dueCount > 0 {
-            return dueCount == 1 ? "1 exercise due for review" : "\(dueCount) exercises due for review"
-        }
-        let count = concept.exercises.count
-        return count == 1 ? "1 exercise" : "\(count) exercises"
     }
 
     private func actionStyle(_ palette: RevioBadgePalette) -> RevioPrimaryButtonStyle {
