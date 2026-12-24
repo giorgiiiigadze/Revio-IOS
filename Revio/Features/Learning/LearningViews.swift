@@ -1,21 +1,22 @@
 import SwiftUI
 
-struct LearningTabs: View {
-    private enum Tab: Hashable { case home, schedule, learn, library }
+struct LearningTabs<Profile: View>: View {
+    private enum Tab: Hashable { case home, schedule, library, profile }
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     let auth: AuthService
     let homeModel: ExerciseHomeModel
-    let showProfile: () -> Void
+    let profile: () -> Profile
     @State private var learn: LearnModel
     @State private var selectedTab: Tab = .home
     @State private var browsingSubjects = false
+    @State private var showingLearn = false
     private var showsExerciseCatalog: Bool { selectedTab == .home || selectedTab == .library }
-    init(auth: AuthService, homeModel: ExerciseHomeModel, showProfile: @escaping () -> Void) {
+    init(auth: AuthService, homeModel: ExerciseHomeModel, @ViewBuilder profile: @escaping () -> Profile) {
         self.auth = auth
         self.homeModel = homeModel
-        self.showProfile = showProfile
+        self.profile = profile
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
     }
     var body: some View {
@@ -26,10 +27,11 @@ struct LearningTabs: View {
             .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
             NavigationStack { RecallScheduleView(auth: auth) }
                 .tabItem { Label("Schedule", systemImage: "calendar") }.tag(Tab.schedule)
-            NavigationStack { LearnView(model: learn).toolbar { profileButton } }
-                .tabItem { Label("Learn", systemImage: "pencil") }.tag(Tab.learn)
             NavigationStack {
-                LibraryView(model: homeModel, browseSubjects: { browsingSubjects = true }, showProfile: showProfile)
+                LibraryView(model: homeModel, browseSubjects: { browsingSubjects = true }, showLearn: { showingLearn = true })
+                    .navigationDestination(isPresented: $showingLearn) {
+                        LearnView(model: learn)
+                    }
                     .navigationDestination(isPresented: $browsingSubjects) {
                         APIList(service: learn.service, path: "subjects/", title: "Subjects") { (subject: Subject) in
                             NavigationLink(subject.title) {
@@ -38,6 +40,8 @@ struct LearningTabs: View {
                         }.id(learn.revision)
                     }
             }.tabItem { Label("Library", systemImage: "books.vertical") }.tag(Tab.library)
+            profile()
+                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
         .modifier(PracticeSessionHost(onDismiss: {
             homeModel.invalidateLiveData()
@@ -72,12 +76,6 @@ struct LearningTabs: View {
             if phase == .active, showsExerciseCatalog {
                 Task { await homeModel.refreshAll(force: false) }
             }
-        }
-    }
-    @ToolbarContentBuilder private var profileButton: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Profile", systemImage: "person.crop.circle", action: showProfile)
-                .labelStyle(.iconOnly)
         }
     }
 }

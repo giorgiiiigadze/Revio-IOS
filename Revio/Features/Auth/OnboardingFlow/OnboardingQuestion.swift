@@ -14,18 +14,18 @@ struct OnboardingQuestion: Identifiable {
 extension OnboardingQuestion {
     static let placeholders: [OnboardingQuestion] = [
         OnboardingQuestion(
-            id: "feeling",
-            prompt: "How are you feeling today?",
+            id: "motivation",
+            prompt: "What do you want to achieve with Revio?",
             answers: [
-                OnboardingAnswer(id: "delighted", title: "Delighted!"),
-                OnboardingAnswer(id: "good", title: "Pretty good"),
-                OnboardingAnswer(id: "curious", title: "Curious"),
-                OnboardingAnswer(id: "tired", title: "A little tired")
+                OnboardingAnswer(id: "exams", title: "Prepare for exams"),
+                OnboardingAnswer(id: "school", title: "Keep up with school"),
+                OnboardingAnswer(id: "skills", title: "Build a new skill"),
+                OnboardingAnswer(id: "curious", title: "Explore my options")
             ]
         ),
         OnboardingQuestion(
             id: "goal",
-            prompt: "What would you like to achieve?",
+            prompt: "What would help you most?",
             answers: [
                 OnboardingAnswer(id: "remember", title: "Remember more"),
                 OnboardingAnswer(id: "understand", title: "Understand new topics"),

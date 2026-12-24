@@ -20,6 +20,10 @@
 	<array>
 		<string>Sansation-Regular.ttf</string>
 		<string>Sansation-Bold.ttf</string>
+		<string>GeneralSans-Variable.ttf</string>
+		<string>GeneralSans-Bold.otf</string>
+		<string>GeneralSans-Regular.otf</string>
+		<string>GeneralSans-Medium.otf</string>
 	</array>
 </dict>
 </plist>

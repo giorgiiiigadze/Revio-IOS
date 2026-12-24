@@ -30,6 +30,12 @@ enum RevioDesign {
     }
 
     enum Typography {
+        static let sectionTitle: Font = Bundle.main.url(forResource: "GeneralSans-Bold", withExtension: "otf") != nil
+            ? .custom("GeneralSans-Bold", size: 20, relativeTo: .title3)
+            : .title3.bold()
+        static let sectionDescription: Font = Bundle.main.url(forResource: "GeneralSans-Medium", withExtension: "otf") != nil
+            ? .custom("GeneralSans-Medium", size: 16, relativeTo: .subheadline)
+            : .subheadline.weight(.medium)
         static let pageTitle = Font.custom("Sansation-Bold", size: 17, relativeTo: .headline)
         static let authTitle = Font.custom("Sansation-Bold", size: 26, relativeTo: .title2)
         static let authAction = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)

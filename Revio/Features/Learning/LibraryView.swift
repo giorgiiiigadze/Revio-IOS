@@ -3,7 +3,7 @@ import SwiftUI
 struct LibraryView: View {
     let model: ExerciseHomeModel
     var browseSubjects: () -> Void = {}
-    var showProfile: () -> Void = {}
+    var showLearn: () -> Void = {}
     private let sectionHeaderSpacing: CGFloat = 24
 
     @State private var selectedSubject: String?
@@ -111,7 +111,6 @@ struct LibraryView: View {
                     if let concept = group.concepts.first {
                         LibrarySubjectHeader(
                             title: group.title,
-                            conceptCount: group.concepts.count,
                             illustrationName: concept.illustrationName
                         )
                         .padding(.top, group.id == firstVisibleGroupID ? 0 : sectionHeaderSpacing)
@@ -122,14 +121,12 @@ struct LibraryView: View {
     }
 
     private var bottomGradient: some View {
-        Color.clear
+        let blue = Color("LaunchBlue")
+
+        return Color.clear
             .overlay(alignment: .bottom) {
                 LinearGradient(
-                    stops: [
-                        .init(color: Color(red: 20.0 / 255, green: 20.0 / 255, blue: 20.0 / 255).opacity(0), location: 0),
-                        .init(color: Color(red: 10.0 / 255, green: 33.0 / 255, blue: 115.0 / 255), location: 0.5),
-                        .init(color: Color(red: 0, green: 46.0 / 255, blue: 209.0 / 255), location: 1)
-                    ],
+                    colors: [blue.opacity(0), blue],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -142,7 +139,7 @@ struct LibraryView: View {
     }
 
     private func libraryHeader(groups: [SubjectGroup], concepts: [HomeConcept], subjectID: String?) -> some ToolbarContent {
-        MascotSpeechHeader(message: "You've learned it.\nNow let's make it stick!") {
+        MascotSpeechHeader(message: "Let’s make it stick!") {
             Menu {
                 Picker("Subject filter", selection: $selectedSubject) {
                     Text("All subjects").tag(nil as String?)
@@ -161,7 +158,7 @@ struct LibraryView: View {
 
                 Divider()
                 Button("Browse subjects", systemImage: "list.bullet.rectangle", action: browseSubjects)
-                Button("Profile", systemImage: "person.crop.circle", action: showProfile)
+                Button("Generate knowledge", systemImage: "pencil", action: showLearn)
             } label: {
                 Label("Library options", systemImage: "ellipsis")
                     .labelStyle(.iconOnly)
@@ -173,27 +170,20 @@ struct LibraryView: View {
 
 struct LibrarySubjectHeader: View {
     let title: String
-    let conceptCount: Int
-    var description = "Small steps, big progress. Keep your momentum going and make every review count."
+    var description = "Small steps add up. Keep it going with every review."
     let illustrationName: String?
 
     private let illustrationSize: CGFloat = 100
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(conceptCount == 1 ? "1 concept" : "\(conceptCount) concepts")
-                    .font(.system(size: 12, weight: .heavy))
-                    .tracking(1)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.primary.opacity(0.2))
-
+            VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                    .font(.title3.weight(.heavy))
+                    .font(RevioDesign.Typography.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
 
                 Text(description)
-                    .font(.custom("Sansation-Regular", size: 16, relativeTo: .subheadline))
+                    .font(RevioDesign.Typography.sectionDescription)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
@@ -264,29 +254,10 @@ struct MascotSpeechHeader<Trailing: View>: ToolbarContent {
     }
 }
 
-#Preview("Mascot Speech Header") {
-    NavigationStack {
-        RevioDesign.Colors.background
-            .ignoresSafeArea()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                MascotSpeechHeader(message: "You've learned it.\nNow let's make it stick!") {
-                    Button {} label: {
-                        Label("Library options", systemImage: "ellipsis")
-                            .labelStyle(.iconOnly)
-                    }
-                }
-            }
-    }
-    .preferredColorScheme(.dark)
-    .tint(.white)
-}
-
 #if DEBUG
 #Preview("Library Subject Header", traits: .sizeThatFitsLayout) {
     LibrarySubjectHeader(
         title: "Machine Learning",
-        conceptCount: 6,
         illustrationName: "MachineLearningIllustration"
     )
     .frame(width: 350)

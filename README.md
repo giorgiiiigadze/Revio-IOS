@@ -19,22 +19,32 @@ development or an HTTPS origin for a hosted server. For local device testing, ru
 Django on `0.0.0.0:8000`, add your Mac's LAN address to Django's allowed hosts,
 and allow local network access when prompted.
 
+## Library typography
+
+To use General Sans in Library headers, download it from
+[Fontshare](https://www.fontshare.com/fonts/general-sans) and copy
+`GeneralSans-Bold.otf` and `GeneralSans-Medium.otf` from the download's
+`Fonts/OTF` folder into `Revio/Resources/Fonts`. The app uses system fonts for
+those styles when the General Sans files are absent.
+
 ## Workflow
 
-Sign in or register, then use Learn to select study notes or a learning prompt.
+Sign in or register, then use Library → More options → Generate knowledge
+to select study notes or a learning prompt.
 Enter text and tap Generate knowledge. Creation automatically starts processing.
 The result lists subjects, topics and concepts; tap a concept for its explanation.
 Library lists saved subjects, then topics, concepts and explanations.
 
 Lists support pull-to-refresh and Load more. A completed generation refreshes the
-Library. Learn → Previous sources allows retrieval of an existing source after
-relaunch; select a source, then go back to Learn for its status/results. Check status
-only reads the backend. Retry processing checks status first and processes only a
+Library. On the Generate knowledge screen, use Previous sources to retrieve an
+existing source after relaunch. Select a source, then return to the generation
+screen to see its status and results. Check status only reads the backend.
+Retry processing checks status first and processes only a
 pending or failed source. A processing source is never automatically resubmitted.
 Use Check status again when a synchronous request is interrupted. Start a new source
 explicitly resets the current form.
 
-The existing account header retains session checking, token refresh and sign out.
+The Profile tab provides session checking, token refresh and sign out.
 Tokens remain in Keychain per server origin. Refresh requests share one in-flight
 task. Learning views are discarded on logout or terminal authentication failure.
 

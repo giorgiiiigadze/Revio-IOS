@@ -10,5 +10,9 @@ build/
 .env.*
 !.env.example
 
+# General Sans is installed locally from Fontshare.
+/Revio/Resources/Fonts/GeneralSans-*.otf
+/Revio/Resources/Fonts/GeneralSans-*.ttf
+
 .build/
 .swiftpm/

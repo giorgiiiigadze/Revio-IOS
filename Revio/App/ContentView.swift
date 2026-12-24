@@ -32,7 +32,6 @@ struct ContentView: View {
     @State private var registering = false
     @State private var busy = false
     @State private var message: String?
-    @State private var showingProfile = false
     #if DEBUG
     @State private var showingOnboardingPreview = false
     #endif
@@ -47,59 +46,52 @@ struct ContentView: View {
             } else if launchState != .ready {
                 Color("LaunchBlue").ignoresSafeArea()
             } else if let user, let service, let homeModel {
-                LearningTabs(
-                    auth: service,
-                    homeModel: homeModel,
-                    showProfile: { showingProfile = true }
-                )
-                    .id("\(service.baseURL.absoluteString)-\(user.id)")
-                    .sheet(isPresented: $showingProfile) {
-                        NavigationStack {
-                            Form {
-                                Section("Account") { Text(user.email).textSelection(.enabled) }
-                                Section("Session") {
-                                    Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
-                                    Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
-                                    Button("Sign out", role: .destructive) {
-                                        perform {
-                                            try await api().logout()
-                                            showingProfile = false; self.user = nil; self.homeModel = nil; message = nil
-                                        }
+                LearningTabs(auth: service, homeModel: homeModel) {
+                    NavigationStack {
+                        Form {
+                            Section("Account") { Text(user.email).textSelection(.enabled) }
+                            Section("Session") {
+                                Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
+                                Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
+                                Button("Sign out", role: .destructive) {
+                                    perform {
+                                        try await api().logout()
+                                        self.user = nil
+                                        self.homeModel = nil
+                                        message = nil
                                     }
                                 }
-                                #if DEBUG
-                                Section("Developer") {
-                                    Button("View Onboarding") {
-                                        showingOnboardingPreview = true
-                                    }
-                                }
-                                #endif
-                                if let message { Section { Text(message).font(.footnote) } }
-                                if busy { ProgressView() }
                             }
-                            .disabled(busy)
-                            .navigationTitle("Profile")
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("Done") { showingProfile = false }
+                            #if DEBUG
+                            Section("Developer") {
+                                Button("View Onboarding") {
+                                    showingOnboardingPreview = true
                                 }
                             }
+                            #endif
+                            if let message { Section { Text(message).font(.footnote) } }
+                            if busy { ProgressView() }
                         }
-                        #if DEBUG
-                        .fullScreenCover(isPresented: $showingOnboardingPreview) {
-                            OnboardingFlowView {
+                        .disabled(busy)
+                        .navigationTitle("Profile")
+
+                    }
+                    #if DEBUG
+                    .fullScreenCover(isPresented: $showingOnboardingPreview) {
+                        OnboardingFlowView {
+                            showingOnboardingPreview = false
+                        }
+                        .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
+                            Button("Close") {
                                 showingOnboardingPreview = false
                             }
-                            .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
-                                Button("Close") {
-                                    showingOnboardingPreview = false
-                                }
-                                .buttonStyle(.bordered)
-                                .padding(.trailing, RevioDesign.Spacing.large)
-                            }
+                            .buttonStyle(.bordered)
+                            .padding(.trailing, RevioDesign.Spacing.large)
                         }
-                        #endif
                     }
+                    #endif
+                }
+                .id("\(service.baseURL.absoluteString)-\(user.id)")
             } else if !hasCompletedOnboarding {
                 OnboardingFlowView {
                     hasCompletedOnboarding = true
@@ -130,7 +122,6 @@ struct ContentView: View {
         }
         .onChange(of: service?.hasSession) { _, hasSession in
             if hasSession == false {
-                showingProfile = false
                 #if DEBUG
                 showingOnboardingPreview = false
                 #endif
