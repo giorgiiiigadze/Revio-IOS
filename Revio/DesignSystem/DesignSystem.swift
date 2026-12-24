@@ -81,10 +81,10 @@ struct RevioPlainButtonStyle: ButtonStyle {
     }
 }
 
-struct RevioRaisedContainerButtonStyle: ButtonStyle {
+struct RevioRaisedContainerButtonStyle<Edge: ShapeStyle>: ButtonStyle {
     let cornerRadius: CGFloat
     let depth: CGFloat
-    let edge: Color
+    let edge: Edge
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {

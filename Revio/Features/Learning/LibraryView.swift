@@ -8,7 +8,12 @@ struct LibraryView: View {
 
     @State private var selectedSubject: String?
     @State private var selectedConcept: UUID?
-    @State private var openedConceptID: UUID?
+    @State private var destination: ConceptDestination?
+
+    private struct ConceptDestination: Hashable {
+        let conceptID: UUID
+        var exerciseID: UUID?
+    }
 
     private struct SubjectGroup: Identifiable {
         let id: String
@@ -45,9 +50,9 @@ struct LibraryView: View {
         .onChange(of: concepts.map(\.id)) { _, ids in
             if let selectedConcept, !ids.contains(selectedConcept) { self.selectedConcept = nil }
         }
-        .navigationDestination(item: $openedConceptID) { conceptID in
-            if let concept = model.concepts.first(where: { $0.id == conceptID }) {
-                ConceptExercisesView(model: model, concept: concept)
+        .navigationDestination(item: $destination) { destination in
+            if let concept = model.concepts.first(where: { $0.id == destination.conceptID }) {
+                ConceptExercisesView(model: model, concept: concept, initialExerciseID: destination.exerciseID)
             } else {
                 ContentUnavailableView("Concept unavailable", systemImage: "rectangle.on.rectangle")
             }
@@ -75,6 +80,23 @@ struct LibraryView: View {
                             ContentUnavailableView("No concepts yet", systemImage: "books.vertical",
                                                    description: Text("Generate exercises from your study material in Learn."))
                         } else {
+                            if let exercise = model.recommendedExercise(
+                                in: concepts.filter { conceptID == nil || $0.id == conceptID }
+                            ) {
+                                ReviewExerciseContainer(
+                                    title: exercise.exercise.question,
+                                    subtitle: exercise.subjectTitle ?? exercise.sourceTitle,
+                                    subtitleAboveTitle: true,
+                                    strokeStyle: .gradient,
+                                    badge: "Recommended"
+                                ) {
+                                    destination = ConceptDestination(
+                                        conceptID: exercise.exercise.concept_id,
+                                        exerciseID: exercise.id
+                                    )
+                                }
+                            }
+
                             conceptSections(groups: availableGroups, conceptID: conceptID, reviewDates: reviewDates)
                         }
                     }
@@ -104,7 +126,7 @@ struct LibraryView: View {
                             subtitleAboveTitle: true,
                             reviewDate: reviewDates[concept.id]
                         ) {
-                            openedConceptID = concept.id
+                            destination = ConceptDestination(conceptID: concept.id)
                         }
                     }
                 } header: {
@@ -139,7 +161,7 @@ struct LibraryView: View {
     }
 
     private func libraryHeader(groups: [SubjectGroup], concepts: [HomeConcept], subjectID: String?) -> some ToolbarContent {
-        MascotSpeechHeader(message: "Let’s make it stick!") {
+        LibraryToolbar() {
             Menu {
                 Picker("Subject filter", selection: $selectedSubject) {
                     Text("All subjects").tag(nil as String?)
@@ -211,46 +233,22 @@ struct LibrarySubjectHeader: View {
 
 }
 
-struct MascotSpeechHeader<Trailing: View>: ToolbarContent {
-    let message: String
+private struct LibraryToolbar<Trailing: View>: ToolbarContent {
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            HStack(spacing: 6) {
-                Image("RevMascot")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 38, height: 38)
-                    .accessibilityHidden(true)
-
-                speechBubble
-            }
+            Image("RevMascot")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 38, height: 38)
+                .accessibilityHidden(true)
         }
         .sharedBackgroundVisibility(.hidden)
 
         ToolbarItem(placement: .topBarTrailing) {
             trailing()
         }
-    }
-
-    private var speechBubble: some View {
-        Text(message)
-            .font(.custom("Sansation-Bold", size: 12, relativeTo: .caption))
-            .foregroundStyle(.black)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.65)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.leading, 31)
-            .padding(.trailing, 9)
-            .frame(width: 170, height: 47)
-            .background {
-                Image("HomeSpeechBubble")
-                    .resizable()
-                    .scaledToFit()
-                    .accessibilityHidden(true)
-            }
     }
 }
 
@@ -267,15 +265,15 @@ struct MascotSpeechHeader<Trailing: View>: ToolbarContent {
 }
 
 private var libraryPreviewModel: ExerciseHomeModel {
+    let overdueConceptID = homePreviewExercises.first?.exercise.concept_id
     let exercises = homePreviewExercises.map { sample in
         var item = sample
         item.subjectTitle = sample.sourceTitle == "Electric Circuits" ? "Physics" : "Machine Learning"
-        item.isAvailableNow = false
+        item.isAvailableNow = sample.exercise.concept_id == overdueConceptID
         return item
     }
     let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
     let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
-    let overdueConceptID = exercises.first?.exercise.concept_id
     let upcoming = exercises.map { item in
         let label = RecallLabel(id: item.exercise.concept_id, title: item.subjectTitle ?? item.sourceTitle, illustration_key: nil)
         let reviewDate = item.exercise.concept_id == overdueConceptID ? yesterday : tomorrow

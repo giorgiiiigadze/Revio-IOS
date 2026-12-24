@@ -105,6 +105,26 @@ final class ExerciseHomeModel {
         }
     }
 
+    func recommendedExercise(in concepts: [HomeConcept]) -> HomeExercise? {
+        let reviewDates = reviewDatesByConcept
+        let dueConcepts = concepts
+            .filter { $0.dueCount > 0 }
+            .sorted {
+                let firstDate = reviewDates[$0.id] ?? .distantFuture
+                let secondDate = reviewDates[$1.id] ?? .distantFuture
+                if firstDate == secondDate { return $0.id.uuidString < $1.id.uuidString }
+                return firstDate < secondDate
+            }
+
+        guard let concept = dueConcepts.first else { return nil }
+        let dueExercises = concept.exercises.filter(\.isAvailableNow)
+        return dueExercises.first { sessionProgress[$0.id] != nil }
+            ?? dueExercises.first { !concept.completedExerciseIDs.contains($0.id) }
+            ?? dueExercises.first
+    }
+
+
+
     func invalidateCatalog() {
         catalogInvalidated = true
     }

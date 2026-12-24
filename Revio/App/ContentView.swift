@@ -48,33 +48,41 @@ struct ContentView: View {
             } else if let user, let service, let homeModel {
                 LearningTabs(auth: service, homeModel: homeModel) {
                     NavigationStack {
-                        Form {
-                            Section("Account") { Text(user.email).textSelection(.enabled) }
-                            Section("Session") {
-                                Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
-                                Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
-                                Button("Sign out", role: .destructive) {
-                                    perform {
-                                        try await api().logout()
-                                        self.user = nil
-                                        self.homeModel = nil
-                                        message = nil
+                        ProfileView(
+                            name: user.fullName,
+                            email: user.email,
+                            joinedYear: user.date_joined?.formatted(.dateTime.year()),
+                            auth: service
+                        ) {
+                            Form {
+                                Section("Account") { Text(user.email).textSelection(.enabled) }
+                                Section("Session") {
+                                    Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
+                                    Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }
+                                    Button("Sign out", role: .destructive) {
+                                        perform {
+                                            try await api().logout()
+                                            self.user = nil
+                                            self.homeModel = nil
+                                            message = nil
+                                        }
                                     }
                                 }
-                            }
-                            #if DEBUG
-                            Section("Developer") {
-                                Button("View Onboarding") {
-                                    showingOnboardingPreview = true
+                                #if DEBUG
+                                Section("Developer") {
+                                    Button("View Onboarding") {
+                                        showingOnboardingPreview = true
+                                    }
                                 }
+                                #endif
+                                if let message { Section { Text(message).font(.footnote) } }
+                                if busy { ProgressView() }
                             }
-                            #endif
-                            if let message { Section { Text(message).font(.footnote) } }
-                            if busy { ProgressView() }
+                            .disabled(busy)
+                            .navigationTitle("Account")
+                            .scrollContentBackground(.hidden)
+                            .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
                         }
-                        .disabled(busy)
-                        .navigationTitle("Profile")
-
                     }
                     #if DEBUG
                     .fullScreenCover(isPresented: $showingOnboardingPreview) {

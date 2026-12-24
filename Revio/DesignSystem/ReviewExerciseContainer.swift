@@ -1,6 +1,11 @@
 import SwiftUI
 
 struct ReviewExerciseContainer: View {
+    enum StrokeStyle {
+        case standard
+        case gradient
+    }
+
     let title: String
     let subtitle: String
     var subtitleAboveTitle = false
@@ -9,12 +14,25 @@ struct ReviewExerciseContainer: View {
     var depth: CGFloat = 8
     var isClickable = true
     var reviewDate: Date? = nil
+    var strokeStyle: StrokeStyle = .standard
+    var badge: String? = nil
     var action: () -> Void = {}
 
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 46
 
     private let border = Color("ExerciseContainerBorder")
     private let overdueRed = RevioDesign.Colors.incorrectAnswerBorder
+
+    private static let strokeGradient = LinearGradient(
+        colors: [
+            Color(red: 0.46, green: 0.57, blue: 0.99),
+            Color(red: 0.75, green: 0.55, blue: 0.97),
+            Color(red: 0.96, green: 0.62, blue: 0.72),
+            Color(red: 1, green: 0.80, blue: 0.29)
+        ],
+        startPoint: .leading,
+        endPoint: .trailing
+    )
 
     private var isOverdue: Bool {
         guard let reviewDate else { return false }
@@ -24,7 +42,12 @@ struct ReviewExerciseContainer: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         let outline = isOverdue ? overdueRed.opacity(0.2) : (highlighted ? RevioDesign.Colors.brand : border)
-        let edge = isOverdue ? overdueRed.opacity(0.36) : outline
+        let stroke = strokeStyle == .gradient
+            ? AnyShapeStyle(Self.strokeGradient)
+            : AnyShapeStyle(outline)
+        let edge = strokeStyle == .gradient
+            ? stroke
+            : AnyShapeStyle(isOverdue ? overdueRed.opacity(0.36) : outline)
 
         Button(action: action) {
             HStack(alignment: .top, spacing: 12) {
@@ -34,10 +57,10 @@ struct ReviewExerciseContainer: View {
                     .accessibilityHidden(true)
     
                 VStack(alignment: .leading, spacing: 6) {
-                    if subtitleAboveTitle { subtitleLabel }
+                    if subtitleAboveTitle { subtitleRow }
                     Text(title)
                         .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
-                    if !subtitleAboveTitle { subtitleLabel }
+                    if !subtitleAboveTitle { subtitleRow }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -52,10 +75,7 @@ struct ReviewExerciseContainer: View {
                     }
             }
             .overlay {
-                shape.strokeBorder(
-                    outline,
-                    lineWidth: 2
-                )
+                shape.strokeBorder(stroke, lineWidth: 2)
             }
         }
         .buttonStyle(RevioRaisedContainerButtonStyle(
@@ -67,6 +87,35 @@ struct ReviewExerciseContainer: View {
         .accessibilityRemoveTraits(isClickable ? [] : .isButton)
         .accessibilityElement(children: .combine)
 
+    }
+
+    @ViewBuilder
+    private var subtitleRow: some View {
+        if let badge {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    subtitleLabel.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    badgeLabel(badge)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    badgeLabel(badge)
+                    subtitleLabel
+                }
+            }
+        } else {
+            subtitleLabel
+        }
+    }
+
+    private func badgeLabel(_ badge: String) -> some View {
+        Text(badge)
+            .font(.custom("Sansation-Bold", size: 11, relativeTo: .caption))
+            .foregroundStyle(.black)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(Self.strokeGradient, in: Capsule())
     }
 
     private var subtitleLabel: some View {
@@ -135,6 +184,20 @@ struct ReviewExerciseContainer: View {
         subtitle: "Overdue",
         subtitleAboveTitle: true,
         reviewDate: Calendar.current.date(byAdding: .day, value: -1, to: .now)
+    )
+    .padding(20)
+    .frame(maxHeight: .infinity)
+    .background(RevioDesign.Colors.tabPageBackground)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Exercise Container — Gradient Stroke") {
+    ReviewExerciseContainer(
+        title: "What is the derivative of x²?",
+        subtitle: "Machine Learning",
+        subtitleAboveTitle: true,
+        strokeStyle: .gradient,
+        badge: "Recommended"
     )
     .padding(20)
     .frame(maxHeight: .infinity)

@@ -7,6 +7,14 @@ struct AuthUser: Decodable {
     let email: String
     let first_name: String
     let last_name: String
+    let date_joined: Date?
+
+    var fullName: String {
+        [first_name, last_name]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
 }
 
 struct AuthTokens: Codable {
@@ -82,7 +90,7 @@ final class AuthService {
 
     private func fetchUser() async throws -> AuthUser {
         let data = try await request("me/", method: "GET", access: tokens?.access)
-        return try JSONDecoder().decode(AuthUser.self, from: data)
+        return try LearningJSON.decoder().decode(AuthUser.self, from: data)
     }
 
     func refresh() async throws {
