@@ -317,3 +317,18 @@ scopes; malformed UUIDs on other scopes still fail validation. Regression covera
 now includes an existing all-recall session on Home and resuming it without a second
 creation request. Verification: 40 Swift tests passed, one opt-in live test skipped;
 the expanded live Django lifecycle passed separately, and the simulator build passed.
+
+## Background exercises
+
+After the four basic exercise types are ready, the backend adds matching, ordering,
+select-all and multi-blank exercises in a background job. While
+`additional_exercises_pending` is true, the generation screen shows “Adding more
+exercises…” and reads the source every five seconds; practice stays available. The
+check stops when the job finishes or the screen closes, then Home and Library reload.
+“Generate more exercises” appears only when `can_generate_more_exercises` is true,
+which is the fallback when the job could not finish. The app never starts the job.
+
+- An answer whose evaluation failed offers Skip as well as retry. Pending, processing
+  and completed answers still cannot be skipped.
+- Sessions keep their original exercises. Choosing a newer exercise from Home while its
+  concept has an unfinished session continues that session.

@@ -268,6 +268,58 @@ final class PersistentPracticeTests: XCTestCase {
         await abandoned.load(); await abandoned.finish(abandon: true); XCTAssertTrue(abandoned.isAbandoned)
         auth.clear(); XCTAssertNil(model.session); XCTAssertNil(resumed.result); XCTAssertNil(abandoned.result)
     }
+    func testExerciseOutsideUnfinishedSessionResumesThatSession() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let answeredID = UUID()
+        for selected in [UUID(), answeredID] {
+            Stub.handler = { request in
+                XCTAssertEqual(request.httpMethod, "GET")
+                if request.url!.query?.contains("status=in_progress") == true {
+                    return (200, self.json(["count": 1, "next": NSNull(), "results": [
+                        ["id": self.sessionID.uuidString, "scope_type": "concept", "scope_id": self.conceptID.uuidString,
+                         "session_type": "practice", "status": "in_progress"]
+                    ]]))
+                }
+                return (200, self.session([self.exercise(attempt: self.attempt(), id: answeredID),
+                                           self.exercise(position: 1)]))
+            }
+            let model = PracticeSessionModel(auth: auth, launch: .practice(.concept(conceptID)),
+                                             preferredExercise: (selected, 3))
+            await model.load()
+            XCTAssertNil(model.error)
+            XCTAssertEqual(model.session?.id, sessionID)
+            XCTAssertEqual(model.current?.id, exerciseID)
+            XCTAssertNil(model.feedback)
+        }
+    }
+    func testOnlyFailedEvaluationsCanBeSkippedAfterSubmission() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        for state in ["failed", "processing", "pending", "completed"] {
+            let model = model(auth), nextID = UUID()
+            var skips = 0
+            Stub.handler = { request in
+                if request.httpMethod == "POST" {
+                    XCTAssertTrue(request.url!.absoluteString.hasSuffix("/skip/"))
+                    XCTAssertEqual(self.body(request)["exercise_id"] as? String, self.exerciseID.uuidString)
+                    skips += 1
+                    return (200, "{}")
+                }
+                return (200, self.session([self.exercise(attempt: self.attempt(status: state), skipped: skips > 0),
+                                           self.exercise(position: 1, id: nextID)]))
+            }
+            await model.load()
+            // Completed answers are resolved, so loading already moves past them.
+            if state == "completed" { XCTAssertEqual(model.current?.id, nextID); continue }
+            XCTAssertEqual(model.current?.id, exerciseID)
+            await model.skip()
+            XCTAssertEqual(skips, state == "failed" ? 1 : 0)
+            guard state == "failed" else { continue }
+            XCTAssertEqual(model.current?.id, nextID)
+            XCTAssertFalse(model.failed)
+            XCTAssertFalse(model.inputLocked)
+            XCTAssertEqual(model.answer, "")
+        }
+    }
     func testValidationRejectionRetainsEditableDraftWithoutEvaluation() async throws {
         let (auth, _) = try await WorkflowTests().make()
         let model = model(auth)

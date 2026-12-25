@@ -9,6 +9,7 @@ struct SourceMaterial: Decodable, Identifiable {
     let knowledge_generated: Bool?
     let exercise_status: String?
     let can_generate_more_exercises: Bool?
+    let additional_exercises_pending: Bool?
     let error_message: String?
     let status: SourceStatus
 }

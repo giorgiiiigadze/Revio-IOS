@@ -65,6 +65,36 @@ final class LearnModel {
         source = current; knowledge = loaded
         phase = .completed; revision += 1
     }
+    /// The source whose extra exercises are still being generated in the background.
+    var additionalExercisesSourceID: UUID? {
+        source?.additional_exercises_pending == true ? source?.id : nil
+    }
+
+    /// Reads the source until its background exercises finish. Never starts generation.
+    func waitForAdditionalExercises(checkingEvery interval: Duration = .seconds(5)) async {
+        guard let id = additionalExercisesSourceID else { return }
+        while additionalExercisesSourceID == id {
+            do { try await Task.sleep(for: interval) } catch { return }
+            guard additionalExercisesSourceID == id else { return }
+            guard !busy else { continue }
+            let version = operation
+            do {
+                let current = try await service.source(id)
+                try Task.checkCancellation()
+                // A newer action may have replaced the source while this request was running.
+                guard operation == version, service.auth.hasSession else { continue }
+                source = current
+            } catch let error as APIError where error.status == 404 {
+                return
+            } catch {
+                // A missed check is harmless; the next one catches up.
+                continue
+            }
+            if additionalExercisesSourceID == nil {
+                NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
+            }
+        }
+    }
     func deleteConcept(_ id: UUID) async throws {
         try await service.deleteConcept(id)
         deletedConceptIDs.insert(id)

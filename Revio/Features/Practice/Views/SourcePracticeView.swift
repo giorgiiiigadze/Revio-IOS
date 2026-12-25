@@ -28,6 +28,12 @@ struct SourcePracticeView: View {
                         .padding(.vertical, RevioDesign.Spacing.small)
                     }
                 }
+                if source.additional_exercises_pending == true {
+                    ProgressView("Adding more exercises…")
+                    Text("You can start practicing now. New exercises will be available in a later session.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 if source.can_generate_more_exercises == true {
                     Button("Generate more exercises") { Task { await generateMore() } }
                         .disabled(busy)
@@ -37,7 +43,7 @@ struct SourcePracticeView: View {
                     else { Text("New exercises are ready to practice.") }
                 }
             case "failed", "pending", "processing":
-                Text(source.exercise_status == "processing" ? "Exercises are processing. Retry only to recover an interrupted attempt; active generation is protected by the server." : "Knowledge is available. Exercise generation is incomplete.")
+                Text(incompleteMessage(source.exercise_status))
                 Button("Retry exercise generation") {
                     guard !busy else { return }
                     busy = true; error = nil
@@ -54,6 +60,17 @@ struct SourcePracticeView: View {
             }
             if busy { ProgressView("Generating exercises…") }
             if let error { Text(error).foregroundStyle(RevioDesign.Colors.error) }
+        }
+    }
+
+    private func incompleteMessage(_ status: String?) -> LocalizedStringKey {
+        switch status {
+        case "processing":
+            "Exercises are processing. Retry only to recover an interrupted attempt; active generation is protected by the server."
+        case "failed":
+            "Your knowledge is saved, but its exercises couldn’t be generated. If another source is still generating, wait for it to finish, then retry."
+        default:
+            "Knowledge is available. Exercise generation is incomplete."
         }
     }
 

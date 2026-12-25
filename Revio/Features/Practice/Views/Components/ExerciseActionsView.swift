@@ -13,6 +13,7 @@ struct ExerciseActionsView: View {
         } else if model.failed {
             Text("Evaluation could not finish. Your answer is saved and has not been marked incorrect.")
             Button("Retry saved evaluation") { Task { await model.submit(retryFailed: true) } }
+            Button("Skip exercise") { Task { await model.skip() } }
         } else if model.needsRecovery {
             Text("Check the saved session before continuing.")
             Button("Recover session") { Task { await model.recover() } }

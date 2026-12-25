@@ -134,12 +134,9 @@ final class PracticeSessionModel {
                 }
             }
             guard version == revision, service.auth.hasSession, !Task.isCancelled else { return }
-            if let preferredExercise {
-                guard fetched.exercises.contains(where: { $0.id == preferredExercise.id && !$0.resolved }) else {
-                    throw APIError(status: 409, message: "This exercise is unavailable in the current practice session. Check saved sessions in Schedule.")
-                }
-            }
-            apply(fetched, preserveCurrent: false, startingAt: preferredExercise?.id)
+            // Exercises added after a session began are not part of it. Continue that session instead of failing.
+            let start = fetched.exercises.first { $0.id == preferredExercise?.id && !$0.resolved }?.id
+            apply(fetched, preserveCurrent: false, startingAt: start)
         } catch { report(error, version: version) }
     }
     private func apply(_ fetched: PracticeSession, preserveCurrent: Bool, startingAt: UUID? = nil) {
@@ -209,7 +206,8 @@ final class PracticeSessionModel {
     }
     func reveal() async { await action("reveal") }
     func skip() async {
-        guard row?.attempt == nil, submittedPayload == nil, !needsRecovery else { return }
+        // An answer whose evaluation failed can be skipped; any other submitted answer cannot.
+        guard !needsRecovery, failed || (row?.attempt == nil && submittedPayload == nil) else { return }
         await action("skip")
     }
     private func action(_ name: String) async {
