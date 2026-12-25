@@ -85,7 +85,53 @@ struct ExerciseFeedbackView: View {
     }
 }
 
+struct PracticeExitConfirmation: View {
+    let keepGoing: () -> Void
+    let quit: () -> Void
+
+    var body: some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
+
+        VStack(spacing: 16) {
+            Text("Are you sure you want to leave?\nUnsubmitted answers may be lost.")
+                .font(RevioDesign.Typography.authAction)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.primary)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 8) {
+                Button("Keep Going", action: keepGoing)
+                    .buttonStyle(RevioPrimaryButtonStyle())
+
+                Button("Quit Now", role: .destructive, action: quit)
+                    .font(RevioDesign.Typography.authAction)
+                    .foregroundStyle(RevioDesign.Colors.incorrectAnswerBorder)
+                    .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.controlMinHeight)
+                    .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, RevioDesign.Spacing.small)
+        .frame(maxWidth: .infinity)
+        .background {
+            shape
+                .fill(Color("HomeStepSurface"))
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
 #if DEBUG
+#Preview("Practice Exit Confirmation", traits: .sizeThatFitsLayout) {
+    PracticeExitConfirmation(keepGoing: {}, quit: {})
+        .frame(width: 390)
+        .padding(.top, 20)
+        .background(RevioDesign.Colors.exerciseSessionBackground)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Feedback Animation") {
     FeedbackAnimationPreview(attempt: sampleAttempt(isCorrect: true))
 }

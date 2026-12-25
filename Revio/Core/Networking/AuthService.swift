@@ -169,6 +169,7 @@ final class AuthService {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let access { request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }
+        if apiRoot { request.setValue("2", forHTTPHeaderField: "X-Revio-Exercise-Formats") }
         let revision = sessionRevision
         let (data, response) = try await session.data(for: request)
         guard revision == sessionRevision else { throw CancellationError() }

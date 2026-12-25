@@ -103,6 +103,39 @@ final class WorkflowTests: XCTestCase {
         XCTAssertEqual(creates, 1)
         XCTAssertEqual(model.phase, .failed)
     }
+    func testRetryUsesSavedSourceAndDisplaysItsResolvedType() async throws {
+        let (_, model) = try await make()
+        model.text = "Teach me how a model learns"
+        var created = 0
+        var processed = 0
+        Stub.handler = { request in
+            let path = request.url!.path
+            if path.hasSuffix("/process") || path.hasSuffix("/process/") {
+                processed += 1
+                return processed == 1 ? (502, "{}") : (200, "{}")
+            }
+            if path.hasSuffix("/knowledge") || path.hasSuffix("/knowledge/") {
+                return (200, #"{"count":0,"next":null,"results":{"subjects":[],"topics":[],"concepts":[]}}"#)
+            }
+            if request.httpMethod == "POST" {
+                created += 1
+                return (201, self.source("pending"))
+            }
+            if processed < 2 {
+                return (200, #"{"id":"\#(self.id)","title":"","source_type":"text","status":"failed","error_message":"Revio couldn’t find enough supporting facts."}"#)
+            }
+            return (200, #"{"id":"\#(self.id)","title":"","source_type":"prompt","status":"completed","knowledge_generated":true,"exercise_status":"completed"}"#)
+        }
+        await model.submit()
+        XCTAssertEqual(model.error, "Revio couldn’t find enough supporting facts.")
+        await model.recover(retry: true)
+        XCTAssertEqual(model.phase, .completed)
+        XCTAssertEqual(model.source?.source_type, "prompt")
+        XCTAssertEqual(model.source?.id, id)
+        XCTAssertEqual(created, 1)
+        XCTAssertEqual(processed, 2)
+    }
+
     func testAuthenticationFailureClearsSession() async throws {
         let (auth, _) = try await make()
         Stub.handler = { _ in (401, #"{"detail":"Please sign in."}"#) }

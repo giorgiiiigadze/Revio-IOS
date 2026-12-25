@@ -46,8 +46,21 @@ struct PracticeSessionView: View {
                             .offset(y: -RevioDesign.Spacing.medium)
                         Spacer(minLength: 0)
                     } else {
-                        ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
-                        exerciseContent(exercise)
+                        if exercise.content.isStructured {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+                                    Text(exercise.question)
+                                        .font(RevioDesign.Typography.authTitle)
+                                        .accessibilityAddTraits(.isHeader)
+                                    exerciseContent(exercise)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .scrollDismissesKeyboard(.interactively)
+                        } else {
+                            ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
+                            exerciseContent(exercise)
+                        }
                         if isFlashcard, model.feedback == nil {
                             ExerciseActionsView(model: model, isFlashcard: true)
                         }
@@ -186,46 +199,11 @@ struct PracticeSessionView: View {
                 reveal: { Task { await model.reveal() } }, rate: { rating in Task { await model.submit(rating: rating) } })
         case .fillInBlank(let sentence): FillInBlankExerciseView(sentence: sentence, answer: $model.answer).disabled(model.inputLocked)
         case .activeRecall: ActiveRecallExerciseView(answer: $model.answer).disabled(model.inputLocked)
+        case .matching, .ordering, .selectAll, .multiBlank:
+            StructuredExerciseView(content: exercise.content, answer: $model.listAnswer)
+                .disabled(model.inputLocked)
         case .unsupported, .invalid: Text("This exercise cannot be displayed. You can skip it.")
         }
-    }
-}
-
-struct PracticeExitConfirmation: View {
-    let keepGoing: () -> Void
-    let quit: () -> Void
-
-    var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
-
-        VStack(spacing: 16) {
-            Text("Are you sure you want to leave?\nUnsubmitted answers may be lost.")
-                .font(RevioDesign.Typography.authAction)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.primary)
-                .accessibilityAddTraits(.isHeader)
-
-            VStack(spacing: 8) {
-                Button("Keep Going", action: keepGoing)
-                    .buttonStyle(RevioPrimaryButtonStyle())
-
-                Button("Quit Now", role: .destructive, action: quit)
-                    .font(RevioDesign.Typography.authAction)
-                    .foregroundStyle(RevioDesign.Colors.incorrectAnswerBorder)
-                    .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.controlMinHeight)
-                    .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 24)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background {
-            shape
-                .fill(Color("HomeStepSurface"))
-                .ignoresSafeArea(edges: .bottom)
-        }
-        .accessibilityAddTraits(.isModal)
     }
 }
 
@@ -258,9 +236,10 @@ private struct ExerciseSessionHeader: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.black)
                         .frame(width: buttonSize, height: buttonSize)
-                        .contentShape(Circle())
-                        .glassEffect(.regular.interactive(), in: Circle())
+                        .background(.white, in: .rect(cornerRadius: RevioDesign.Radius.input))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Session options")
@@ -285,72 +264,3 @@ private struct ExerciseSessionHeader: View {
         .background(RevioDesign.Colors.exerciseSessionBackground)
     }
 }
-
-#if DEBUG
-#Preview("Practice Exit Confirmation", traits: .sizeThatFitsLayout) {
-    PracticeExitConfirmation(keepGoing: {}, quit: {})
-        .frame(width: 390)
-        .padding(.top, 20)
-        .background(RevioDesign.Colors.exerciseSessionBackground)
-        .preferredColorScheme(.dark)
-}
-
-private extension PracticeSessionView {
-    init(previewSession: PracticeSession) {
-        let model = PracticeSessionModel(previewSession: previewSession)
-        model.answer = "b"
-        _model = State(initialValue: model)
-    }
-}
-
-#Preview("Exercise Page") {
-    let sample = Data("""
-        {
-            "id": "00000000-0000-0000-0000-000000000001",
-            "scope_type": "concept",
-            "session_type": "practice",
-            "status": "in_progress",
-            "total_exercises": 2,
-            "answered_exercises": 0,
-            "skipped_exercises": 1,
-            "exercises": [
-                {
-                    "id": "00000000-0000-0000-0000-000000000002",
-                    "concept_id": "00000000-0000-0000-0000-000000000004",
-                    "position": 0,
-                    "exercise_type": "flashcard",
-                    "question": "What is a convolutional neural network?",
-                    "difficulty": "easy",
-                    "skipped_at": "2026-12-11T09:00:00Z",
-                    "content": {}
-                },
-                {
-                    "id": "00000000-0000-0000-0000-000000000003",
-                    "concept_id": "00000000-0000-0000-0000-000000000004",
-                    "position": 1,
-                    "exercise_type": "multiple_choice",
-                    "question": "What is the derivative of sin(x)?",
-                    "difficulty": "easy",
-                    "content": {
-                        "options": [
-                            { "id": "a", "text": "cos(x)" },
-                            { "id": "b", "text": "-cos(x)" },
-                            { "id": "c", "text": "-sin(x)" },
-                            { "id": "d", "text": "tan(x)" }
-                        ]
-                    }
-                }
-            ]
-        }
-        """.utf8)
-
-    if let session = try? LearningJSON.decoder().decode(PracticeSession.self, from: sample) {
-        NavigationStack {
-            PracticeSessionView(previewSession: session)
-        }
-        .preferredColorScheme(.dark)
-    } else {
-        Text("The exercise preview data could not be loaded.")
-    }
-}
-#endif

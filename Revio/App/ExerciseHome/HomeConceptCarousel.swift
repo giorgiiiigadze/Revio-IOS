@@ -18,6 +18,9 @@ struct HomeConceptCarousel<Card: View>: View {
     var body: some View {
         let inset = usesNarrowLayout ? narrowHorizontalInset : horizontalInset
         let peek = usesNarrowLayout ? narrowNeighboringCardSpace : neighboringCardSpace
+        // View-aligned snapping uses the leading content margin. Split the
+        // extra space between both margins so the snapped card is centered.
+        let snapInset = inset + (showsSkeleton || concepts.count > 1 ? peek / 2 : 0)
 
         Group {
             if showsSkeleton {
@@ -27,9 +30,7 @@ struct HomeConceptCarousel<Card: View>: View {
                             ForEach(0..<3) { _ in
                                 CarouselSkeletonCard(cornerRadius: 28)
                                     .frame(height: skeletonHeight)
-                                    .containerRelativeFrame(.horizontal) { width, _ in
-                                        max(0, width - peek)
-                                    }
+                                    .containerRelativeFrame(.horizontal)
                             }
                         }
                     }
@@ -43,9 +44,7 @@ struct HomeConceptCarousel<Card: View>: View {
                     LazyHStack(alignment: .top, spacing: cardSpacing) {
                         ForEach(concepts) { concept in
                             card(concept)
-                                .containerRelativeFrame(.horizontal) { width, _ in
-                                    max(0, width - (concepts.count > 1 ? peek : 0))
-                                }
+                                .containerRelativeFrame(.horizontal)
                         }
                     }
                     .scrollTargetLayout()
@@ -57,7 +56,7 @@ struct HomeConceptCarousel<Card: View>: View {
                 }
             }
         }
-        .contentMargins(.horizontal, inset, for: .scrollContent)
+        .contentMargins(.horizontal, snapInset, for: .scrollContent)
         .onGeometryChange(for: Bool.self) { geometry in
             geometry.size.width <= 410
         } action: { isNarrow in

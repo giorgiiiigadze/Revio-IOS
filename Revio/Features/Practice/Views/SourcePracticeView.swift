@@ -6,11 +6,36 @@ struct SourcePracticeView: View {
     let refresh: () async -> Void
     @State private var busy = false
     @State private var error: String?
+    @State private var addedExercises: Int?
     var body: some View {
         Section("Practice") {
             switch source.exercise_status {
             case "completed":
                 PracticeSessionButton("Start Practice") { PracticeSessionView(auth: auth, target: .source(source.id)) }
+                NavigationLink("View generated answers") {
+                    APIList(service: KnowledgeService(auth: auth),
+                            path: "sources/\(source.id.uuidString.lowercased())/exercises/answers/",
+                            title: "Generated answers") { (exercise: GeneratedAnswer) in
+                        VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
+                            Text(exercise.question)
+                                .font(.headline)
+                                .accessibilityAddTraits(.isHeader)
+                            if let passage = exercise.passage { Text(passage) }
+                            Text("Correct answer").font(.subheadline.weight(.semibold))
+                            Text(exercise.correct_answer_text).textSelection(.enabled)
+                            Text(exercise.explanation).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, RevioDesign.Spacing.small)
+                    }
+                }
+                if source.can_generate_more_exercises == true {
+                    Button("Generate more exercises") { Task { await generateMore() } }
+                        .disabled(busy)
+                }
+                if let addedExercises {
+                    if addedExercises == 0 { Text("This material has no additional exercises available.") }
+                    else { Text("New exercises are ready to practice.") }
+                }
             case "failed", "pending", "processing":
                 Text(source.exercise_status == "processing" ? "Exercises are processing. Retry only to recover an interrupted attempt; active generation is protected by the server." : "Knowledge is available. Exercise generation is incomplete.")
                 Button("Retry exercise generation") {
@@ -31,4 +56,26 @@ struct SourcePracticeView: View {
             if let error { Text(error).foregroundStyle(RevioDesign.Colors.error) }
         }
     }
+
+    private func generateMore() async {
+        guard !busy else { return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            addedExercises = try await ExerciseService(auth: auth).generateMore(source.id)
+        } catch {
+            self.error = learningError(error)
+        }
+        await refresh()
+        NotificationCenter.default.post(name: .revioLearningChanged, object: auth)
+    }
+}
+
+private struct GeneratedAnswer: Decodable, Identifiable {
+    let id: UUID
+    let question: String
+    let passage: String?
+    let correct_answer_text: String
+    let explanation: String
 }

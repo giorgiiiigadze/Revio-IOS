@@ -80,11 +80,13 @@ struct RecallStateRow: View {
 }
 struct RecallScheduleView: View {
     let auth: AuthService
+    let addSource: () -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var model: RecallScheduleModel
-    init(auth: AuthService) {
+    init(auth: AuthService, addSource: @escaping () -> Void) {
         self.auth = auth
+        self.addSource = addSource
         _model = State(initialValue: RecallScheduleModel(auth: auth))
     }
     var body: some View {
@@ -99,6 +101,15 @@ struct RecallScheduleView: View {
 
                     NavigationLink("Recall overview") { RecallHomeView(auth: auth) }
                         .buttonStyle(.glass)
+
+                    Button(action: addSource) {
+                        Image(systemName: "plus")
+                            .frame(minWidth: RevioDesign.Size.controlMinHeight,
+                                   minHeight: RevioDesign.Size.controlMinHeight)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add learning source")
                 }
 
                 ScheduleWeekdayStrip(days: weekDays, showsSkeleton: model.showsSkeleton)

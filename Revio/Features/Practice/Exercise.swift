@@ -6,7 +6,37 @@ struct ExerciseOption: Codable, Identifiable, Equatable {
 }
 enum ExerciseContent: Equatable {
     case multipleChoice([ExerciseOption]), flashcard, fillInBlank(String), activeRecall
+    case matching(left: [ExerciseOption], right: [ExerciseOption])
+    case ordering([ExerciseOption]), selectAll([ExerciseOption]), multiBlank([String])
     case unsupported(String), invalid
+
+    var initialList: [String] {
+        switch self {
+        case .matching(let left, _): return Array(repeating: "", count: left.count)
+        case .ordering(let items): return items.map(\.id)
+        case .multiBlank(let segments): return Array(repeating: "", count: segments.count - 1)
+        default: return []
+        }
+    }
+
+    func listPayload(_ values: [String]) -> [String: ExerciseAnswerValue]? {
+        switch self {
+        case .matching(let left, let right) where values.count == left.count:
+            let selected = values.filter { !$0.isEmpty }
+            guard !selected.isEmpty, Set(selected).count == selected.count,
+                  Set(selected).isSubset(of: Set(right.map(\.id))) else { return nil }
+            return ["right_ids": .list(values)]
+        case .ordering(let items) where values.count == items.count && Set(values) == Set(items.map(\.id)):
+            return ["item_ids": .list(values)]
+        case .selectAll(let options) where !values.isEmpty && Set(values).count == values.count
+            && Set(values).isSubset(of: Set(options.map(\.id))):
+            return ["option_ids": .list(values)]
+        case .multiBlank(let segments) where values.count == segments.count - 1
+            && values.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }):
+            return ["texts": .list(values)]
+        default: return nil
+        }
+    }
 }
 struct Exercise: Decodable, Identifiable {
     let id: UUID
@@ -18,6 +48,14 @@ struct Exercise: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, concept_id, exercise_type, question, difficulty, content }
     private struct Choice: Decodable { let options: [ExerciseOption] }
     private struct Blank: Decodable { let sentence: String }
+    private struct Pairs: Decodable { let left: [ExerciseOption]; let right: [ExerciseOption] }
+    private struct Order: Decodable { let items: [ExerciseOption] }
+    private struct Segments: Decodable { let segments: [String] }
+
+    private static func valid(_ options: [ExerciseOption], count: ClosedRange<Int>) -> Bool {
+        count.contains(options.count) && Set(options.map(\.id)).count == options.count
+            && options.allSatisfy { !$0.id.isEmpty && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -27,11 +65,22 @@ struct Exercise: Decodable, Identifiable {
         difficulty = try c.decode(String.self, forKey: .difficulty)
         guard !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { content = .invalid; return }
         switch exercise_type {
-        case "multiple_choice":
-            if let value = try? c.decode(Choice.self, forKey: .content), value.options.count == 4,
-               Set(value.options.map(\.id)).count == 4,
-               value.options.allSatisfy({ !$0.id.isEmpty && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-                content = .multipleChoice(value.options)
+        case "multiple_choice", "select_all":
+            if let value = try? c.decode(Choice.self, forKey: .content), Self.valid(value.options, count: 4...4) {
+                content = exercise_type == "select_all" ? .selectAll(value.options) : .multipleChoice(value.options)
+            } else { content = .invalid }
+        case "matching":
+            if let value = try? c.decode(Pairs.self, forKey: .content),
+               Self.valid(value.left, count: 3...5), Self.valid(value.right, count: value.left.count...value.left.count) {
+                content = .matching(left: value.left, right: value.right)
+            } else { content = .invalid }
+        case "ordering":
+            if let value = try? c.decode(Order.self, forKey: .content), Self.valid(value.items, count: 3...6) {
+                content = .ordering(value.items)
+            } else { content = .invalid }
+        case "multi_blank":
+            if let value = try? c.decode(Segments.self, forKey: .content), (3...5).contains(value.segments.count) {
+                content = .multiBlank(value.segments)
             } else { content = .invalid }
         case "fill_in_blank":
             if let value = try? c.decode(Blank.self, forKey: .content), value.sentence.components(separatedBy: "{{blank}}").count == 2 {
@@ -88,6 +137,13 @@ struct ExerciseService {
     func exercise(_ id: UUID) async throws -> Exercise {
         try await KnowledgeService(auth: auth).get("exercises/\(id.uuidString.lowercased())/")
     }
+    func generateMore(_ id: UUID) async throws -> Int {
+        struct Result: Decodable { let exercises_created: Int }
+        let data = try await auth.authenticatedData("sources/\(id.uuidString.lowercased())/exercises/generate-more/",
+                                                    method: "POST", timeout: 180)
+        return try JSONDecoder().decode(Result.self, from: data).exercises_created
+    }
+
     func retryGeneration(_ id: UUID) async throws {
         let source = try await KnowledgeService(auth: auth).source(id)
         guard source.knowledge_generated == true,

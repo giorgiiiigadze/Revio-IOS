@@ -18,12 +18,13 @@ final class PracticeSessionModel {
     private(set) var index = 0
     private(set) var result: SessionResult?
     var answer = ""
+    var listAnswer: [String] = []
     private(set) var isLoading = false
     private(set) var error: String?
     private(set) var needsRecovery = false
     private(set) var feedback: ExerciseAttempt?
     private var submission: UUID?
-    private var submittedPayload: [String: String]?
+    private var submittedPayload: [String: ExerciseAnswerValue]?
     private let recallRequest = UUID()
     private var revision = 0
     @ObservationIgnored private var logoutObserver: NSObjectProtocol?
@@ -69,7 +70,7 @@ final class PracticeSessionModel {
         switch current.content {
         case .multipleChoice(let options): return options.contains { $0.id == answer }
         case .fillInBlank, .activeRecall: return !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        default: return false
+        default: return current.content.listPayload(listAnswer) != nil
         }
     }
     var readyToComplete: Bool { session?.status == "in_progress" && session?.remainingExercises == 0 && feedback == nil }
@@ -142,14 +143,17 @@ final class PracticeSessionModel {
         } catch { report(error, version: version) }
     }
     private func apply(_ fetched: PracticeSession, preserveCurrent: Bool, startingAt: UUID? = nil) {
-        let previous = preserveCurrent ? current?.id : startingAt
+        let oldExercise = current?.id
+        let previous = preserveCurrent ? oldExercise : startingAt
         session = fetched; result = fetched.results
         if let previous, let position = fetched.exercises.firstIndex(where: { $0.id == previous && $0.skipped_at == nil }) {
             index = position
         } else { index = fetched.exercises.firstIndex { !$0.resolved } ?? fetched.exercises.count }
+        if !preserveCurrent || current?.id != oldExercise { resetInput() }
         if let attempt = row?.attempt {
             submission = attempt.submission_id; submittedPayload = attempt.submitted_answer
-            answer = attempt.submitted_answer["text"] ?? attempt.submitted_answer["option_id"] ?? ""
+            answer = attempt.submitted_answer["text"]?.text ?? attempt.submitted_answer["option_id"]?.text ?? ""
+            if let list = attempt.submitted_answer.values.compactMap(\.list).first { listAnswer = list }
             feedback = attempt.completed ? attempt : nil
         } else { feedback = nil }
         needsRecovery = false
@@ -174,7 +178,10 @@ final class PracticeSessionModel {
         if pending && !retryFailed { return }
         if failed && !retryFailed { return }
         guard submittedPayload != nil || canContinue || (rating != nil && row?.revealed_at != nil) else { return }
-        let payload = submittedPayload ?? (rating.map { ["rating": $0.rawValue] } ?? [current.exercise_type == "multiple_choice" ? "option_id" : "text": answer])
+        let payload = submittedPayload
+            ?? rating.map { ["rating": .text($0.rawValue)] }
+            ?? current.content.listPayload(listAnswer)
+            ?? [current.exercise_type == "multiple_choice" ? "option_id" : "text": .text(answer)]
         submission = submission ?? UUID(); submittedPayload = payload
         let id = submission!, version = revision
         isLoading = true; error = nil
@@ -214,7 +221,6 @@ final class PracticeSessionModel {
             try await api.action(session.id, name, exercise: current.id)
             let fetched = try await api.session(session.id)
             guard version == revision, service.auth.hasSession else { return }
-            if name == "skip" { resetInput() }
             apply(fetched, preserveCurrent: name == "reveal")
         } catch {
             guard version == revision, service.auth.hasSession else { return }
@@ -223,10 +229,17 @@ final class PracticeSessionModel {
     }
     func continueAfterFeedback() {
         guard !isLoading, feedback?.completed == true else { return }
-        resetInput()
         index = session?.exercises.firstIndex { !$0.resolved } ?? exercises.count
+        resetInput()
     }
-    private func resetInput() { answer = ""; submission = nil; submittedPayload = nil; feedback = nil; error = nil }
+    private func resetInput() {
+        answer = ""
+        listAnswer = current?.content.initialList ?? []
+        submission = nil
+        submittedPayload = nil
+        feedback = nil
+        error = nil
+    }
     func finish(abandon: Bool = false) async {
         guard !isLoading, let session, abandon || readyToComplete else { return }
         isLoading = true; error = nil

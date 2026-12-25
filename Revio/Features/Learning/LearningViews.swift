@@ -12,6 +12,7 @@ struct LearningTabs<Profile: View>: View {
     @State private var selectedTab: Tab = .home
     @State private var browsingSubjects = false
     @State private var showingLearn = false
+    @State private var showingSourceSheet = false
     private var showsExerciseCatalog: Bool { selectedTab == .home || selectedTab == .library }
     init(auth: AuthService, homeModel: ExerciseHomeModel, @ViewBuilder profile: @escaping () -> Profile) {
         self.auth = auth
@@ -25,8 +26,21 @@ struct LearningTabs<Profile: View>: View {
                 HomeView(model: homeModel)
             }
             .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
-            NavigationStack { RecallScheduleView(auth: auth) }
-                .tabItem { Label("Schedule", systemImage: "calendar") }.tag(Tab.schedule)
+            NavigationStack {
+                RecallScheduleView(auth: auth) { showingSourceSheet = true }
+            }
+            .sheet(isPresented: $showingSourceSheet) {
+                NavigationStack {
+                    LearnView(model: learn)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { showingSourceSheet = false }
+                            }
+                        }
+                }
+                .modifier(PracticeSessionHost())
+            }
+            .tabItem { Label("Schedule", systemImage: "calendar") }.tag(Tab.schedule)
             NavigationStack {
                 LibraryView(model: homeModel, browseSubjects: { browsingSubjects = true }, showLearn: { showingLearn = true })
                     .navigationDestination(isPresented: $showingLearn) {
@@ -90,8 +104,9 @@ struct LearnView: View {
                     Text("Study notes").tag(SourceType.text)
                     Text("Learning prompt").tag(SourceType.prompt)
                 }
+                .pickerStyle(.segmented)
                 TextEditor(text: $model.text).frame(minHeight: 160)
-                    .accessibilityLabel("Educational information or learning prompt")
+                    .accessibilityLabel(model.type == .text ? "Study notes" : "Learning prompt")
                 Button("Generate knowledge") { Task { await model.submit() } }
                     .disabled(!model.valid || model.busy || model.source != nil)
             }.disabled(model.busy || model.source != nil)
@@ -102,7 +117,10 @@ struct LearnView: View {
             if let error = model.error { Text(error).foregroundStyle(RevioDesign.Colors.error) }
             if let source = model.source {
                 Section(source.title.isEmpty ? "Current source" : source.title) {
-                    Text("Status: \(source.status.rawValue)")
+                    if let type = SourceType(rawValue: source.source_type) {
+                        LabeledContent("Source type", value: type == .prompt ? "Learning prompt" : "Study notes")
+                    }
+                    LabeledContent("Status", value: source.status.rawValue)
                     Button("Check status") { Task { await model.recover() } }
                     if source.knowledge_generated != true && (source.status == .failed || source.status == .pending || source.status == .processing) {
                         Button("Retry processing existing source") { Task { await model.recover(retry: true) } }
@@ -111,10 +129,11 @@ struct LearnView: View {
                 }.disabled(model.busy)
             }
             if let knowledge = model.knowledge {
-                KnowledgeRows(knowledge: knowledge, model: model)
                 if let source = model.source {
                     SourcePracticeView(source: source, auth: model.service.auth) { await model.recover() }
+                        .id(source.id)
                 }
+                KnowledgeRows(knowledge: knowledge, model: model)
             }
             Section("Previous sources") {
                 Button("View sources and recover processing") { showingSources = true }

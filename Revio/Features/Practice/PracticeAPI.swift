@@ -27,12 +27,44 @@ struct ReferenceAnswer: Decodable {
     var displayText: String? { text ?? reference_answer ?? accepted_answers?.joined(separator: ", ") }
 }
 enum FlashcardRating: String, CaseIterable { case again, hard, good, easy }
+enum ExerciseAnswerValue: Decodable, Equatable, ExpressibleByStringLiteral {
+    case text(String), list([String])
+
+    init(stringLiteral value: String) { self = .text(value) }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let text = try? container.decode(String.self) {
+            self = .text(text)
+        } else {
+            self = .list(try container.decode([String].self))
+        }
+    }
+
+    var text: String? {
+        if case .text(let value) = self { return value }
+        return nil
+    }
+
+    var list: [String]? {
+        if case .list(let value) = self { return value }
+        return nil
+    }
+
+    var jsonValue: Any {
+        switch self {
+        case .text(let value): return value
+        case .list(let value): return value
+        }
+    }
+}
+
 struct ExerciseAttempt: Decodable, Identifiable {
     let attempt_id: UUID
     var id: UUID { attempt_id }
     let submission_id: UUID
     let exercise_id: UUID
-    let submitted_answer: [String: String]
+    let submitted_answer: [String: ExerciseAnswerValue]
     let evaluation_status: String
     let evaluation_method: String
     let is_correct: Bool?
@@ -209,9 +241,9 @@ struct PracticeService {
         if let size { body["size"] = size }
         return try await post("practice/sessions/", body)
     }
-    func answer(_ session: UUID, exercise: UUID, submission: UUID, payload: [String: String], retry: Bool) async throws -> ExerciseAttempt {
+    func answer(_ session: UUID, exercise: UUID, submission: UUID, payload: [String: ExerciseAnswerValue], retry: Bool) async throws -> ExerciseAttempt {
         try await post("practice/sessions/\(session)/answer/", ["exercise_id": exercise.uuidString,
-            "submission_id": submission.uuidString, "answer": payload, "retry_failed": retry], timeout: 180)
+            "submission_id": submission.uuidString, "answer": payload.mapValues(\.jsonValue), "retry_failed": retry], timeout: 180)
     }
     func action(_ session: UUID, _ action: String, exercise: UUID) async throws {
         _ = try await auth.authenticatedData("practice/sessions/\(session)/\(action)/", method: "POST", body: ["exercise_id": exercise.uuidString])

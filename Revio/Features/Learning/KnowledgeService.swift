@@ -8,6 +8,8 @@ struct SourceMaterial: Decodable, Identifiable {
     let source_type: String
     let knowledge_generated: Bool?
     let exercise_status: String?
+    let can_generate_more_exercises: Bool?
+    let error_message: String?
     let status: SourceStatus
 }
 struct Subject: Decodable, Identifiable {

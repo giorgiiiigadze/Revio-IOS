@@ -89,7 +89,7 @@ final class LearnModel {
                 phase = .failed
                 error = current.status == .processing
                     ? "This source is processing. Check again or explicitly retry to recover an interrupted attempt; active work is protected by the server."
-                    : "This source has not completed. You can retry processing this source."
+                    : (savedSourceError ?? "This source has not completed. You can retry processing this source.")
             }
         } catch { fail(error, version) }
     }
@@ -97,8 +97,14 @@ final class LearnModel {
         operation += 1; busy = false
         source = nil; knowledge = nil; error = nil; text = ""; phase = .idle
     }
+    private var savedSourceError: String? {
+        guard source?.status == .failed, let message = source?.error_message, !message.isEmpty else { return nil }
+        return message
+    }
+
     private func fail(_ error: Error, _ version: Int) {
         guard operation == version, service.auth.hasSession else { return }
-        phase = .failed; self.error = learningError(error)
+        phase = .failed
+        self.error = savedSourceError ?? learningError(error)
     }
 }

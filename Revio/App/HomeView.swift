@@ -5,7 +5,6 @@ struct HomeView: View {
 
     @State private var visibleConceptID: UUID?
     @State private var presentedSection: HomeConcept?
-    @State private var upcomingPeriod: FilterPeriod = .week
 
     init(model: ExerciseHomeModel) {
         self.model = model
@@ -85,26 +84,13 @@ struct HomeView: View {
                         } else {
                             SectionDivider(title: "Coming Up")
 
-                            FilterContaienr(options: FilterPeriod.allCases, selection: $upcomingPeriod) {
-                                $0.title
-                            }
-                            .accessibilityLabel("Upcoming review period")
-
-                            let reviews = filteredUpcomingReviews
-                            if reviews.isEmpty {
-                                Text("No reviews in this period.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            } else {
-                                ForEach(reviews) { review in
-                                    ReviewExerciseContainer(
-                                        title: review.concept_title,
-                                        subtitle: upcomingSubtitle(for: review.next_review_at),
-                                        subtitleAboveTitle: true,
-                                        isClickable: false
-                                    )
-                                }
+                            ForEach(model.upcomingReviews) { review in
+                                ReviewExerciseContainer(
+                                    title: review.concept_title,
+                                    subtitle: upcomingSubtitle(for: review.next_review_at),
+                                    subtitleAboveTitle: true,
+                                    isClickable: false
+                                )
                             }
                         }
                     }
@@ -135,14 +121,6 @@ struct HomeView: View {
                 .padding(.top, 16)
             }
         }
-    }
-
-    private var filteredUpcomingReviews: [RecallState] {
-        let now = Date.now
-        guard let end = Calendar.current.date(byAdding: upcomingPeriod.calendarComponent, value: 1, to: now) else {
-            return model.upcomingReviews
-        }
-        return model.upcomingReviews.filter { $0.next_review_at >= now && $0.next_review_at < end }
     }
 
     private func upcomingSubtitle(for date: Date) -> String {

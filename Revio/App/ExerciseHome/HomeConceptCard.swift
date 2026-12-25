@@ -51,11 +51,13 @@ struct HomeConceptCard<Details: View, Review: View>: View {
                     .accessibilityLabel("\(completedCount) of \(totalCount) completed")
 
                 if concept.dueCount > 0 {
-                    PracticeSessionButton("Start review", destination: review)
-                        .accessibilityLabel("Start review for \(concept.title)")
-                        .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
-                                                            face: palette.base, edge: palette.dark,
-                                                            foreground: .white, premium: true))
+                    PracticeSessionButton("Start review") {
+                        ExerciseCountdownView(start: review)
+                    }
+                    .accessibilityLabel("Start review for \(concept.title)")
+                    .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
+                                                        face: palette.base, edge: palette.dark,
+                                                        foreground: .white, premium: true))
                 } else {
                     NavigationLink("View exercises", destination: details)
                         .buttonStyle(actionStyle(palette))

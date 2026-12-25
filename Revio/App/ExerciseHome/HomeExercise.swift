@@ -36,8 +36,11 @@ struct HomeConcept: Identifiable {
     var illustrationName: String? {
         switch illustrationKey {
         case "biology": "BiologyIllustration"
-        case "computer_science": "MachineLearningIllustration"
-        default: nil
+        case "computer_science", "machine_learning": "MachineLearningIllustration"
+        default:
+            subjectTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                .caseInsensitiveCompare("Machine Learning") == .orderedSame
+                ? "MachineLearningIllustration" : nil
         }
     }
 
@@ -60,6 +63,10 @@ struct HomeExercise: Identifiable {
         case .multipleChoice: "Choose an answer"
         case .fillInBlank: "Fill in the blank"
         case .flashcard: "Reveal the flashcard"
+        case .matching: "Match the items"
+        case .ordering: "Put the items in order"
+        case .selectAll: "Select all that apply"
+        case .multiBlank: "Fill in the blanks"
         default: "Recall the answer"
         }
     }
