@@ -9,6 +9,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
 
     var body: some View {
         let palette = concept.palette
+        let isDue = concept.dueCount > 0
         let totalCount = concept.exercises.count
         let completedCount = concept.completedCount
         let progress = totalCount > 0 ? Double(completedCount) / Double(totalCount) : 0
@@ -16,8 +17,12 @@ struct HomeConceptCard<Details: View, Session: View>: View {
         VStack(spacing: 20) {
             NavigationLink(destination: details) {
                 VStack(spacing: 20) {
-                    ExerciseSubjectBadge(subject: concept.subjectTitle)
-                        .foregroundStyle(.secondary)
+                    if isDue {
+                        dueBadge(color: palette.base)
+                    } else {
+                        ExerciseSubjectBadge(subject: concept.subjectTitle)
+                            .foregroundStyle(.secondary)
+                    }
 
                     illustration
 
@@ -43,24 +48,39 @@ struct HomeConceptCard<Details: View, Session: View>: View {
                                       barHeight: 8, showsEdge: false)
                     .accessibilityHidden(true)
 
-                Text(progressMessage(completed: completedCount, total: totalCount))
+                Text(isDue ? "Time to refresh this one"
+                     : progressMessage(completed: completedCount, total: totalCount))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("\(completedCount) of \(totalCount) completed")
 
-                PracticeSessionButton("Practice Concept") {
+                PracticeSessionButton(isDue ? "Review now" : "Practice Concept") {
                     ExerciseCountdownView(start: session)
                 }
                 .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
                                                     face: palette.base, edge: palette.dark,
-                                                    foreground: .white, premium: concept.dueCount > 0))
+                                                    foreground: .white, premium: isDue))
             }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 20)
         .modifier(ExerciseCardBorder(cornerRadius: 28, lineWidth: 1))
+    }
+
+    /// Takes the subject badge's place; the section banner already names the subject.
+    private func dueBadge(color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "clock.fill")
+                .accessibilityHidden(true)
+            Text("Due for review")
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(color, in: Capsule())
     }
 
     private var illustration: some View {

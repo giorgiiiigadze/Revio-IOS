@@ -19,9 +19,9 @@ struct ExerciseFeedbackView: View {
     private var isCorrect: Bool { attempt.is_correct == true && !isPartial && !isSelfAssessment }
     private var panelBackground: Color {
         if colorScheme == .dark {
-            return isCorrect ? RevioDesign.Colors.successBackground : Color(white: 56.0 / 255)
+            return isCorrect ? RevioDesign.Colors.correctAnswerBackground : Color(white: 56.0 / 255)
         }
-        return isCorrect ? RevioDesign.Colors.success.opacity(0.15) : Color(white: 0.94)
+        return isCorrect ? RevioDesign.Colors.correctAnswer.opacity(0.15) : Color(white: 0.94)
     }
 
     private var outcomeLabel: LocalizedStringKey {
@@ -40,8 +40,8 @@ struct ExerciseFeedbackView: View {
 
             Button("Continue", action: continueExercise)
                 .buttonStyle(RevioPrimaryButtonStyle(
-                    face: isCorrect ? RevioDesign.Colors.success : Color(white: 0.37),
-                    edge: isCorrect ? RevioDesign.Colors.successEdge : Color(white: 0.27),
+                    face: isCorrect ? RevioDesign.Colors.correctAnswer : Color(white: 0.37),
+                    edge: isCorrect ? RevioDesign.Colors.correctAnswerEdge : Color(white: 0.27),
                     foreground: isCorrect && colorScheme == .light ? .black : .white
                 ))
         }

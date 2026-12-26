@@ -44,6 +44,7 @@ struct HomeConcept: Identifiable {
         }
     }
 
+    var isCompleted: Bool { !exercises.isEmpty && completedCount == exercises.count }
     var completedCount: Int { exercises.count { completedExerciseIDs.contains($0.id) } }
     var dueCount: Int { exercises.count(where: \.isAvailableNow) }
 }
@@ -125,5 +126,27 @@ var homePreviewExercises: [HomeExercise] {
                      isAvailableNow: index != 1 && index != 4, conceptTitle: titles[index],
                      illustrationKey: index == 4 ? nil : "computer_science")
     } ?? []
+}
+
+/// One subject with a single exercise for each of its concepts.
+@MainActor
+var sectionPreviewExercises: [HomeExercise] {
+    let titles = ["What Is Machine Learning?", "Training and Test Data", "Linear Regression", "Activation Functions",
+                  "Backpropagation", "Convolutional Neural Networks", "Pooling Layers", "Overfitting"]
+    return titles.enumerated().compactMap { index, title in
+        let data = Data("""
+            {
+                "id": "00000000-0000-0000-0001-00000000000\(index)",
+                "concept_id": "00000000-0000-0000-0002-00000000000\(index)",
+                "exercise_type": "active_recall",
+                "question": "\(title)",
+                "difficulty": "medium",
+                "content": {}
+            }
+            """.utf8)
+        guard let exercise = try? JSONDecoder().decode(Exercise.self, from: data) else { return nil }
+        return HomeExercise(exercise: exercise, sourceTitle: "Machine Learning", conceptTitle: title,
+                            illustrationKey: "machine_learning")
+    }
 }
 #endif

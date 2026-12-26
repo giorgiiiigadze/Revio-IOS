@@ -21,8 +21,8 @@ struct MultipleChoiceExerciseView: View {
         let correct = correctOption == option.id
         let incorrectSelection = selected && isIncorrect && !correct
         let highlighted = selected || correct
-        let fill = incorrectSelection ? RevioDesign.Colors.incorrectAnswerFill : RevioDesign.Colors.green
-        let border = incorrectSelection ? RevioDesign.Colors.incorrectAnswerBorder : RevioDesign.Colors.green
+        let fill = incorrectSelection ? RevioDesign.Colors.incorrectAnswerFill : RevioDesign.Colors.correctAnswer
+        let border = incorrectSelection ? RevioDesign.Colors.incorrectAnswerBorder : RevioDesign.Colors.correctAnswer
         let neutralBorder = Color(white: colorScheme == .dark ? 0.23 : 0.8)
         let shape = RoundedRectangle(cornerRadius: 16)
 

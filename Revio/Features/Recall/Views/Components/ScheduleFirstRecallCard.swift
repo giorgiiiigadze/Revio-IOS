@@ -1,12 +1,16 @@
 import SwiftUI
 
 struct ScheduleFirstRecallCard: View {
-    private let cornerRadius: CGFloat = 16
-    private let contentPadding: CGFloat = 16
-    private let textSpacing: CGFloat = 6
-    private let illustrationWidth: CGFloat = 96
+    // TodaySummaryCard takes this card's place on Home, so it shares these.
+    static let cornerRadius: CGFloat = 16
+    static let contentPadding: CGFloat = 16
+    static let textSpacing: CGFloat = 6
+    static let minHeight = illustrationHeight - illustrationOverhang + 8
+
+    private static let illustrationWidth: CGFloat = 96
+    private static let illustrationHeight = illustrationWidth * 428 / 304
+    private static let illustrationOverhang: CGFloat = 20
     private let illustrationTrailing: CGFloat = 12
-    private let illustrationOverhang: CGFloat = 20
     private let illustrationSpacing: CGFloat = 8
 
     private let backgroundColor = Color("BlueDark")
@@ -15,15 +19,14 @@ struct ScheduleFirstRecallCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let illustrationHeight = illustrationWidth * 428 / 304
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         let stacksIllustration = dynamicTypeSize.isAccessibilitySize
 
-        VStack(alignment: .leading, spacing: textSpacing) {
+        VStack(alignment: .leading, spacing: Self.textSpacing) {
             if stacksIllustration {
                 clockIllustration
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.top, -illustrationOverhang)
+                    .padding(.top, -Self.illustrationOverhang)
             }
 
             Text("Schedule your first recall")
@@ -36,26 +39,26 @@ struct ScheduleFirstRecallCard: View {
                 .foregroundStyle(subtitleColor)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.leading, contentPadding)
-        .padding(.trailing, stacksIllustration ? contentPadding : illustrationWidth + illustrationTrailing + illustrationSpacing)
-        .padding(.vertical, contentPadding)
-        .frame(maxWidth: .infinity, minHeight: illustrationHeight - illustrationOverhang + 8, alignment: .topLeading)
+        .padding(.leading, Self.contentPadding)
+        .padding(.trailing, stacksIllustration ? Self.contentPadding : Self.illustrationWidth + illustrationTrailing + illustrationSpacing)
+        .padding(.vertical, Self.contentPadding)
+        .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .topLeading)
         .background(backgroundColor, in: shape)
         .overlay(alignment: .topTrailing) {
             if !stacksIllustration {
                 clockIllustration
                     .padding(.trailing, illustrationTrailing)
-                    .offset(y: -illustrationOverhang)
+                    .offset(y: -Self.illustrationOverhang)
             }
         }
-        .padding(.top, illustrationOverhang)
+        .padding(.top, Self.illustrationOverhang)
     }
 
     private var clockIllustration: some View {
         Image("FirstRecallClock")
             .resizable()
             .scaledToFit()
-            .frame(width: illustrationWidth)
+            .frame(width: Self.illustrationWidth)
             .accessibilityHidden(true)
             .allowsHitTesting(false)
     }

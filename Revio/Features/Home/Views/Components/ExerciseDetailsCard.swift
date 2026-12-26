@@ -84,7 +84,9 @@ struct ExerciseDetailsCard<Destination: View>: View {
 }
 
 struct ExerciseCardBorder: ViewModifier {
-    var cornerRadius: CGFloat = 42
+    static let defaultCornerRadius: CGFloat = 42
+
+    var cornerRadius = Self.defaultCornerRadius
     var lineWidth: CGFloat = 2
 
     func body(content: Content) -> some View {

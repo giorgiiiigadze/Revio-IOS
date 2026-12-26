@@ -5,7 +5,14 @@ struct HomeView: View {
     let showLearn: () -> Void
 
     @State private var visibleConceptID: UUID?
-    @State private var presentedSection: HomeConcept?
+    @State private var presentedSection: PresentedSection?
+
+    /// Keeps the banner's color at the moment it was tapped.
+    private struct PresentedSection: Identifiable {
+        let section: HomeSection
+        let palette: RevioBadgePalette
+        var id: String { section.id }
+    }
 
     init(model: ExerciseHomeModel, showLearn: @escaping () -> Void = {}) {
         self.model = model
@@ -46,8 +53,8 @@ struct HomeView: View {
         .toolbar(blockingFailure == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar(blockingFailure == nil ? .automatic : .hidden, for: .tabBar)
         .toolbar { ExerciseHomeHeader() }
-        .fullScreenCover(item: $presentedSection) { concept in
-            SectionPageView(title: concept.subjectTitle, palette: concept.palette)
+        .fullScreenCover(item: $presentedSection) { presented in
+            SectionPageView(model: model, section: presented.section, palette: presented.palette)
         }
     }
 
@@ -81,25 +88,15 @@ struct HomeView: View {
                     }
                 }
 
-                if showsFirstRecallCard || !model.upcomingReviews.isEmpty {
-                    LazyVStack(spacing: 20) {
+                if model.loaded {
+                    Group {
                         if showsFirstRecallCard {
                             ScheduleFirstRecallCard()
-                        } else {
-                            SectionDivider(title: "Coming Up")
-
-                            ForEach(model.upcomingReviews) { review in
-                                ReviewExerciseContainer(
-                                    title: review.concept_title,
-                                    subtitle: upcomingSubtitle(for: review.next_review_at),
-                                    subtitleAboveTitle: true,
-                                    isClickable: false
-                                )
-                            }
+                        } else if model.hasScheduledRecalls {
+                            TodaySummaryCard()
                         }
                     }
                     .padding(.horizontal, 21)
-                    .padding(.top, 8)
                 }
             }
             .frame(maxWidth: 600)
@@ -108,16 +105,14 @@ struct HomeView: View {
         }
         .refreshable { await model.refreshAll(restartCatalog: true) }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let visibleConcept {
-                let precedingConcepts = concepts.prefix { $0.subjectKey != visibleConcept.subjectKey }
-                let sectionNumber = Set(precedingConcepts.map(\.subjectKey)).count + 1
-
+            if let visibleConcept,
+               let section = model.sections.first(where: { $0.id == visibleConcept.subjectKey }) {
                 HomeSectionContainer(
-                    title: "Section \(sectionNumber), \(visibleConcept.subjectTitle)",
-                    subtitle: "Refresh your knowledge",
+                    title: "Section \(section.number), \(section.title)",
+                    subtitle: section.tagline,
                     palette: visibleConcept.palette
                 ) {
-                    presentedSection = visibleConcept
+                    presentedSection = PresentedSection(section: section, palette: visibleConcept.palette)
                 }
                 .accessibilityHint("Opens this section")
                 .padding(.horizontal, 21)
@@ -125,19 +120,6 @@ struct HomeView: View {
                 .padding(.top, 16)
             }
         }
-    }
-
-    private func upcomingSubtitle(for date: Date) -> String {
-        let calendar = Calendar.current
-        let day: String
-        if calendar.isDateInToday(date) {
-            day = "Today"
-        } else if calendar.isDateInTomorrow(date) {
-            day = "Tomorrow"
-        } else {
-            day = date.formatted(date: .abbreviated, time: .omitted)
-        }
-        return "\(day) · \(date.formatted(date: .omitted, time: .shortened))"
     }
 }
 

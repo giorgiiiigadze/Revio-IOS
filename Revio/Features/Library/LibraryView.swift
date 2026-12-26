@@ -39,7 +39,7 @@ struct LibraryView: View {
         libraryContent(availableGroups: availableGroups, concepts: concepts,
                        conceptID: conceptID, reviewDates: reviewDates)
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
-        .overlay { bottomGradient }
+        .overlay { BottomGlow() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { libraryHeader(groups: groups, concepts: concepts, subjectID: subjectID) }
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
@@ -139,24 +139,6 @@ struct LibraryView: View {
                 }
             }
         }
-    }
-
-    private var bottomGradient: some View {
-        let blue = Color("LaunchBlue")
-
-        return Color.clear
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [blue.opacity(0), blue],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 200)
-                .opacity(0.25)
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 
     private func libraryHeader(groups: [SubjectGroup], concepts: [HomeConcept], subjectID: String?) -> some ToolbarContent {
