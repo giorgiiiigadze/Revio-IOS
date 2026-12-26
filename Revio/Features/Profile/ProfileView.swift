@@ -75,7 +75,7 @@ struct ProfileView<Account: View>: View {
 
     private var activitySection: some View {
         VStack(spacing: 12) {
-            FilterContaienr(options: FilterPeriod.allCases, selection: $activityPeriod) { $0.title }
+            FilterContainer(options: FilterPeriod.allCases, selection: $activityPeriod) { $0.title }
                 .accessibilityLabel("Practice activity period")
 
             VStack(alignment: .leading, spacing: 8) {

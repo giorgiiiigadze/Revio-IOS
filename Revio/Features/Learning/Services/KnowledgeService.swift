@@ -1,47 +1,5 @@
 import Foundation
 
-enum SourceType: String, CaseIterable, Codable { case text, prompt }
-enum SourceStatus: String, Codable { case pending, processing, completed, failed }
-struct SourceMaterial: Decodable, Identifiable {
-    let id: UUID
-    let title: String
-    let source_type: String
-    let knowledge_generated: Bool?
-    let exercise_status: String?
-    let can_generate_more_exercises: Bool?
-    let additional_exercises_pending: Bool?
-    let error_message: String?
-    let status: SourceStatus
-}
-struct Subject: Decodable, Identifiable {
-    let id: UUID
-    let title: String
-    let description: String
-    let illustration_key: String?
-}
-struct Topic: Decodable, Identifiable {
-    let id: UUID
-    let subject: UUID
-    let title: String
-    let description: String
-}
-struct Concept: Decodable, Identifiable {
-    let id: UUID
-    let topic: UUID
-    let title: String
-    let explanation: String
-}
-struct Page<T: Decodable>: Decodable {
-    let count: Int
-    let next: String?
-    let results: T
-}
-struct SourceKnowledge: Decodable {
-    var subjects: [Subject]
-    var topics: [Topic]
-    var concepts: [Concept]
-}
-
 @MainActor
 struct KnowledgeService {
     let auth: AuthService
@@ -82,17 +40,4 @@ struct KnowledgeService {
         }
         return result
     }
-}
-
-func learningError(_ error: Error) -> String {
-    if let api = error as? APIError { return api.message }
-    if let url = error as? URLError {
-        switch url.code {
-        case .timedOut: return "The request timed out. Check the current status before trying again."
-        case .notConnectedToInternet, .networkConnectionLost: return "Connection interrupted. Check your internet connection."
-        case .cancelled: return "The request was interrupted. Check the current status."
-        default: return "Could not connect to the server. Please try again."
-        }
-    }
-    return "The server response could not be read. Please try again."
 }

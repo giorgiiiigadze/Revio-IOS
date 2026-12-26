@@ -19,6 +19,20 @@ development or an HTTPS origin for a hosted server. For local device testing, ru
 Django on `0.0.0.0:8000`, add your Mac's LAN address to Django's allowed hosts,
 and allow local network access when prompted.
 
+## Project structure
+
+- `Revio/App/`: entry point, launch and sign-in state, splash, and the tab bar.
+- `Revio/Core/Networking/`: authenticated transport, JSON dates, and user-facing error text.
+- `Revio/DesignSystem/`: design values, `Styles/`, and `Components/` shared by several features.
+- `Revio/Features/<Feature>/`: one folder per feature (Auth, Onboarding, Home, Library, Learning,
+  Practice, Recall, Profile, Streak). Larger features split into `Models/`, `Services/`, and
+  `Views/`, with smaller pieces in `Views/Components/`.
+- `Revio/Resources/`: assets, animations, and fonts.
+
+Xcode follows the `Revio` folder, so new files join the app target automatically.
+`Package.swift` lists the non-UI folders that the macOS tests compile; add a new feature's
+`Models` and `Services` folders there.
+
 ## Library typography
 
 To use General Sans in Library headers, download it from
@@ -52,11 +66,11 @@ task. Learning views are discarded on logout or terminal authentication failure.
 
 - `Revio/Core/Networking/AuthService.swift`: extends the existing authenticated transport with
   API paths, bounded timeouts, one refresh/retry and concurrent refresh coordination.
-- `Revio/App/ContentView.swift`: preserves authentication and installs Learn/Library tabs.
-- `Revio/Features/Learning/KnowledgeService.swift`: backend response models, source and knowledge
-  services, complete knowledge pagination, same-origin validation for pagination URLs.
-- `Revio/Features/Learning/LearnModel.swift`: submission, processing, recovery and result state.
-- `Revio/Features/Learning/LearningViews.swift`: native forms, source history, generated hierarchy,
+- `Revio/App/ContentView.swift`: preserves authentication. `Revio/App/LearningTabs.swift` installs the tabs.
+- `Revio/Features/Learning/Services/KnowledgeService.swift` and `Models/KnowledgeModels.swift`:
+  backend response models, source and knowledge services, complete knowledge pagination, same-origin validation for pagination URLs.
+- `Revio/Features/Learning/Models/LearnModel.swift`: submission, processing, recovery and result state.
+- `Revio/Features/Learning/Views/`: native forms, source history, generated hierarchy,
   paginated library lists and concept details.
 - `Package.swift`, `Tests/RevioCoreTests/WorkflowTests.swift`: a macOS XCTest
   harness for shared non-UI app code. No iOS test target existed.
@@ -132,9 +146,10 @@ Knowledge is retained when exercises fail. Concept detail screens in both Learn
 and Library offer Practice Concept. No generation request occurs when starting practice.
 
 New files:
-- `Revio/Features/Practice/Exercise.swift`: typed exercise content decoding, source/concept listing,
+- `Revio/Features/Practice/Models/Exercise.swift` and `Services/ExerciseService.swift`:
+  typed exercise content decoding, source/concept listing,
   detail retrieval, filters and guarded generation retry.
-- `Revio/Features/Practice/PracticeSessionModel.swift`: observable in-memory responses, skips,
+- `Revio/Features/Practice/Models/PracticeSessionModel.swift`: observable in-memory responses, skips,
   loading/errors, progress, completion, cancellation fencing and logout cleanup.
 - `Revio/Features/Practice/Views/`: shared session and source generation recovery views.
   `Components/` contains the countdown, progress, prompt, answer inputs, actions, feedback, and completion views.
@@ -146,8 +161,8 @@ New files:
 
 Modified AuthService adds a logout notification; KnowledgeService decodes the two
 backend generation fields; LearnModel loads existing knowledge even when exercise
-generation failed; LearningViews supplies both entry points. Package.swift excludes
-SwiftUI practice views from the existing macOS test harness. The existing Xcode
+generation failed; the Learning views supply both entry points. Package.swift leaves
+SwiftUI practice views out of the existing macOS test harness. The existing Xcode
 project changes were preserved.
 
 Authenticated routes verified from Django serializers/views:
@@ -210,22 +225,21 @@ Django selects and orders exercises, evaluates answers, computes results, and
 schedules recalls. No scoring, AI calls, retention calculations, or FSRS algorithm
 runs in the app.
 
-- `PracticeAPI.swift` contains typed session assignments, attempts, reference answers,
-  results and authenticated services. `PracticeSessionModel.swift` manages the shared
+- `PracticeModels.swift` contains typed session assignments, attempts, reference answers
+  and results; `PracticeService.swift` contains the authenticated services. `PracticeSessionModel.swift` manages the shared
   practice/recall state machine, resumption, immutable submission IDs/payloads,
   timeout reconciliation, pending/failed evaluations, reveal, skip and finalization.
 - `Views/PracticeSessionView.swift` and its components handle
   Check → Feedback → Continue, real flashcard reveals/self-assessments, saved-session
   closing, explicit abandonment and backend completion results. Semantic feedback
-  colors and existing brand buttons/surfaces come from `DesignSystem.swift`.
-- `Features/Recall/RecallService.swift`, `RecallModels.swift`, and `RecallViews.swift`
-  provide Home, Schedule, subject recall actions, concept state/history, calendar
+  colors and existing brand buttons/surfaces come from `RevioDesign.swift`.
+- `Features/Recall/` (`Models`, `Services` and `Views`) provides Home, Schedule, subject recall actions, concept state/history, calendar
   counts, selected-date workloads and historical completions. Existing Learn,
   Library, source recovery and concept navigation are reused.
 - `AuthService.swift` supports nested JSON request bodies through the existing JWT
   refresh flow and shares per-scope session creation guards. Logout clears learning
-  models, creation guards and pending request IDs. `Package.swift` includes the new
-  core files and excludes SwiftUI views from macOS tests.
+  models, creation guards and pending request IDs. `Package.swift` lists the
+  core folders and leaves SwiftUI views out of macOS tests.
 
 Integrated routes, verified against the adjacent Django repository:
 

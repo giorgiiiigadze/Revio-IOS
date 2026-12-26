@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct FilterContaienr<Option: Hashable>: View {
+struct FilterContainer<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let title: (Option) -> LocalizedStringKey
@@ -55,10 +55,10 @@ enum FilterPeriod: CaseIterable {
     }
 }
 
-#Preview("FilterContaienr — Dark") {
+#Preview("FilterContainer — Dark") {
     @Previewable @State var selection: FilterPeriod = .week
 
-    FilterContaienr(options: FilterPeriod.allCases, selection: $selection) { $0.title }
+    FilterContainer(options: FilterPeriod.allCases, selection: $selection) { $0.title }
         .padding(21)
         .frame(width: 390)
         .background(RevioDesign.Colors.tabPageBackground)
