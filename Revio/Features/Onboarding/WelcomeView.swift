@@ -13,7 +13,7 @@ struct WelcomeView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isTransitioning = false
-    @State private var answerReactions = 0
+    @State private var reaction = RevReaction()
 
     @Binding var stage: Stage
     let question: OnboardingQuestion
@@ -54,9 +54,10 @@ struct WelcomeView: View {
         }
         .onChange(of: AnswerSelection(questionID: question.id, answerID: selectedAnswerID)) { old, new in
             // Moving between questions also changes the selection; only react to a pick.
-            guard old.questionID == new.questionID, new.answerID != nil,
+            guard old.questionID == new.questionID,
+                  let answer = question.answers.first(where: { $0.id == new.answerID }),
                   isPersonalizing, !isTransitioning, !reduceMotion else { return }
-            answerReactions += 1
+            reaction = RevReaction(count: reaction.count + 1, mood: answer.mood)
         }
         .preferredColorScheme(.light)
     }
@@ -119,7 +120,7 @@ struct WelcomeView: View {
                 RevIntroductionAnimation(scale: scale, isCompact: isCompact)
                     .scaleEffect(size / largeMascotSize)
                     .frame(width: size, height: size)
-                    .modifier(RevAnswerReaction(trigger: answerReactions, isActive: isPersonalizing && !reduceMotion, size: size))
+                    .modifier(RevAnswerReaction(reaction: reaction, isActive: isPersonalizing && !reduceMotion, size: size))
                     .modifier(RevTakeoff(isActive: isPersonalizing && !reduceMotion))
                     .position(
                         x: isPersonalizing ? target.x : centerX,
@@ -160,85 +161,6 @@ struct WelcomeView: View {
 private struct AnswerSelection: Equatable {
     let questionID: String
     let answerID: String?
-}
-
-// Rev glances toward the answers, blinks, then hops once. The live eyes are
-// covered by matching SwiftUI eyes while the reaction plays.
-private struct RevAnswerReaction: ViewModifier {
-    let trigger: Int
-    let isActive: Bool
-    let size: CGFloat
-
-    nonisolated private struct Pose {
-        var eyeCover: CGFloat = 0
-        var look: CGFloat = 0
-        var eyeOpen: CGFloat = 1
-        var squash: CGFloat = 0
-        var lift: CGFloat = 0
-    }
-
-    func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: Pose(), trigger: trigger) { mascot, animatedPose in
-            let pose = isActive ? animatedPose : Pose()
-            mascot
-                .overlay {
-                    if pose.eyeCover > 0.5 {
-                        eyes(pose)
-                    }
-                }
-                .scaleEffect(x: 1 + 0.08 * pose.squash, y: 1 - 0.12 * pose.squash, anchor: .bottom)
-                .offset(y: -pose.lift)
-        } keyframes: { _ in
-            KeyframeTrack(\.eyeCover) {
-                MoveKeyframe(1)
-                LinearKeyframe(1, duration: 0.92)
-                MoveKeyframe(0)
-            }
-            KeyframeTrack(\.look) {
-                CubicKeyframe(1, duration: 0.14)
-                LinearKeyframe(1, duration: 0.3)
-                CubicKeyframe(0, duration: 0.16)
-            }
-            KeyframeTrack(\.eyeOpen) {
-                LinearKeyframe(1, duration: 0.26)
-                CubicKeyframe(0.1, duration: 0.07)
-                CubicKeyframe(1, duration: 0.1)
-            }
-            KeyframeTrack(\.squash) {
-                LinearKeyframe(0, duration: 0.4)
-                CubicKeyframe(1, duration: 0.09)
-                CubicKeyframe(-0.5, duration: 0.1)
-                CubicKeyframe(0, duration: 0.13)
-                CubicKeyframe(0.6, duration: 0.08)
-                CubicKeyframe(0, duration: 0.12)
-            }
-            KeyframeTrack(\.lift) {
-                LinearKeyframe(0, duration: 0.48)
-                CubicKeyframe(9, duration: 0.12)
-                CubicKeyframe(0, duration: 0.12)
-            }
-        }
-    }
-
-    nonisolated private func eyes(_ pose: Pose) -> some View {
-        // Same artwork units as StaticIntroductionMascot's compact pose.
-        let unit = size / 647.65
-
-        return ZStack {
-            Color("LaunchBlue")
-                .frame(width: 290 * unit, height: 230 * unit)
-
-            HStack(spacing: 66.73 * unit) {
-                Capsule()
-                Capsule()
-            }
-            .foregroundStyle(Color(red: 1, green: 252.0 / 255, blue: 244.0 / 255))
-            .frame(width: 214.85 * unit, height: 147.79 * unit)
-            .scaleEffect(y: pose.eyeOpen)
-            .offset(x: 34 * unit * pose.look, y: 40 * unit * pose.look)
-        }
-        .offset(y: 46.32 * unit)
-    }
 }
 
 // The Rive file exposes eye position only. Close two blue lids over the
