@@ -2,12 +2,14 @@ import SwiftUI
 
 struct HomeView: View {
     let model: ExerciseHomeModel
+    let showLearn: () -> Void
 
     @State private var visibleConceptID: UUID?
     @State private var presentedSection: HomeConcept?
 
-    init(model: ExerciseHomeModel) {
+    init(model: ExerciseHomeModel, showLearn: @escaping () -> Void = {}) {
         self.model = model
+        self.showLearn = showLearn
     }
 
     #if DEBUG
@@ -52,7 +54,7 @@ struct HomeView: View {
     private var homeContent: some View {
         let concepts = model.concepts
         let visibleConcept = concepts.first { $0.id == visibleConceptID } ?? concepts.first
-        let showsFirstRecallCard = model.loaded && model.error == nil && model.upcomingReviews.isEmpty
+        let showsFirstRecallCard = model.loaded && model.error == nil && !model.hasScheduledRecalls
         return ScrollView {
             VStack(spacing: 16) {
                 if model.loaded, model.error != nil {
@@ -60,15 +62,17 @@ struct HomeView: View {
                         .padding(.horizontal, 21)
                 }
                 if model.loaded && concepts.isEmpty {
-                    ContentUnavailableView("No concepts yet", systemImage: "rectangle.on.rectangle",
-                                           description: Text("Generate exercises from your study material in Learn."))
+                    NoConceptsView(systemImage: "rectangle.on.rectangle", addMaterial: showLearn)
                 } else {
                     HomeConceptCarousel(concepts: concepts, visibleConceptID: $visibleConceptID, showsSkeleton: !model.loaded) { concept in
                         HomeConceptCard(concept: concept) {
                             ConceptExercisesView(model: model, concept: concept)
-                        } review: {
+                        } session: {
                             if let auth = model.auth {
-                                PracticeSessionView(auth: auth, launch: .recall(.concept(concept.id)))
+                                let launch: SessionLaunch = concept.dueCount > 0
+                                    ? .recall(.concept(concept.id))
+                                    : .practice(.concept(concept.id))
+                                PracticeSessionView(auth: auth, launch: launch)
                             } else {
                                 Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
                                     .padding()
@@ -244,6 +248,23 @@ struct ConceptExercisesView: View {
             guard !current.contains(where: { $0 == selectedID }) else { return }
             let previousIndex = previous.firstIndex { $0 == selectedID } ?? 0
             selectedID = current[safe: min(previousIndex, current.count - 1)]
+        }
+    }
+}
+
+/// Shared by Home and Library so a new account always has a way to add its first material.
+struct NoConceptsView: View {
+    let systemImage: String
+    let addMaterial: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No concepts yet", systemImage: systemImage)
+        } description: {
+            Text("Add study material to generate concepts and exercises.")
+        } actions: {
+            Button("Add study material", action: addMaterial)
+                .buttonStyle(.bordered)
         }
     }
 }

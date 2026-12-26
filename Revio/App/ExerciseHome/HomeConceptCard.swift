@@ -1,9 +1,9 @@
 import SwiftUI
 
-struct HomeConceptCard<Details: View, Review: View>: View {
+struct HomeConceptCard<Details: View, Session: View>: View {
     let concept: HomeConcept
     @ViewBuilder let details: () -> Details
-    @ViewBuilder let review: () -> Review
+    @ViewBuilder let session: () -> Session
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -50,18 +50,12 @@ struct HomeConceptCard<Details: View, Review: View>: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("\(completedCount) of \(totalCount) completed")
 
-                if concept.dueCount > 0 {
-                    PracticeSessionButton("Start review") {
-                        ExerciseCountdownView(start: review)
-                    }
-                    .accessibilityLabel("Start review for \(concept.title)")
-                    .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
-                                                        face: palette.base, edge: palette.dark,
-                                                        foreground: .white, premium: true))
-                } else {
-                    NavigationLink("View exercises", destination: details)
-                        .buttonStyle(actionStyle(palette))
+                PracticeSessionButton("Practice Concept") {
+                    ExerciseCountdownView(start: session)
                 }
+                .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
+                                                    face: palette.base, edge: palette.dark,
+                                                    foreground: .white, premium: concept.dueCount > 0))
             }
         }
         .padding(.horizontal, 18)
@@ -94,24 +88,17 @@ struct HomeConceptCard<Details: View, Review: View>: View {
         if completed == 1 { return "And so it begins…" }
         return "The plot thickens…"
     }
-
-    private func actionStyle(_ palette: RevioBadgePalette) -> RevioPrimaryButtonStyle {
-        return RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
-                                       face: palette.base,
-                                       edge: palette.dark,
-                                       foreground: .white)
-    }
 }
 
 #if DEBUG
 #Preview("Concept Card — Review Due") {
     HomeConceptCardPreview(title: "Activation Functions")
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
 }
 
 #Preview("Concept Card — No Review Due") {
     HomeConceptCardPreview(title: "Pooling Layers")
-        .preferredColorScheme(.light)
+        .preferredColorScheme(.dark)
 }
 
 private struct HomeConceptCardPreview: View {
@@ -126,7 +113,7 @@ private struct HomeConceptCardPreview: View {
             if let concept = model.concepts.first(where: { $0.title == title }) {
                 HomeConceptCard(concept: concept) {
                     Text(concept.title)
-                } review: {
+                } session: {
                     Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
                 }
                 .padding(21)

@@ -85,7 +85,7 @@ struct HomeConceptCarousel<Card: View>: View {
         HomeConceptCarousel(concepts: model.concepts, visibleConceptID: $visibleConceptID) { concept in
             HomeConceptCard(concept: concept) {
                 Text(concept.title)
-            } review: {
+            } session: {
                 Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
                     .padding()
             }

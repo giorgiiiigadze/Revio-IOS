@@ -23,22 +23,11 @@ struct LearningTabs<Profile: View>: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                HomeView(model: homeModel)
+                HomeView(model: homeModel, showLearn: { showingSourceSheet = true })
             }
             .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
             NavigationStack {
                 RecallScheduleView(auth: auth) { showingSourceSheet = true }
-            }
-            .sheet(isPresented: $showingSourceSheet) {
-                NavigationStack {
-                    LearnView(model: learn)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Close") { showingSourceSheet = false }
-                            }
-                        }
-                }
-                .modifier(PracticeSessionHost())
             }
             .tabItem { Label("Schedule", systemImage: "calendar") }.tag(Tab.schedule)
             NavigationStack {
@@ -57,10 +46,18 @@ struct LearningTabs<Profile: View>: View {
             profile()
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
-        .modifier(PracticeSessionHost(onDismiss: {
-            homeModel.invalidateLiveData()
-            if showsExerciseCatalog { Task { await homeModel.refreshAll(force: false) } }
-        }))
+        .sheet(isPresented: $showingSourceSheet) {
+            NavigationStack {
+                LearnView(model: learn)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { showingSourceSheet = false }
+                        }
+                    }
+            }
+            .modifier(PracticeSessionHost(onDismiss: refreshAfterPractice))
+        }
+        .modifier(PracticeSessionHost(onDismiss: refreshAfterPractice))
         .tint(colorScheme == .dark ? .white : .black)
         .task(id: selectedTab) {
             guard showsExerciseCatalog else { return }
@@ -91,6 +88,11 @@ struct LearningTabs<Profile: View>: View {
                 Task { await homeModel.refreshAll(force: false) }
             }
         }
+    }
+
+    private func refreshAfterPractice() {
+        homeModel.invalidateLiveData()
+        if showsExerciseCatalog { Task { await homeModel.refreshAll(force: false) } }
     }
 }
 
@@ -194,7 +196,7 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
         List {
             ForEach(items) { item in row(item) }
             if busy { ProgressView("Loading…") }
-            if loaded && items.isEmpty && error == nil { Text("Nothing here yet. Generate knowledge in Learn.") }
+            if loaded && items.isEmpty && error == nil { Text("Nothing here yet. Add study material to get started.") }
             if let error { Text(error).foregroundStyle(RevioDesign.Colors.error); Button("Retry") { Task { await load(reset: retryReset) } } }
             if next != nil { Button("Load more") { Task { await load(reset: false) } }.disabled(busy) }
         }
@@ -230,6 +232,7 @@ struct APIList<Item: Decodable & Identifiable, Row: View>: View {
 struct SubjectView: View {
     let model: LearnModel
     let subject: Subject
+    @State private var availableRecalls = 0
     private var service: KnowledgeService { model.service }
     var body: some View {
         APIList(service: service, path: "subjects/\(subject.id)/topics/", title: subject.title) { (topic: Topic) in
@@ -239,8 +242,30 @@ struct SubjectView: View {
         }.toolbar { ToolbarItem(placement: .secondaryAction) {
             PracticeSessionButton("Practice subject") { PracticeSessionView(auth: service.auth, target: .subject(subject.id)) }
         }; ToolbarItem(placement: .secondaryAction) {
-            SubjectRecallAction(subjectID: subject.id, auth: service.auth)
+            PracticeSessionButton("Recall due concepts") {
+                PracticeSessionView(auth: service.auth, launch: .recall(.subject(subject.id)))
+            }
+            .disabled(availableRecalls == 0)
         } }
+        // Counted here because a closed overflow menu does not run its items' tasks.
+        .task {
+            while !Task.isCancelled {
+                await refreshAvailableRecalls()
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in
+            Task { await refreshAvailableRecalls() }
+        }
+    }
+
+    private func refreshAvailableRecalls() async {
+        do {
+            let summary = try await RecallService(auth: service.auth).summary(subject: subject.id)
+            if service.auth.hasSession && !Task.isCancelled { availableRecalls = summary.available_now_count }
+        } catch {
+            if !Task.isCancelled { availableRecalls = 0 }
+        }
     }
 }
 struct TopicView: View {

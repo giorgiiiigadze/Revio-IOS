@@ -47,6 +47,8 @@ final class ExerciseHomeModel {
 
     var loaded: Bool { catalogReady && recallsReady && progressReady }
     var error: PageLoadFailure? { catalogError ?? recallError ?? progressError }
+    /// True once any concept has a recall, whether it is due now or scheduled for later.
+    var hasScheduledRecalls: Bool { !dueByConcept.isEmpty || !upcomingReviews.isEmpty }
     var reviewDatesByConcept: [UUID: Date] {
         var dates = dueByConcept.mapValues(\.next_review_at)
         for review in upcomingReviews { dates[review.concept_id] = review.next_review_at }
@@ -123,8 +125,6 @@ final class ExerciseHomeModel {
             ?? dueExercises.first
     }
 
-
-
     func invalidateCatalog() {
         catalogInvalidated = true
     }
@@ -142,17 +142,20 @@ final class ExerciseHomeModel {
         let now = Date()
         guard needsLiveRefresh(at: now) || needsCatalogRefresh(at: now) else { return }
         loading = true
-        defer { loading = false }
-
-        repeat {
-            let fetchCatalog = needsCatalogRefresh(at: .now)
-            let refreshLive = needsLiveRefresh(at: .now)
-            catalogInvalidated = false
-            liveInvalidated = false
-            async let catalog: Void = fetchCatalog ? refreshCatalog(auth: auth) : ()
-            async let live: Void = refreshLive ? refreshLiveData(auth: auth) : ()
-            _ = await (catalog, live)
-        } while (catalogInvalidated || liveInvalidated) && !Task.isCancelled && auth.hasSession
+        // Home and Library share this refresh. Switching tabs cancels the caller, so the work
+        // runs in its own task; otherwise the next tab would skip it and keep stale data.
+        await Task {
+            defer { loading = false }
+            repeat {
+                let fetchCatalog = needsCatalogRefresh(at: .now)
+                let refreshLive = needsLiveRefresh(at: .now)
+                catalogInvalidated = false
+                liveInvalidated = false
+                async let catalog: Void = fetchCatalog ? refreshCatalog(auth: auth) : ()
+                async let live: Void = refreshLive ? refreshLiveData(auth: auth) : ()
+                _ = await (catalog, live)
+            } while (catalogInvalidated || liveInvalidated) && auth.hasSession
+        }.value
     }
 
     private func needsCatalogRefresh(at date: Date) -> Bool {
@@ -169,11 +172,7 @@ final class ExerciseHomeModel {
         async let recalls: Void = refreshRecalls(auth: auth)
         async let progress: Void = refreshSessionProgress(auth: auth)
         _ = await (recalls, progress)
-        if Task.isCancelled {
-            liveInvalidated = true
-        } else if auth.hasSession {
-            lastLiveRefresh = .now
-        }
+        if auth.hasSession { lastLiveRefresh = .now }
     }
 
     private func refreshCatalog(auth: AuthService) async {
@@ -218,8 +217,7 @@ final class ExerciseHomeModel {
             catalogError = nil
             lastCatalogRefresh = .now
         } catch {
-            if Task.isCancelled { catalogInvalidated = true }
-            guard !Task.isCancelled, auth.hasSession else { return }
+            guard auth.hasSession else { return }
             catalogError = PageLoadFailure(error)
         }
     }

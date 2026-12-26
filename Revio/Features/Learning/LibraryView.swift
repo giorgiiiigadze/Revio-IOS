@@ -77,8 +77,7 @@ struct LibraryView: View {
                             ProgressView("Loading concepts…")
                                 .frame(maxWidth: .infinity, minHeight: 200)
                         } else if concepts.isEmpty {
-                            ContentUnavailableView("No concepts yet", systemImage: "books.vertical",
-                                                   description: Text("Generate exercises from your study material in Learn."))
+                            NoConceptsView(systemImage: "books.vertical", addMaterial: showLearn)
                         } else {
                             if let exercise = model.recommendedExercise(
                                 in: concepts.filter { conceptID == nil || $0.id == conceptID }

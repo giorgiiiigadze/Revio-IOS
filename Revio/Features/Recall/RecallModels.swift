@@ -62,6 +62,7 @@ final class RecallScheduleModel {
     private(set) var nextReview: RecallState?
     private(set) var completed: [CompletedRecall] = []
     private(set) var completedCountsByDay: [String: Int] = [:]
+    private var lastKnownToday = Date()
     private var loadedRequestKey: String?
     private(set) var busy = false
     private(set) var error: String?
@@ -91,6 +92,12 @@ final class RecallScheduleModel {
         let calendar = calendar
         guard let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start else { return [] }
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+    /// Moves a schedule still showing today onto the new day after midnight. Other weeks stay put.
+    func followToday(now: Date = .now) {
+        defer { lastKnownToday = now }
+        guard calendar.isDate(date, inSameDayAs: lastKnownToday), !calendar.isDate(date, inSameDayAs: now) else { return }
+        date = now
     }
     func moveWeek(by offset: Int) {
         if let next = calendar.date(byAdding: .weekOfYear, value: offset, to: date) {

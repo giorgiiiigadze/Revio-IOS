@@ -46,7 +46,8 @@ struct ExerciseDetailsCard<Destination: View>: View {
                     font: RevioDesign.Typography.conceptCardAction,
                     face: palette.base,
                     edge: palette.dark,
-                    foreground: .white
+                    foreground: .white,
+                    premium: showsDueReviewAction
                 )
             )
         }
@@ -58,7 +59,11 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
     private var actionTitle: LocalizedStringKey {
         if resumesSession { return "Resume session" }
-        return exercise.isAvailableNow ? "Due for review" : "Start Exercise"
+        return showsDueReviewAction ? "Due for review" : "Start Exercise"
+    }
+
+    private var showsDueReviewAction: Bool {
+        exercise.isAvailableNow && !resumesSession
     }
 
     // MARK: - Step Component

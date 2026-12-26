@@ -29,63 +29,63 @@ struct PracticeSessionView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
-            if let result = model.result, model.isCompleted {
-                PracticeCompletionView(result: result) { dismiss() }
-            } else if model.isAbandoned {
-                Text("This session was ended. Your recorded answers are saved.")
-                Button("Return") { dismiss() }
-            } else {
-                if let exercise = model.current {
-                    if isMultipleChoice {
-                        Text(exercise.question)
-                            .font(RevioDesign.Typography.authTitle)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer(minLength: 0)
-                        exerciseContent(exercise)
-                            .offset(y: -RevioDesign.Spacing.medium)
-                        Spacer(minLength: 0)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+                    if let result = model.result, model.isCompleted {
+                        PracticeCompletionView(result: result) { dismiss() }
+                    } else if model.isAbandoned {
+                        Text("This session was ended. Your recorded answers are saved.")
+                        Button("Return") { dismiss() }
                     } else {
-                        if exercise.content.isStructured {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+                        if let exercise = model.current {
+                            if isMultipleChoice {
+                                Text(exercise.question)
+                                    .font(RevioDesign.Typography.authTitle)
+                                    .accessibilityAddTraits(.isHeader)
+                                Spacer(minLength: 0)
+                                exerciseContent(exercise)
+                                    .offset(y: -RevioDesign.Spacing.medium)
+                                Spacer(minLength: 0)
+                            } else {
+                                if exercise.content.isStructured {
                                     Text(exercise.question)
                                         .font(RevioDesign.Typography.authTitle)
                                         .accessibilityAddTraits(.isHeader)
                                     exerciseContent(exercise)
+                                } else {
+                                    ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
+                                    exerciseContent(exercise)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                if isFlashcard, model.feedback == nil {
+                                    ExerciseActionsView(model: model, isFlashcard: true)
+                                }
                             }
-                            .scrollDismissesKeyboard(.interactively)
-                        } else {
-                            ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
-                            exerciseContent(exercise)
+                        } else if model.readyToComplete {
+                            Text("All exercises are resolved. Finish to save your results and schedule recalls.")
+                            Button("Finish session") { Task { await model.finish() } }
+                                .modifier(ExercisePrimaryActionStyle())
+                        } else if model.session == nil && !model.isLoading {
+                            Button("Open or recover session") { Task { await model.load() } }
                         }
-                        if isFlashcard, model.feedback == nil {
-                            ExerciseActionsView(model: model, isFlashcard: true)
+                        if let error = model.error {
+                            Text(error).foregroundStyle(RevioDesign.Colors.error)
+                            if model.session != nil { Button("Refresh saved session") { Task { await model.recover() } } }
                         }
+                        if model.isLoading { ProgressView("Saving or retrieving learning progress…") }
                     }
-                } else if model.readyToComplete {
-                    Text("All exercises are resolved. Finish to save your results and schedule recalls.")
-                    Button("Finish session") { Task { await model.finish() } }
-                        .modifier(ExercisePrimaryActionStyle())
-                } else if model.session == nil && !model.isLoading {
-                    Button("Open or recover session") { Task { await model.load() } }
                 }
-                if let error = model.error {
-                    Text(error).foregroundStyle(RevioDesign.Colors.error)
-                    if model.session != nil { Button("Refresh saved session") { Task { await model.recover() } } }
-                }
-                if model.isLoading { ProgressView("Saving or retrieving learning progress…") }
+                .padding()
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .topLeading)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .id(model.current?.id)
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .disabled(model.isLoading)
         .safeAreaInset(edge: .top, spacing: 0) {
             ExerciseSessionHeader(
                 progress: headerProgress,
-                canClose: !model.isLoading,
                 showsSessionOptions: showsSessionOptions,
                 canEndSession: !model.isLoading && !model.pending,
                 closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
@@ -152,12 +152,13 @@ struct PracticeSessionView: View {
         .confirmationDialog("End this session?", isPresented: $confirmingAbandon) {
             Button("End session", role: .destructive) { Task { await model.finish(abandon: true) } }
         } message: { Text("Recorded answers remain saved. This session will no longer accept answers.") }
-        .task { await model.load() }
+        // Closing mid-request must not cancel session creation, which would leave its outcome unknown.
+        .task { await Task { await model.load() }.value }
         .task(id: model.pending) {
             while model.pending && !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(3)) } catch { return }
+                // Slow down after a failed check instead of stopping, so a brief outage recovers by itself.
+                do { try await Task.sleep(for: .seconds(model.error == nil ? 3 : 10)) } catch { return }
                 await model.recover()
-                if model.error != nil { return }
             }
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active && model.session != nil { Task { await model.recover() } } }
@@ -209,7 +210,6 @@ struct PracticeSessionView: View {
 
 private struct ExerciseSessionHeader: View {
     let progress: ExerciseProgressView?
-    let canClose: Bool
     let showsSessionOptions: Bool
     let canEndSession: Bool
     let closeLabel: LocalizedStringKey
@@ -257,7 +257,6 @@ private struct ExerciseSessionHeader: View {
             .buttonStyle(RevioPlainButtonStyle())
             .accessibilityLabel(Text(closeLabel))
             .accessibilitySortPriority(1)
-            .disabled(!canClose)
         }
         .padding(.horizontal)
         .padding(.vertical, 4)

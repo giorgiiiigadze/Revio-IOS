@@ -128,7 +128,7 @@ final class PracticeSessionModel {
                         fetched = try await api.create(target, size: preferredExercise?.sessionSize)
                         service.auth.uncertainPracticeScopes.remove(key)
                     } catch {
-                        if let api = error as? APIError, (400..<500).contains(api.status) { service.auth.uncertainPracticeScopes.remove(key) }
+                        if Self.createdNothing(error) { service.auth.uncertainPracticeScopes.remove(key) }
                         throw error
                     }
                 }
@@ -138,6 +138,12 @@ final class PracticeSessionModel {
             let start = fetched.exercises.first { $0.id == preferredExercise?.id && !$0.resolved }?.id
             apply(fetched, preserveCurrent: false, startingAt: start)
         } catch { report(error, version: version) }
+    }
+    /// Rejected or never delivered, so trying again cannot create a second session.
+    private static func createdNothing(_ error: Error) -> Bool {
+        if let api = error as? APIError { return (400..<500).contains(api.status) }
+        let undelivered: [URLError.Code] = [.notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed]
+        return (error as? URLError).map { undelivered.contains($0.code) } ?? false
     }
     private func apply(_ fetched: PracticeSession, preserveCurrent: Bool, startingAt: UUID? = nil) {
         let oldExercise = current?.id

@@ -18,7 +18,7 @@ struct RecallHomeView: View {
                     } else if summary.hasHistory {
                         Text("You're caught up. Nice work!")
                     } else {
-                        Text("Add study notes in Learn and complete your first practice session to start scheduling recalls.")
+                        Text("Add study material and complete your first practice session to start scheduling recalls.")
                     }
                     LabeledContent("Scheduled today", value: "\(summary.due_today_count)")
                     LabeledContent("Overdue", value: "\(summary.overdue_count)")
@@ -147,17 +147,17 @@ struct RecallScheduleView: View {
         .task {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                if phase == .active { await model.refresh() }
+                if phase == .active { model.followToday(); await model.refresh() }
             }
         }
         .refreshable { await model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await model.refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in Task { await model.refresh() } }
-        .onChange(of: phase) { _, value in if value == .active { Task { await model.refresh() } } }
+        .onChange(of: phase) { _, value in if value == .active { model.followToday(); Task { await model.refresh() } } }
     }
 
     private var weekDays: [ScheduleWeekdayStrip.Day] {
-        let pendingCounts = Dictionary(uniqueKeysWithValues: model.days.map { ($0.date, $0.recall_count) })
+        let pendingCounts = Dictionary(model.days.map { ($0.date, $0.recall_count) }, uniquingKeysWith: +)
         return model.weekDates.map { date in
             let day = RecallService.day(date)
             return ScheduleWeekdayStrip.Day(
@@ -192,7 +192,7 @@ struct ConceptRecallSection: View {
     @State private var busy = false
     @State private var error: String?
     var body: some View {
-        Section("Recall schedule") {
+        Section {
             if let recall {
                 if let state = recall.recall_state {
                     if let last = state.last_reviewed_at { Text("Last reviewed: \(last.formatted(date: .abbreviated, time: .shortened))") }
@@ -204,6 +204,17 @@ struct ConceptRecallSection: View {
             }
             if busy { ProgressView("Loading recall information…") }
             if let error { Text(error); Button("Retry recall information") { Task { await load() } } }
+        } header: {
+            // The header always exists, so loading does not depend on the section having rows.
+            Text("Recall schedule")
+                .task {
+                    while !Task.isCancelled {
+                        if phase == .active { await load() }
+                        do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await load() } }
+                .onChange(of: phase) { _, value in if value == .active { Task { await load() } } }
         }
         if !history.isEmpty {
             Section("Previous reviews") {
@@ -215,15 +226,6 @@ struct ConceptRecallSection: View {
                 }
             }
         }
-        Section {}.task { await load() }
-            .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await load() } }
-            .onChange(of: phase) { _, value in if value == .active { Task { await load() } } }
-            .task {
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    if phase == .active { await load() }
-                }
-            }
     }
     private func load() async {
         guard !busy, auth.hasSession else { return }
@@ -237,29 +239,5 @@ struct ConceptRecallSection: View {
             guard auth.hasSession, !Task.isCancelled else { return }
             self.recall = values.0; self.history = values.1
         } catch { if !Task.isCancelled && auth.hasSession { self.error = learningError(error) } }
-    }
-}
-
-struct SubjectRecallAction: View {
-    let subjectID: UUID
-    let auth: AuthService
-    @State private var available = 0
-    var body: some View {
-        PracticeSessionButton("Recall due concepts") { PracticeSessionView(auth: auth, launch: .recall(.subject(subjectID))) }
-            .disabled(available == 0)
-            .task { await refresh() }
-            .onReceive(NotificationCenter.default.publisher(for: .revioLearningChanged)) { _ in Task { await refresh() } }
-            .task {
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    await refresh()
-                }
-            }
-    }
-    private func refresh() async {
-        do {
-            let value = try await RecallService(auth: auth).summary(subject: subjectID)
-            if auth.hasSession && !Task.isCancelled { available = value.available_now_count }
-        } catch { available = 0 }
     }
 }

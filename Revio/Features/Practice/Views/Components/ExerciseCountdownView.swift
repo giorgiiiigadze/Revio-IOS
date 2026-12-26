@@ -3,7 +3,6 @@ import SwiftUI
 struct ExerciseCountdownView<Destination: View>: View {
     @ViewBuilder let start: () -> Destination
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var numeralSize: CGFloat = 100
     @State private var count = 0
@@ -25,20 +24,6 @@ struct ExerciseCountdownView<Destination: View>: View {
             .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Exercise starts in three seconds")
-            .overlay(alignment: .topLeading) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(RevioDesign.Colors.textSecondary)
-                        .frame(width: RevioDesign.Size.controlMinHeight, alignment: .leading)
-                }
-                .buttonStyle(RevioPlainButtonStyle())
-                .accessibilityLabel("Cancel countdown")
-                .padding(.horizontal)
-                .padding(.vertical, 4)
-            }
             .navigationBarBackButtonHidden()
             .toolbar(.hidden, for: .navigationBar, .tabBar)
             .task {

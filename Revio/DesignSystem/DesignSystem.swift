@@ -258,7 +258,7 @@ private struct RevioButtonShine: View {
         GeometryReader { geometry in
             if !reduceMotion && scenePhase == .active {
                 HStack(spacing: 8) {
-                    ForEach([64.0, 44.0], id: \.self) { width in
+                    ForEach([74.0, 54.0], id: \.self) { width in
                         Rectangle()
                             .fill(LinearGradient(
                                 colors: [.clear, .white.opacity(0.4), .clear],
@@ -285,7 +285,7 @@ private struct RevioButtonShine: View {
                     reset.disablesAnimations = true
                     withTransaction(reset) { progress = -1 }
                     try await Task.sleep(for: .milliseconds(40))
-                    withAnimation(.easeInOut(duration: 0.8)) { progress = 2 }
+                    withAnimation(.easeInOut(duration: 1.4)) { progress = 2 }
                     try await Task.sleep(for: .seconds(4))
                 }
             } catch {
