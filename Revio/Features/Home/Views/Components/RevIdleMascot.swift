@@ -15,15 +15,6 @@ struct RevIdleMascot: View {
     }
 }
 
-/// Rev holding still with eyes raised.
-struct RevLookingUp: View {
-    let size: CGFloat
-
-    var body: some View {
-        RevFigure(size: size, pose: RevIdlePose(lookY: -120))
-    }
-}
-
 private struct RevFigure: View {
     let size: CGFloat
     let pose: RevIdlePose

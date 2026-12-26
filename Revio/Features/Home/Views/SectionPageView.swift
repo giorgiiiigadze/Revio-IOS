@@ -99,7 +99,7 @@ struct SectionPageView: View {
         }
 
         ToolbarItem(placement: .topBarTrailing) {
-            SectionProgressRing(completed: section.completedCount, total: section.concepts.count, color: palette.base)
+            SectionProgressRev(completed: section.completedCount, total: section.concepts.count, color: palette.base)
         }
         .sharedBackgroundVisibility(.hidden)
     }

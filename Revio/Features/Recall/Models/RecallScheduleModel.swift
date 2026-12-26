@@ -38,7 +38,7 @@ final class RecallScheduleModel {
     }
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
     var requestKey: String { "\(RecallService.day(date)):\(subject?.uuidString ?? "all"):\(TimeZone.current.identifier)" }
-    var showsSkeleton: Bool { loadedRequestKey != requestKey && error == nil }
+    var isLoaded: Bool { loadedRequestKey == requestKey }
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
@@ -55,11 +55,6 @@ final class RecallScheduleModel {
         defer { lastKnownToday = now }
         guard calendar.isDate(date, inSameDayAs: lastKnownToday), !calendar.isDate(date, inSameDayAs: now) else { return }
         date = now
-    }
-    func moveWeek(by offset: Int) {
-        if let next = calendar.date(byAdding: .weekOfYear, value: offset, to: date) {
-            date = next
-        }
     }
     func refresh() async {
         guard service.auth.hasSession else { return }

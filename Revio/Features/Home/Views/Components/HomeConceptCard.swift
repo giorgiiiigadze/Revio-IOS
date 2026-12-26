@@ -19,6 +19,8 @@ struct HomeConceptCard<Details: View, Session: View>: View {
                 VStack(spacing: 20) {
                     if isDue {
                         dueBadge(color: palette.base)
+                    } else if concept.isCompleted {
+                        completedBadge(color: palette.base)
                     } else {
                         ExerciseSubjectBadge(subject: concept.subjectTitle)
                             .foregroundStyle(.secondary)
@@ -56,7 +58,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("\(completedCount) of \(totalCount) completed")
 
-                PracticeSessionButton(isDue ? "Review now" : "Practice Concept") {
+                PracticeSessionButton(buttonTitle) {
                     ExerciseCountdownView(start: session)
                 }
                 .buttonStyle(RevioPrimaryButtonStyle(font: RevioDesign.Typography.conceptCardAction,
@@ -69,18 +71,34 @@ struct HomeConceptCard<Details: View, Session: View>: View {
         .modifier(ExerciseCardBorder(cornerRadius: 28, lineWidth: 1))
     }
 
-    /// Takes the subject badge's place; the section banner already names the subject.
+    private var buttonTitle: LocalizedStringKey {
+        if concept.dueCount > 0 { return "Review now" }
+        return concept.isCompleted ? "Practice again" : "Practice Concept"
+    }
+
+    // Status badges take the subject badge's place; the section banner already names the subject.
     private func dueBadge(color: Color) -> some View {
+        statusBadge("Due for review", systemImage: "clock.fill")
+            .foregroundStyle(.white)
+            .background(color, in: Capsule())
+    }
+
+    /// Outlined, so a due review stands out more.
+    private func completedBadge(color: Color) -> some View {
+        statusBadge("Completed", systemImage: "checkmark")
+            .foregroundStyle(color)
+            .overlay { Capsule().strokeBorder(color, lineWidth: 1) }
+    }
+
+    private func statusBadge(_ title: LocalizedStringKey, systemImage: String) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: "clock.fill")
+            Image(systemName: systemImage)
                 .accessibilityHidden(true)
-            Text("Due for review")
+            Text(title)
         }
         .font(.caption2.weight(.semibold))
-        .foregroundStyle(.white)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(color, in: Capsule())
     }
 
     private var illustration: some View {
@@ -116,7 +134,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
         .preferredColorScheme(.light)
 }
 
-#Preview("Concept Card — No Review Due") {
+#Preview("Concept Card — Completed") {
     HomeConceptCardPreview(title: "Pooling Layers")
         .preferredColorScheme(.dark)
 }

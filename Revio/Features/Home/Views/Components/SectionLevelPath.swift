@@ -59,9 +59,12 @@ struct SectionLevelPath: View {
                     .lineLimit(3)
 
                 if isDue {
-                    Label("Due for review", systemImage: "clock.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(palette.base)
+                    HStack(spacing: 4) {
+                        Image(systemName: "clock.fill")
+                        Text("Due for review")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(palette.base)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

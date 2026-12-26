@@ -88,15 +88,9 @@ struct HomeView: View {
                     }
                 }
 
-                if model.loaded {
-                    Group {
-                        if showsFirstRecallCard {
-                            ScheduleFirstRecallCard()
-                        } else if model.hasScheduledRecalls {
-                            TodaySummaryCard()
-                        }
-                    }
-                    .padding(.horizontal, 21)
+                if showsFirstRecallCard {
+                    ScheduleFirstRecallCard()
+                        .padding(.horizontal, 21)
                 }
             }
             .frame(maxWidth: 600)

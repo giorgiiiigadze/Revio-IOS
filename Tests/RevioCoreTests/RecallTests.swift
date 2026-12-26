@@ -145,14 +145,14 @@ final class RecallTests: XCTestCase {
         do { _ = try await service.summary(); XCTFail() } catch {}
         XCTAssertFalse(auth.hasSession)
     }
-    func testScheduleFollowsTodayPastMidnightButKeepsChosenWeek() async throws {
+    func testScheduleFollowsTodayPastMidnightButKeepsChosenDate() async throws {
         let (auth, _) = try await WorkflowTests().make()
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now)!
         let following = RecallScheduleModel(auth: auth)
         following.followToday(now: tomorrow)
         XCTAssertEqual(following.date, tomorrow)
         let browsing = RecallScheduleModel(auth: auth)
-        browsing.moveWeek(by: 2)
+        browsing.date = Calendar.current.date(byAdding: .weekOfYear, value: 2, to: .now)!
         let chosen = browsing.date
         browsing.followToday(now: tomorrow)
         XCTAssertEqual(browsing.date, chosen)
