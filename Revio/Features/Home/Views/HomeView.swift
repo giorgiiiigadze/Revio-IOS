@@ -4,6 +4,7 @@ struct HomeView: View {
     let model: ExerciseHomeModel
     let showLearn: () -> Void
 
+    @Environment(ToastCenter.self) private var toasts: ToastCenter?
     @State private var visibleConceptID: UUID?
     @State private var presentedSection: PresentedSection?
 
@@ -53,6 +54,7 @@ struct HomeView: View {
         .toolbar(blockingFailure == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar(blockingFailure == nil ? .automatic : .hidden, for: .tabBar)
         .toolbar { ExerciseHomeHeader(xpTotal: model.xpTotal) }
+        .onChange(of: presentedSection != nil) { _, isCovered in toasts?.isCovered = isCovered }
         .fullScreenCover(item: $presentedSection) { presented in
             SectionPageView(model: model, section: presented.section, palette: presented.palette)
         }
@@ -64,10 +66,6 @@ struct HomeView: View {
         let showsFirstRecallCard = model.loaded && model.error == nil && !model.hasScheduledRecalls
         return ScrollView {
             VStack(spacing: 16) {
-                if model.loaded, model.error != nil {
-                    HomeRefreshNotice(model: model)
-                        .padding(.horizontal, 21)
-                }
                 if model.loaded && concepts.isEmpty {
                     NoConceptsView(systemImage: "rectangle.on.rectangle", addMaterial: showLearn)
                 } else {

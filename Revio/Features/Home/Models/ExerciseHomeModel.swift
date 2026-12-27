@@ -45,6 +45,8 @@ final class ExerciseHomeModel {
     private var lastCatalogRefresh: Date?
     private var lastLiveRefresh: Date?
     private var dueByConcept: [UUID: RecallState] = [:]
+    /// Concepts that became due since the last refresh. The first load never counts.
+    private(set) var newlyDue: [DueConcept] = []
     private var legacySessions: [UUID: PracticeSession] = [:]
     private var completedExerciseIDs: Set<UUID> = []
 
@@ -52,15 +54,16 @@ final class ExerciseHomeModel {
     var error: PageLoadFailure? { catalogError ?? recallError ?? progressError }
     /// True once any concept has a recall, whether it is due now or scheduled for later.
     var hasScheduledRecalls: Bool { !dueByConcept.isEmpty || !upcomingReviews.isEmpty }
+    var dueConceptIDs: Set<UUID> { Set(dueByConcept.keys) }
     var reviewDatesByConcept: [UUID: Date] {
         var dates = dueByConcept.mapValues(\.next_review_at)
         for review in upcomingReviews { dates[review.concept_id] = review.next_review_at }
         return dates
     }
     var refreshErrorTitle: String {
-        if catalogError != nil { return "Couldn't update your exercises" }
-        if recallError != nil { return "Couldn't update your reviews" }
-        return "Couldn't update your practice progress"
+        if catalogError != nil { return "Couldn’t update exercises" }
+        if recallError != nil { return "Couldn’t update reviews" }
+        return "Couldn’t update progress"
     }
 
     init(auth: AuthService) {
@@ -237,6 +240,12 @@ final class ExerciseHomeModel {
             try Task.checkCancellation()
             guard auth.hasSession else { return }
 
+            if recallsReady {
+                var known = dueConceptIDs
+                let added = due.filter { known.insert($0.concept_id).inserted }
+                    .map { DueConcept(id: $0.concept_id, title: $0.concept_title) }
+                if newlyDue != added { newlyDue = added }
+            }
             dueByConcept = Dictionary(due.map { ($0.concept_id, $0) }, uniquingKeysWith: { first, _ in first })
             applyRecallAvailability()
             let now = Date()

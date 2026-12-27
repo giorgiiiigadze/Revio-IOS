@@ -7,6 +7,8 @@ enum XP {
         correctAnswers * (sessionType == "recall" ? 2 : 1)
     }
 
+    static func filledBrains(total: Int) -> Int { total / perBrain }
+
     /// XP inside the brain being filled. A brain that was just filled stays full until the next point.
     static func inCurrentBrain(total: Int) -> Int {
         guard total > 0 else { return 0 }

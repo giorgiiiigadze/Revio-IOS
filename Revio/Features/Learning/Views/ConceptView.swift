@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConceptView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(ToastCenter.self) private var toasts: ToastCenter?
     let concept: Concept
     let model: LearnModel
     @State private var detail: Concept?
@@ -64,6 +65,7 @@ struct ConceptView: View {
         defer { deleting = false }
         do {
             try await model.deleteConcept(concept.id)
+            toasts?.show(.conceptDeleted)
             dismiss()
         } catch let error as URLError where error.code == .timedOut {
             deleteError = "Deleting the concept timed out. Please try again."

@@ -69,10 +69,6 @@ struct LibraryView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
-                        if model.loaded, model.error != nil {
-                            HomeRefreshNotice(model: model)
-                        }
-
                         if !model.loaded {
                             ProgressView("Loading concepts…")
                                 .frame(maxWidth: .infinity, minHeight: 200)

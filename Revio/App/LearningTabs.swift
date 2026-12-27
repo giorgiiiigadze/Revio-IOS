@@ -13,7 +13,11 @@ struct LearningTabs<Profile: View>: View {
     @State private var browsingSubjects = false
     @State private var showingLearn = false
     @State private var showingSourceSheet = false
+    @State private var toasts = ToastCenter()
     private var showsExerciseCatalog: Bool { selectedTab == .home || selectedTab == .library }
+    /// Also keeps trying on the other tabs after a failure, so its toast can clear itself.
+    private var refreshesHome: Bool { showsExerciseCatalog || homeModel.error != nil }
+    private var isLearnVisible: Bool { showingSourceSheet || (selectedTab == .library && showingLearn) }
     init(auth: AuthService, homeModel: ExerciseHomeModel, @ViewBuilder profile: @escaping () -> Profile) {
         self.auth = auth
         self.homeModel = homeModel
@@ -46,6 +50,8 @@ struct LearningTabs<Profile: View>: View {
             profile()
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
         }
+        .modifier(ToastHost(center: toasts, isActive: !showingSourceSheet, bottomPadding: ToastHost.aboveTabBar,
+                            perform: performToastAction))
         .sheet(isPresented: $showingSourceSheet) {
             NavigationStack {
                 LearnView(model: learn)
@@ -55,17 +61,19 @@ struct LearningTabs<Profile: View>: View {
                         }
                     }
             }
+            .modifier(ToastHost(center: toasts, perform: performToastAction))
             .modifier(PracticeSessionHost(onDismiss: refreshAfterPractice))
         }
         .modifier(PracticeSessionHost(onDismiss: refreshAfterPractice))
+        .modifier(ToastEvents(toasts: toasts, learn: learn, homeModel: homeModel, isLearnVisible: isLearnVisible))
+        .environment(toasts)
         .tint(colorScheme == .dark ? .white : .black)
         .task(id: selectedTab) {
-            guard showsExerciseCatalog else { return }
-            if scenePhase == .active { await homeModel.refreshAll(force: false) }
+            if scenePhase == .active, refreshesHome { await homeModel.refreshAll(force: false) }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) }
                 catch { return }
-                if scenePhase == .active { await homeModel.refreshAll(force: false) }
+                if scenePhase == .active, refreshesHome { await homeModel.refreshAll(force: false) }
             }
         }
         .onChange(of: learn.revision) { _, _ in
@@ -86,6 +94,23 @@ struct LearningTabs<Profile: View>: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, showsExerciseCatalog {
                 Task { await homeModel.refreshAll(force: false) }
+            }
+        }
+    }
+
+    private func performToastAction(_ action: ToastAction, session: Binding<PracticeSessionPresentation?>?) {
+        switch action {
+        case .openLearn:
+            showingSourceSheet = true
+        case .review(let scope):
+            session?.wrappedValue = PracticeSessionPresentation(destination: AnyView(
+                ExerciseCountdownView { PracticeSessionView(auth: auth, launch: .recall(scope)) }
+            ))
+        case .retryRefresh:
+            Task {
+                await homeModel.refreshAll(restartCatalog: true)
+                // The same failure again changes nothing the toast events can see.
+                if let toast = homeModel.refreshFailureToast { toasts.show(toast) }
             }
         }
     }

@@ -48,7 +48,6 @@ struct LearnView: View {
         .scrollContentBackground(.hidden)
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .navigationTitle("Learn")
-        .task(id: model.additionalExercisesSourceID) { await model.waitForAdditionalExercises() }
         .navigationDestination(isPresented: $showingSources) {
             APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
                 Button {

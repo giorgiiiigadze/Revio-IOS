@@ -35,11 +35,6 @@ struct ConceptExercisesView: View {
                 }
             } else {
                 VStack(spacing: carouselSpacing) {
-                    if model.loaded, model.error != nil {
-                        HomeRefreshNotice(model: model)
-                            .padding(.horizontal, 21)
-                    }
-
                     VStack(spacing: 16) {
                         if !exercises.isEmpty || !model.loaded {
                             ExerciseCoverCarousel(

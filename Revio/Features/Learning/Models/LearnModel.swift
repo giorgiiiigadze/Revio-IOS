@@ -4,6 +4,11 @@ import Observation
 @MainActor @Observable
 final class LearnModel {
     enum Phase: Equatable { case idle, submitting, processing, loading, completed, failed }
+    struct ProcessingOutcome: Equatable {
+        let id = UUID()
+        /// Nil when processing failed.
+        let conceptCount: Int?
+    }
     var text = ""
     var type: SourceType = .text
     var phase: Phase = .idle
@@ -12,6 +17,10 @@ final class LearnModel {
     var error: String?
     var busy = false
     var revision = 0
+    /// How the last processing of new notes ended. Reopening an old source does not change it.
+    private(set) var lastOutcome: ProcessingOutcome?
+    /// Counts finished background generations of extra exercises.
+    private(set) var finishedAdditionalExercises = 0
     private var operation = 0
     private var deletedConceptIDs: Set<UUID> = []
     @ObservationIgnored private var logoutObserver: NSObjectProtocol?
@@ -55,6 +64,7 @@ final class LearnModel {
         }
         try check(version)
         try await loadKnowledge(id, version)
+        lastOutcome = ProcessingOutcome(conceptCount: knowledge?.concepts.count ?? 0)
     }
     private func loadKnowledge(_ id: UUID, _ version: Int) async throws {
         phase = .loading
@@ -91,6 +101,7 @@ final class LearnModel {
                 continue
             }
             if additionalExercisesSourceID == nil {
+                if source?.exercise_status != "failed" { finishedAdditionalExercises += 1 }
                 NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
             }
         }
@@ -134,6 +145,7 @@ final class LearnModel {
 
     private func fail(_ error: Error, _ version: Int) {
         guard operation == version, service.auth.hasSession else { return }
+        if phase == .submitting || phase == .processing { lastOutcome = ProcessingOutcome(conceptCount: nil) }
         phase = .failed
         self.error = savedSourceError ?? learningError(error)
     }
