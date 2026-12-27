@@ -57,7 +57,7 @@ struct AnswerExplanationPanel: View {
                         .foregroundStyle(ExerciseAnswerBox.neutralText(for: colorScheme))
                 }
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(line)
+                    text(line)
                         .font(color == nil ? RevioDesign.Typography.authPrompt : RevioDesign.Typography.authAction)
                         .foregroundStyle(color ?? .primary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -65,6 +65,18 @@ struct AnswerExplanationPanel: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    /// Matching answers arrive as "left → right". Sansation has no arrow, so a thin one from another
+    /// font would show; a symbol keeps the weight of the text around it.
+    private func text(_ line: String) -> Text {
+        let parts = line.components(separatedBy: "→")
+        guard parts.count > 1 else { return Text(line) }
+        let arrow = Text(Image(systemName: "arrow.right"))
+            .font(.system(.footnote, weight: .heavy))
+        return parts.dropFirst()
+            .reduce(Text(parts[0])) { Text("\($0)\(arrow)\($1)") }
+            .accessibilityLabel(Text(line.replacingOccurrences(of: " → ", with: ": ")))
     }
 }
 
@@ -79,6 +91,10 @@ struct AnswerExplanationPanel: View {
 
 #Preview("Why Panel — Written Answer") {
     ExplanationPreview(attempt: .writtenExplanationSample, showsCorrectAnswer: true).preferredColorScheme(.dark)
+}
+
+#Preview("Why Panel — Matching") {
+    ExplanationPreview(attempt: .matchingExplanationSample, showsCorrectAnswer: true).preferredColorScheme(.dark)
 }
 
 private struct ExplanationPreview: View {
@@ -101,6 +117,17 @@ private extension ExerciseAttempt {
         feedback: "Plants use carbon dioxide to make sugars during photosynthesis.", assessment: "incorrect",
         correct_answer: ReferenceAnswer(option_id: "b", text: "Carbon dioxide", accepted_answers: nil,
                                         reference_answer: nil, key_points: nil),
+        explanation: nil, missing_key_points: nil, demonstrated_key_points: nil, misconceptions: nil, created_at: nil
+    )
+
+    static let matchingExplanationSample = ExerciseAttempt(
+        attempt_id: UUID(), submission_id: UUID(), exercise_id: UUID(), submitted_answer: [:],
+        evaluation_status: "completed", evaluation_method: "exact_match", is_correct: false, score: 0.33,
+        feedback: "Enzymes work best at one temperature.", assessment: "partially_correct",
+        correct_answer: ReferenceAnswer(
+            option_id: nil,
+            text: "High temperature → Increases enzyme activity\nLow temperature → Decreases enzyme activity\nOptimal temperature → Maintains maximum efficiency",
+            accepted_answers: nil, reference_answer: nil, key_points: nil),
         explanation: nil, missing_key_points: nil, demonstrated_key_points: nil, misconceptions: nil, created_at: nil
     )
 
