@@ -8,6 +8,8 @@
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchBlue</string>
+		<key>UIImageName</key>
+		<string>LaunchEyes</string>
 	</dict>
 	<key>NSAppTransportSecurity</key>
 	<dict>

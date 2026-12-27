@@ -4,17 +4,32 @@ import SwiftUI
 final class MascotLaunch {
     var isVisible = true
     var headerFrame: CGRect?
+    /// True once Rev has flown into the header. Stays false when the splash only fades out.
+    fileprivate(set) var hasLanded = false
 }
 
 struct MascotDestination: View {
     @Environment(MascotLaunch.self) private var launch: MascotLaunch?
     let size: CGFloat
 
+    private var hasLanded: Bool { launch?.hasLanded == true }
+
     var body: some View {
         Image("RevMascot")
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
+            // Rev arrives shrinking, so the landing squeezes a little further before springing back.
+            .keyframeAnimator(initialValue: 1.0, trigger: hasLanded) { content, scale in
+                content.scaleEffect(scale)
+            } keyframes: { _ in
+                CubicKeyframe(0.86, duration: 0.09)
+                SpringKeyframe(1.08, duration: 0.16)
+                SpringKeyframe(1, duration: 0.35, spring: .bouncy)
+            }
+            .sensoryFeedback(trigger: hasLanded) { _, landed in
+                landed ? .impact(flexibility: .soft) : nil
+            }
             .opacity(launch?.isVisible == true ? 0 : 1)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
@@ -28,6 +43,9 @@ struct MascotDestination: View {
 }
 
 struct MascotSplashScreen: View {
+    /// Matches the LaunchEyes image, which iOS shows at this fixed size before the app draws anything.
+    private static let mascotSize: CGFloat = 340
+
     let launch: MascotLaunch
     let ready: Bool
 
@@ -38,7 +56,7 @@ struct MascotSplashScreen: View {
     var body: some View {
         GeometryReader { proxy in
             let bounds = proxy.frame(in: .global)
-            let size = destination?.width ?? min(bounds.width * 0.86, bounds.height * 0.8, 400)
+            let size = destination?.width ?? Self.mascotSize
             ZStack {
                 Color("LaunchBlue")
                     .opacity(revealing ? 0 : 1)
@@ -74,6 +92,7 @@ struct MascotSplashScreen: View {
                 revealing = true
             } completion: {
                 launch.isVisible = false
+                launch.hasLanded = target != nil
             }
         }
     }
