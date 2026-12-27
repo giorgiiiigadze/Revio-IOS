@@ -9,7 +9,9 @@ struct KnowledgeService {
     // Follow only same-origin API links: never forward a JWT to an arbitrary pagination host.
     func nextPath(_ link: String) throws -> String {
         guard let url = URL(string: link, relativeTo: auth.baseURL)?.absoluteURL,
-              url.scheme == auth.baseURL.scheme, url.host == auth.baseURL.host,
+              url.scheme == auth.baseURL.scheme,
+              // iOS sends the host in lowercase, so the server's links come back that way.
+              url.host?.lowercased() == auth.baseURL.host?.lowercased(),
               url.port == auth.baseURL.port, url.path.hasPrefix("/api/"),
               url.user == nil, url.password == nil else { throw URLError(.badServerResponse) }
         return String((URLComponents(url: url, resolvingAgainstBaseURL: true)?.percentEncodedPath ?? url.path).dropFirst(5)) + (url.query.map { "?" + $0 } ?? "")

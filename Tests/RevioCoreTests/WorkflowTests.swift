@@ -147,6 +147,9 @@ final class WorkflowTests: XCTestCase {
         let service = KnowledgeService(auth: auth)
         XCTAssertEqual(try service.nextPath(auth.baseURL.absoluteString + "/api/subjects/?page=2"), "subjects/?page=2")
         XCTAssertThrowsError(try service.nextPath("https://untrusted.invalid/api/subjects/"))
+        let mixedCase = KnowledgeService(auth: AuthService(baseURL: URL(string: "http://My-Mac.local:8001")!))
+        XCTAssertEqual(try mixedCase.nextPath("http://my-mac.local:8001/api/practice/sessions/?page=2"), "practice/sessions/?page=2")
+        XCTAssertThrowsError(try mixedCase.nextPath("http://my-mac.local:8002/api/subjects/"))
         Stub.handler = { _ in (200, #"{"count":0,"next":null,"results":[]}"#) }
         let page: Page<[Subject]> = try await service.get("subjects/")
         XCTAssertEqual(page.count, 0)
