@@ -32,7 +32,7 @@ struct HomeView: View {
                                review_count: 1)
         }
         self.init(model: ExerciseHomeModel(samples: samples, completedExerciseIDs: completed,
-                                           upcomingReviews: upcomingReviews, xpTotal: 24))
+                                           upcomingReviews: upcomingReviews, xpTotal: 24, hasStudiedToday: true))
     }
     #endif
 
@@ -53,7 +53,7 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(blockingFailure == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar(blockingFailure == nil ? .automatic : .hidden, for: .tabBar)
-        .toolbar { ExerciseHomeHeader(xpTotal: model.xpTotal) }
+        .toolbar { ExerciseHomeHeader(auth: model.auth, xpTotal: model.xpTotal, hasStudiedToday: model.hasStudiedToday) }
         .onChange(of: presentedSection != nil) { _, isCovered in toasts?.isCovered = isCovered }
         .fullScreenCover(item: $presentedSection) { presented in
             SectionPageView(model: model, section: presented.section, palette: presented.palette)

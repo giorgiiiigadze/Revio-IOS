@@ -108,6 +108,9 @@ struct SessionResult: Decodable {
     let duration_seconds: Double
     let recall_updates: [RecallUpdate]?
     let recall_skips: [RecallSkip]?
+    /// Missing from sessions finished before the backend tracked XP and streaks.
+    let xp: SessionXP?
+    let streak: SessionStreak?
 }
 struct RecallSkip: Decodable { let concept_id: UUID; let reason: String }
 
@@ -123,6 +126,8 @@ struct PracticeSession: Decodable, Identifiable {
     let hasStarted: Bool
     let lastActivityAt: Date?
     let exercises: [PracticeSessionExercise]
+    /// The question worth extra XP. Short sessions have none.
+    let bonusExerciseID: UUID?
     let results: SessionResult?
 
     var lastInteractedExerciseID: UUID? {
@@ -143,6 +148,7 @@ struct PracticeSession: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, scope_type, scope_id, session_type, status, total_exercises, answered_exercises
         case skipped_exercises, has_started, last_activity_at, started_at, exercises, results
+        case bonus_exercise_id
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -160,6 +166,7 @@ struct PracticeSession: Decodable, Identifiable {
         // Older servers still expose the persisted activity on each assignment.
         hasStarted = try c.decodeIfPresent(Bool.self, forKey: .has_started)
             ?? exercises.contains(where: \.hasActivity)
+        bonusExerciseID = try c.decodeIfPresent(UUID.self, forKey: .bonus_exercise_id)
         // The backend uses {} for results until finalization.
         if status == "in_progress" { results = nil } else { results = try c.decode(SessionResult.self, forKey: .results) }
         guard Set(exercises.map(\.id)).count == exercises.count,

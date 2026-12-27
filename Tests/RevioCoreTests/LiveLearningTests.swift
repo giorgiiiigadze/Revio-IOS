@@ -48,6 +48,18 @@ final class LiveLearningTests: XCTestCase {
         XCTAssertEqual(resumed.result?.correct_answers, 3)
         XCTAssertEqual(resumed.result?.flashcard_ratings["good"], 1)
         XCTAssertEqual(resumed.result?.recall_updates?.count, 1)
+        // Three correct answers, one of them the bonus question.
+        XCTAssertNotNil(resumed.session?.bonusExerciseID)
+        XCTAssertEqual(resumed.result?.xp?.earned, 3 + BonusXP.amount)
+        let xpTotal = try await PracticeService(auth: auth).xpTotal()
+        XCTAssertEqual(xpTotal, resumed.result?.xp?.total)
+        XCTAssertEqual(resumed.result?.streak?.extended, true)
+        let streakModel = StreakModel(auth: auth); await streakModel.refresh(month: .now)
+        XCTAssertFalse(streakModel.summaryFailed); XCTAssertFalse(streakModel.monthFailed)
+        XCTAssertEqual(streakModel.summary?.current_streak, 1); XCTAssertEqual(streakModel.summary?.studied_today, true)
+        XCTAssertEqual(streakModel.kinds(in: .now), [RecallService.day(.now): .studied])
+        let week = try await StreakService(auth: auth).week(containing: XCTUnwrap(resumed.result?.completed_at))
+        XCTAssertEqual(week.days.filter { $0.kind == .studied }.map(\.isToday), [true])
         let restored = PracticeSessionModel(auth: auth, launch: .resume(id))
         await restored.load(); XCTAssertTrue(restored.isCompleted)
         let state = try await recalls.concept(fixture.concept); XCTAssertNotNil(state.recall_state)
@@ -72,6 +84,7 @@ final class LiveLearningTests: XCTestCase {
         let old = try await recalls.concept(fixture.dueConcept).recall_state?.next_review_at
         _ = try await resolve(recall)
         await recall.finish(); XCTAssertTrue(recall.isCompleted); XCTAssertNil(recall.error)
+        XCTAssertEqual(recall.result?.streak?.extended, false)
         let new = try await recalls.concept(fixture.dueConcept).recall_state?.next_review_at
         XCTAssertGreaterThan(try XCTUnwrap(new), try XCTUnwrap(old))
         let dashboard = RecallDashboardModel(auth: auth); await dashboard.refresh(); XCTAssertNil(dashboard.error)

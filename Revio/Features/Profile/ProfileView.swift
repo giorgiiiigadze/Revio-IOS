@@ -152,7 +152,7 @@ struct ProfileView<Account: View>: View {
             activityLoadFailed = true
         }
         // XP is extra here: a failure leaves the last total, or no card.
-        if let total = try? await RecallService(auth: auth).xpTotal(), !Task.isCancelled {
+        if let total = try? await PracticeService(auth: auth).xpTotal(), !Task.isCancelled {
             xpTotal = total
         }
     }

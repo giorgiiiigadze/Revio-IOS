@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Celebrates the first finished session of the day: the flame lights, then today's circle fills.
 struct StreakRelitView: View {
-    let week: PracticeWeek
+    let week: StreakWeek
+    let streak: SessionStreak
     let done: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,14 +21,23 @@ struct StreakRelitView: View {
 
                 HStack(spacing: 12) {
                     ForEach(week.days) { day in
-                        StreakDayCircle(day: day, isFilled: day.isPracticed && (!day.isToday || isTodayFilled))
+                        StreakDayCircle(day: day, isFilled: day.kind == .studied && (!day.isToday || isTodayFilled))
                     }
                 }
                 .padding(.top, geometry.size.height * 0.1)
                 .opacity(isLit ? 1 : 0)
                 .animation(.easeOut(duration: 0.3).delay(reduceMotion ? 0 : 0.35), value: isLit)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Your streak is lit for today. You practiced on \(week.practicedCount) of 7 days this week.")
+                .accessibilityLabel("Your streak is now \(streak.current_streak) \(streak.current_streak == 1 ? "day" : "days"). You studied on \(week.studiedCount) of 7 days this week.")
+
+                if let news = streak.news {
+                    Text(news)
+                        .font(RevioDesign.Typography.authAction)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, RevioDesign.Spacing.large)
+                        .opacity(showsButton ? 1 : 0)
+                        .animation(.easeOut(duration: 0.3), value: showsButton)
+                }
 
                 Spacer(minLength: 0)
 
@@ -62,7 +72,7 @@ struct StreakRelitView: View {
 
 /// Fills with a bounce, draws its check, and sends out one ring.
 private struct StreakDayCircle: View {
-    let day: PracticeWeek.Day
+    let day: StreakWeek.Day
     let isFilled: Bool
 
     @Environment(\.colorScheme) private var colorScheme
@@ -94,6 +104,14 @@ private struct StreakDayCircle: View {
                     .scaleEffect(isFilled ? 1 : 0.01)
                     .opacity(isFilled ? 1 : 0)
                     .animation(moves ? .spring(duration: 0.5, bounce: 0.5) : nil, value: isFilled)
+
+                if day.kind == .frozen {
+                    // Its icicles and flakes reach past the circle, which fills 100 of its 160 points.
+                    Image("FrozenDay")
+                        .resizable()
+                        .scaledToFit()
+                        .scaleEffect(1.6)
+                }
 
                 CheckShape()
                     .trim(from: 0, to: isFilled ? 1 : 0)
@@ -144,18 +162,21 @@ private struct StreakRelitPreview: View {
     @State private var run = 0
 
     var body: some View {
-        StreakRelitView(week: Self.sample) { run += 1 }
+        StreakRelitView(week: Self.sample, streak: Self.streak) { run += 1 }
             .id(run)
     }
 
-    /// Tuesday to Thursday practiced, with Thursday as today.
-    private static let sample: PracticeWeek = {
+    private static let streak = SessionStreak(current_streak: 7, extended: true, freezes_used: 0,
+                                              freeze_earned: true, milestone_reached: 7)
+
+    /// Monday frozen, then Tuesday to Thursday studied, with Thursday as today.
+    private static let sample: StreakWeek = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.firstWeekday = 2
         let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7))!
-        return PracticeWeek(days: (0..<7).map { offset in
-            PracticeWeek.Day(date: calendar.date(byAdding: .day, value: offset, to: monday)!,
-                             isPracticed: (1...3).contains(offset), isToday: offset == 3)
+        return StreakWeek(days: (0..<7).map { offset in
+            StreakWeek.Day(date: calendar.date(byAdding: .day, value: offset, to: monday)!,
+                             kind: offset == 0 ? .frozen : (1...3).contains(offset) ? .studied : nil, isToday: offset == 3)
         })
     }()
 }

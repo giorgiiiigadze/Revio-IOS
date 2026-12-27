@@ -346,3 +346,14 @@ which is the fallback when the job could not finish. The app never starts the jo
   and completed answers still cannot be skipped.
 - Sessions keep their original exercises. Choosing a newer exercise from Home while its
   concept has an unfinished session continues that session.
+
+## Progress and streaks
+
+The backend owns XP and streaks; see `docs/practice.md` (XP) and `docs/streaks.md` there.
+
+- GET `/api/progress/` gives the XP total on Home and Profile.
+- Sessions name their bonus question in `bonus_exercise_id`. The app adds up XP itself only
+  while a session is open; afterwards it shows `results.xp`.
+- Completing a session sends the device timezone. `results.streak.extended` decides whether
+  the streak celebration appears.
+- GET `/api/streak/` and `/api/streak/calendar/` fill the Streak page, one month at a time.

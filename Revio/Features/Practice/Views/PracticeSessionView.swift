@@ -11,7 +11,7 @@ struct PracticeSessionView: View {
     @State private var showingExplanation = false
     @State private var hasShownExercise = false
     /// Set when this session is the first one finished today.
-    @State private var relitWeek: PracticeWeek?
+    @State private var relitWeek: StreakWeek?
     @State private var showingStreak = false
     private var isCovered: Bool { confirmingExit || showingExplanation }
     private var restartPreview: (() -> Void)?
@@ -40,7 +40,10 @@ struct PracticeSessionView: View {
                             PracticeCompletionView(
                                 result: result,
                                 xpEarned: model.xpEarned,
-                                loadXPTotal: { try? await RecallService(auth: model.service.auth).xpTotal() }
+                                loadXPTotal: {
+                                    if let total = result.xp?.total { return total }
+                                    return try? await PracticeService(auth: model.service.auth).xpTotal()
+                                }
                             ) { leaveCompletedSession() }
                         } else if model.isAbandoned {
                             Text("This session was ended. Your recorded answers are saved.")
@@ -193,8 +196,8 @@ struct PracticeSessionView: View {
         // Never leave the page dimmed if the feedback goes away underneath.
         .onChange(of: model.feedback?.id) { showingExplanation = false }
         .overlay {
-            if showingStreak, let relitWeek {
-                StreakRelitView(week: relitWeek) { dismiss() }
+            if showingStreak, let relitWeek, let streak = model.result?.streak {
+                StreakRelitView(week: relitWeek, streak: streak) { dismiss() }
                     .transition(.opacity)
             }
         }
@@ -222,9 +225,8 @@ struct PracticeSessionView: View {
 
     private func finish() async {
         await model.finish()
-        guard model.isCompleted, let id = model.session?.id else { return }
-        let sessions = try? await RecallService(auth: model.service.auth).completedSessions()
-        relitWeek = sessions.flatMap { PracticeWeek.relit(by: id, in: $0) }
+        guard model.isCompleted, let result = model.result, result.streak?.extended == true else { return }
+        relitWeek = try? await StreakService(auth: model.service.auth).week(containing: result.completed_at)
     }
 
     /// Goes by way of the streak page once a day. Without a connection it simply leaves.

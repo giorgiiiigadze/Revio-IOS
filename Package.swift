@@ -9,8 +9,9 @@ let package = Package(name: "RevioCore", platforms: [.macOS(.v14)],
             exclude: [
                 "App", "Configuration", "Resources",
                 "DesignSystem/Components", "DesignSystem/Styles", "DesignSystem/RevioDesign.swift",
-                "Features/Auth", "Features/Library", "Features/Onboarding", "Features/Profile", "Features/Streak",
-                "Features/Home/Views", "Features/Learning/Views", "Features/Practice/Views", "Features/Recall/Views"
+                "Features/Auth", "Features/Library", "Features/Onboarding", "Features/Profile",
+                "Features/Home/Views", "Features/Learning/Views", "Features/Practice/Views", "Features/Recall/Views",
+                "Features/Streak/Views"
             ],
             sources: [
                 "Core",
@@ -18,7 +19,8 @@ let package = Package(name: "RevioCore", platforms: [.macOS(.v14)],
                 "Features/Home/Models",
                 "Features/Learning/Models", "Features/Learning/Services",
                 "Features/Practice/Models", "Features/Practice/Services", "Features/Practice/Preview",
-                "Features/Recall/Models", "Features/Recall/Services"
+                "Features/Recall/Models", "Features/Recall/Services",
+                "Features/Streak/Models", "Features/Streak/Services"
             ]),
         .testTarget(name: "RevioCoreTests", dependencies: ["RevioCore"], path: "Tests/RevioCoreTests")
     ], swiftLanguageModes: [.v5])

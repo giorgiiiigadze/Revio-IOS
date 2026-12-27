@@ -32,6 +32,8 @@ final class ExerciseHomeModel {
     private(set) var sessionProgress: [UUID: CoverSessionProgress] = [:]
     /// Nil until it first loads. A failed update keeps the last total and never blocks Home.
     private(set) var xpTotal: Int?
+    /// Lights the flame in the header. A failed update keeps the last value.
+    private(set) var hasStudiedToday = false
     private(set) var loading = false
     private var catalogReady = false
     private var recallsReady = false
@@ -72,7 +74,7 @@ final class ExerciseHomeModel {
 
     #if DEBUG
     init(samples: [HomeExercise], completedExerciseIDs: Set<UUID> = [], loaded: Bool = true,
-         failure: PageLoadFailure? = nil, upcomingReviews: [RecallState] = [], xpTotal: Int? = nil) {
+         failure: PageLoadFailure? = nil, upcomingReviews: [RecallState] = [], xpTotal: Int? = nil, hasStudiedToday: Bool = false) {
         auth = nil
         exercises = samples
         self.completedExerciseIDs = completedExerciseIDs
@@ -82,6 +84,7 @@ final class ExerciseHomeModel {
         catalogError = failure
         self.upcomingReviews = upcomingReviews
         self.xpTotal = xpTotal
+        self.hasStudiedToday = hasStudiedToday
     }
     #endif
 
@@ -180,7 +183,8 @@ final class ExerciseHomeModel {
         async let recalls: Void = refreshRecalls(auth: auth)
         async let progress: Void = refreshSessionProgress(auth: auth)
         async let xp: Void = refreshXP(auth: auth)
-        _ = await (recalls, progress, xp)
+        async let streak: Void = refreshStreak(auth: auth)
+        _ = await (recalls, progress, xp, streak)
         if auth.hasSession { lastLiveRefresh = .now }
     }
 
@@ -260,17 +264,23 @@ final class ExerciseHomeModel {
         }
     }
 
-    /// The total only changes when a session ends, so routine refreshes skip reading the history.
+    /// The total only changes when a session ends, so routine refreshes skip it.
     private func refreshXP(auth: AuthService) async {
         guard xpInvalidated else { return }
         xpInvalidated = false
         do {
-            let total = try await RecallService(auth: auth).xpTotal()
+            let total = try await PracticeService(auth: auth).xpTotal()
             guard auth.hasSession else { return }
             xpTotal = total
         } catch {
             xpInvalidated = true
         }
+    }
+
+    /// Unlike XP, this also changes at midnight, so every refresh reads it.
+    private func refreshStreak(auth: AuthService) async {
+        guard let summary = try? await StreakService(auth: auth).summary(), auth.hasSession else { return }
+        hasStudiedToday = summary.studied_today
     }
 
     private func applyRecallAvailability() {

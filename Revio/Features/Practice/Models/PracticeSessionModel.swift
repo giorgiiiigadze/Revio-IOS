@@ -60,7 +60,8 @@ final class PracticeSessionModel {
     var isAbandoned: Bool { session?.status == "abandoned" || result?.status == "abandoned" }
     var progress: Double { session?.progress ?? 0 }
     var xpEarned: Int {
-        let correct = result?.correct_answers ?? session?.exercises.count(where: Self.earnsXP) ?? 0
+        if let xp = result?.xp { return xp.earned }
+        let correct = session?.exercises.count(where: Self.earnsXP) ?? 0
         return XP.earned(correctAnswers: correct, sessionType: session?.session_type) + (bonusEarned ? BonusXP.amount : 0)
     }
     /// Flashcards are self-graded, so they earn no XP.
@@ -69,7 +70,7 @@ final class PracticeSessionModel {
             + (bonusExerciseID == nil ? 0 : BonusXP.amount)
     }
     var isBonus: Bool { current != nil && current?.id == bonusExerciseID }
-    private var bonusExerciseID: UUID? { session.flatMap(BonusXP.exerciseID(in:)) }
+    private var bonusExerciseID: UUID? { session?.bonusExerciseID }
     private var bonusEarned: Bool {
         session?.exercises.first { $0.id == bonusExerciseID }.map(Self.earnsXP) ?? false
     }
@@ -169,7 +170,6 @@ final class PracticeSessionModel {
         let oldExercise = current?.id
         let previous = preserveCurrent ? oldExercise : startingAt
         session = fetched; result = fetched.results
-        if bonusEarned { BonusXP.save(for: fetched.id) }
         if let previous, let position = fetched.exercises.firstIndex(where: { $0.id == previous && $0.skipped_at == nil }) {
             index = position
         } else { index = fetched.exercises.firstIndex { !$0.resolved } ?? fetched.exercises.count }

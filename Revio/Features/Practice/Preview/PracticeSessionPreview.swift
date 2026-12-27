@@ -46,6 +46,7 @@ final class PracticeSessionPreview {
             explanation: "Stomata let carbon dioxide enter while oxygen and water vapor can leave."
         )
     ]
+    private let bonusPosition = 1
     private var sessionID = UUID()
     private var status = "in_progress"
     private var rows: [[String: Any]] = []
@@ -67,10 +68,10 @@ final class PracticeSessionPreview {
         case ("GET", "practice/sessions/?status=in_progress"):
             let history = rows.isEmpty || status != "in_progress" ? [] : [sessionHeader]
             payload = ["count": history.count, "next": NSNull(), "results": history]
-        case ("GET", "practice/sessions/?status=completed"), ("GET", "practice/sessions/?status=abandoned"):
-            let matches = completed != nil && path.hasSuffix(status)
-            let history = matches ? [sessionHeader.merging(["results": result]) { $1 }] : []
-            payload = ["count": history.count, "next": NSNull(), "results": history]
+        case ("GET", "progress/"):
+            payload = ["xp_total": completed == nil ? 0 : earnedXP]
+        case ("GET", _) where path.hasPrefix("streak/calendar/"):
+            payload = ["days": [["date": RecallService.day(.now), "kind": "studied"]]]
         case ("POST", "practice/sessions/"):
             start()
             payload = session
@@ -109,8 +110,7 @@ final class PracticeSessionPreview {
         rows = samples.enumerated().map { position, sample in
             ["id": UUID().uuidString, "concept_id": conceptID.uuidString, "position": position,
              "exercise_type": sample.type, "question": sample.question,
-             // Makes the second question the bonus.
-             "difficulty": sample.type == "fill_in_blank" ? "hard" : "easy", "content": sample.content]
+             "difficulty": position == bonusPosition ? "hard" : "easy", "content": sample.content]
         }
     }
 
@@ -160,8 +160,14 @@ final class PracticeSessionPreview {
         payload["answered_exercises"] = attempts.count
         payload["skipped_exercises"] = skippedCount
         payload["exercises"] = rows
+        payload["bonus_exercise_id"] = rows[bonusPosition]["id"]
         if completed != nil { payload["results"] = result }
         return payload
+    }
+
+    private var earnedXP: Int {
+        let isCorrect = rows.map { ($0["attempt"] as? [String: Any])?["is_correct"] as? Bool == true }
+        return isCorrect.count { $0 } + (isCorrect[bonusPosition] ? BonusXP.amount : 0)
     }
 
     private var result: [String: Any] {
@@ -182,8 +188,11 @@ final class PracticeSessionPreview {
             "objective_answer_count": objectiveCount, "correct_answers": correct, "incorrect_answers": incorrect,
             "partially_correct_answers": 0, "flashcard_ratings": ratings,
             "completed_at": dates.string(from: end), "duration_seconds": end.timeIntervalSince(started),
-            "recall_updates": []
+            "recall_updates": [], "xp": ["earned": earnedXP, "total": earnedXP]
         ]
+        if status == "completed" {
+            payload["streak"] = ["current_streak": 1, "extended": !attempts.isEmpty, "freezes_used": 0, "freeze_earned": false]
+        }
         if objectiveCount > 0 {
             let average = Double(correct) / Double(objectiveCount)
             payload["objective_accuracy_percentage"] = average * 100

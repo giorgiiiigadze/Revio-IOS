@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct ExerciseHomeHeader: ToolbarContent {
+    let auth: AuthService?
     let xpTotal: Int?
+    let hasStudiedToday: Bool
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
@@ -18,16 +20,20 @@ struct ExerciseHomeHeader: ToolbarContent {
 
         ToolbarItem(placement: .topBarTrailing) {
             NavigationLink {
-                StreakView()
+                StreakView(auth: auth)
             } label: {
                 Image("HomeFlame")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 38, height: 38)
+                    // Matches the flame on the streak page.
+                    .opacity(hasStudiedToday ? 1 : 0.25)
+                    .animation(.easeOut(duration: 0.3), value: hasStudiedToday)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Streak")
+            .accessibilityValue(hasStudiedToday ? "Studied today" : "Not studied today")
         }
         .sharedBackgroundVisibility(.hidden)
     }

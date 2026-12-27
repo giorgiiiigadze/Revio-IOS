@@ -23,6 +23,10 @@ struct PracticeService {
         }
         return result
     }
+    func xpTotal() async throws -> Int {
+        let progress: LearnerProgress = try await read("progress/")
+        return progress.xp_total
+    }
     func session(_ id: UUID) async throws -> PracticeSession { try await read("practice/sessions/\(id)/") }
     func create(_ target: PracticeTarget, size: Int? = nil) async throws -> PracticeSession {
         var body: [String: Any] = ["scope_type": target.scope, "scope_id": target.id.uuidString]
@@ -37,7 +41,9 @@ struct PracticeService {
         _ = try await auth.authenticatedData("practice/sessions/\(session)/\(action)/", method: "POST", body: ["exercise_id": exercise.uuidString])
     }
     func finalize(_ session: UUID, abandon: Bool = false) async throws -> SessionResult {
-        try await post("practice/sessions/\(session)/\(abandon ? "abandon" : "complete")/")
+        if abandon { return try await post("practice/sessions/\(session)/abandon/") }
+        // The streak counts local days, so the backend needs to know where the person is.
+        return try await post("practice/sessions/\(session)/complete/", ["timezone": TimeZone.current.identifier])
     }
 }
 extension Notification.Name { static let revioLearningChanged = Notification.Name("Revio.LearningChanged") }

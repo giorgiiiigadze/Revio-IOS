@@ -1,4 +1,5 @@
 /// Experience points, shown in the app as a brain that fills up.
+/// The backend calculates every saved total. The rules here only count along during a session.
 enum XP {
     static let perBrain = 10
 
@@ -14,4 +15,14 @@ enum XP {
         guard total > 0 else { return 0 }
         return (total - 1) % perBrain + 1
     }
+}
+
+/// What a finished session earned, with the bonus included, and the total right after it.
+struct SessionXP: Decodable {
+    let earned: Int
+    let total: Int
+}
+
+struct LearnerProgress: Decodable {
+    let xp_total: Int
 }

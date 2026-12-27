@@ -9,11 +9,7 @@ struct CompletedRecall: Identifiable {
 }
 struct CompletedSession: Decodable {
     let id: UUID
-    let session_type: String?
     let results: SessionResult
-    var xp: Int {
-        XP.earned(correctAnswers: results.correct_answers, sessionType: session_type) + BonusXP.saved(for: id)
-    }
 }
 @MainActor @Observable
 final class RecallScheduleModel {
