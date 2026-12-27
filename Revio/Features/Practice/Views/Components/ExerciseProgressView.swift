@@ -13,7 +13,7 @@ struct ExerciseProgressView: View {
             fillColor: RevioDesign.Colors.exerciseProgressFill,
             fillEdgeColor: RevioDesign.Colors.exerciseProgressEdge
         )
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: progress)
+            .animation(reduceMotion ? nil : ExerciseProgressTrack.fillAnimation, value: progress)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Exercise \(currentNumber) of \(totalCount)")
             .accessibilityValue(Text(min(max(progress, 0), 1), format: .percent.precision(.fractionLength(0))))
@@ -21,6 +21,8 @@ struct ExerciseProgressView: View {
 }
 
 struct ExerciseProgressTrack: View {
+    static let fillAnimation = Animation.easeInOut(duration: 0.4)
+
     @Environment(\.colorScheme) private var colorScheme
 
     let progress: Double

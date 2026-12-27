@@ -45,9 +45,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
             .accessibilityHint("Opens the exercises for this concept")
 
             VStack(spacing: 20) {
-                ExerciseProgressTrack(progress: progress,
-                                      fillColor: palette.base,
-                                      barHeight: 8, showsEdge: false)
+                ConceptProgressBar(progress: progress, color: palette.base)
                     .accessibilityHidden(true)
 
                 Text(isDue ? "Time to refresh this one"

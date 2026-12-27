@@ -7,6 +7,8 @@ struct PracticeSessionPresentation: Identifiable {
 
 extension EnvironmentValues {
     @Entry var practiceSessionPresentation: Binding<PracticeSessionPresentation?>? = nil
+    /// True while a session, or a page that can start one, is on top of the page showing progress.
+    @Entry var coversPracticeProgress = false
 }
 
 /// Keeps the full-screen session above the tab view, even if its launching row changes.
@@ -17,6 +19,7 @@ struct PracticeSessionHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.practiceSessionPresentation, $presentation)
+            .environment(\.coversPracticeProgress, presentation != nil)
             .fullScreenCover(item: $presentation, onDismiss: onDismiss) { presentation in
                 presentation.destination
                     .interactiveDismissDisabled()

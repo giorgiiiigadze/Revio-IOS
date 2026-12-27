@@ -15,6 +15,8 @@ enum RevioDesign {
         static let correctAnswerEdge = Color("CorrectAnswerEdge")
         static let correctAnswerBackground = Color("CorrectAnswerBackground")
         static let xpText = Color("XPText")
+        /// The outer colour of the flame artwork.
+        static let streak = Color(red: 1, green: 170.0 / 255, blue: 0)
         static let warning = Color.orange
         static let error = Color.red
         static let background = Color("AuthBackground")

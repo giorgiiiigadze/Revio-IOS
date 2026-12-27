@@ -6,7 +6,6 @@ struct StreakView: View {
     var streakDays = 0
     var hasPracticedToday = false
 
-    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedMonth = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
 
     var body: some View {
@@ -16,7 +15,7 @@ struct StreakView: View {
             monthlyOverview
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(pageBackground.ignoresSafeArea())
+        .background(RevioDesign.Colors.streak.ignoresSafeArea())
         .navigationTitle("Streak")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(RevioDesign.Colors.tabPageBackground, for: .navigationBar)
@@ -46,16 +45,17 @@ struct StreakView: View {
             monthHeader
 
             HStack(spacing: 8) {
-                borderedContainer(height: 72)
-                borderedContainer(height: 72)
+                borderedContainer(height: 72, border: .white)
+                borderedContainer(height: 72, border: .white)
             }
 
-            borderedContainer()
+            borderedContainer(border: .white)
                 .frame(maxHeight: .infinity)
         }
         .padding(.horizontal, 20)
         .padding(.top, 4)
         .padding(.bottom, 12)
+        .foregroundStyle(.white)
     }
 
     private var monthHeader: some View {
@@ -71,6 +71,7 @@ struct StreakView: View {
             } label: {
                 Image(systemName: "chevron.backward")
                     .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
             }
             .accessibilityLabel("Previous month")
 
@@ -79,6 +80,7 @@ struct StreakView: View {
             } label: {
                 Image(systemName: "chevron.forward")
                     .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.white)
             }
             .accessibilityLabel("Next month")
         }
@@ -91,17 +93,14 @@ struct StreakView: View {
         }
     }
 
-    private func borderedContainer(height: CGFloat? = nil) -> some View {
+    private func borderedContainer(height: CGFloat? = nil, border: Color = RevioDesign.Colors.border) -> some View {
         RoundedRectangle(cornerRadius: 16)
-            .strokeBorder(RevioDesign.Colors.border, lineWidth: 2)
+            .strokeBorder(border, lineWidth: 1)
             .frame(height: height)
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
     }
 
-    private var pageBackground: Color {
-        Color(white: colorScheme == .dark ? 50.0 / 255.0 : 0.94)
-    }
 }
 
 struct StreakContainer: View {

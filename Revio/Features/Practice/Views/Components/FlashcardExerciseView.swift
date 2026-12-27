@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct FlashcardExerciseView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let answer: String?
     let explanation: String?
     let revealed: Bool
@@ -18,9 +20,11 @@ struct FlashcardExerciseView: View {
                     Button(rating.rawValue.capitalized) { rate(rating) }.buttonStyle(.bordered).disabled(busy)
                 }
             } else {
-                Button("Reveal answer", action: reveal)
-                    .modifier(ExercisePrimaryActionStyle())
-                    .disabled(busy)
+                Button(action: reveal) {
+                    BusyLabel(title: "Reveal answer", isBusy: busy, tint: colorScheme == .dark ? .black : .white)
+                }
+                .modifier(ExercisePrimaryActionStyle())
+                .allowsHitTesting(!busy)
             }
         }
     }

@@ -4,12 +4,26 @@ struct ExerciseActionsView: View {
     let model: PracticeSessionModel
     let isFlashcard: Bool
 
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isTakingLong = false
+
     var body: some View {
-        if model.pending {
-            ProgressView("Your answer is being evaluated…")
-            Button("Check evaluation") { Task { await model.recover() } }
-            Button("Recover stalled evaluation") { Task { await model.submit(retryFailed: true) } }
-            Text("The server will only restart an evaluation after its processing lease expires.").font(.footnote)
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
+            actions
+        }
+        .task(id: model.pending) {
+            isTakingLong = false
+            guard model.pending else { return }
+            try? await Task.sleep(for: .seconds(20))
+            if !Task.isCancelled { isTakingLong = true }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if model.pending && isTakingLong {
+            Text("This is taking longer than usual. Your answer is saved.")
+            Button("Check again") { Task { await model.recover() } }
+            Button("Restart the check") { Task { await model.submit(retryFailed: true) } }
         } else if model.failed {
             Text("Evaluation could not finish. Your answer is saved and has not been marked incorrect.")
             Button("Retry saved evaluation") { Task { await model.submit(retryFailed: true) } }
@@ -29,17 +43,22 @@ struct ExerciseActionsView: View {
                 Button {
                     Task { await model.skip() }
                 } label: {
-                    Text("Skip").frame(minWidth: 46)
+                    BusyLabel(title: "Skip", isBusy: model.isSkipping).frame(minWidth: 46)
                 }
                 .buttonStyle(ExerciseSkipButtonStyle())
                 .fixedSize(horizontal: true, vertical: false)
-                .disabled(model.inputLocked)
+                .disabled(model.pending || (model.inputLocked && !model.isLoading))
 
-                Button(model.canRetrySubmission ? "Retry saved answer" : "Check") {
+                Button {
                     Task { await model.submit() }
+                } label: {
+                    BusyLabel(title: model.canRetrySubmission ? "Retry saved answer" : "Check",
+                              isBusy: model.isChecking,
+                              busyDescription: "Checking your answer",
+                              tint: colorScheme == .dark ? .black : .white)
                 }
                 .modifier(ExercisePrimaryActionStyle(font: RevioDesign.Typography.authAction))
-                .disabled(!model.canContinue && !model.canRetrySubmission)
+                .disabled(!model.hasAnswer && !model.canRetrySubmission)
             }
         }
     }

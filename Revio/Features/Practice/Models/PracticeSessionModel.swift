@@ -17,6 +17,7 @@ final class PracticeSessionModel {
     var answer = ""
     var listAnswer: [String] = []
     private(set) var isLoading = false
+    private(set) var isSkipping = false
     private(set) var error: String?
     private(set) var needsRecovery = false
     private(set) var feedback: ExerciseAttempt?
@@ -80,8 +81,12 @@ final class PracticeSessionModel {
     var failed: Bool { row?.attempt?.evaluation_status == "failed" }
     var inputLocked: Bool { isLoading || feedback != nil || needsRecovery || row?.attempt != nil || submittedPayload != nil }
     var canRetrySubmission: Bool { !isLoading && !needsRecovery && submittedPayload != nil && row?.attempt == nil && feedback == nil }
-    var canContinue: Bool {
-        guard let current, !inputLocked else { return false }
+    /// From tapping Check until the result arrives.
+    var isChecking: Bool { pending || (isLoading && submittedPayload != nil && feedback == nil) }
+    var canContinue: Bool { !inputLocked && hasAnswer }
+    /// Stays true while the answer is sent, so its button does not flash as disabled.
+    var hasAnswer: Bool {
+        guard let current else { return false }
         switch current.content {
         case .multipleChoice(let options): return options.contains { $0.id == answer }
         case .fillInBlank, .activeRecall: return !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -230,6 +235,8 @@ final class PracticeSessionModel {
     func skip() async {
         // An answer whose evaluation failed can be skipped; any other submitted answer cannot.
         guard !needsRecovery, failed || (row?.attempt == nil && submittedPayload == nil) else { return }
+        isSkipping = true
+        defer { isSkipping = false }
         await action("skip")
     }
     private func action(_ name: String) async {

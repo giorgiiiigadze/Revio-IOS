@@ -3,11 +3,16 @@ import SwiftUI
 struct PracticeSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(SessionCountdown.self) private var countdown: SessionCountdown?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: PracticeSessionModel
     @State private var confirmingExit = false
     @State private var showingExplanation = false
     @State private var hasShownExercise = false
+    /// Set when this session is the first one finished today.
+    @State private var relitWeek: PracticeWeek?
+    @State private var showingStreak = false
     private var isCovered: Bool { confirmingExit || showingExplanation }
     private var restartPreview: (() -> Void)?
 
@@ -36,7 +41,7 @@ struct PracticeSessionView: View {
                                 result: result,
                                 xpEarned: model.xpEarned,
                                 loadXPTotal: { try? await RecallService(auth: model.service.auth).xpTotal() }
-                            ) { dismiss() }
+                            ) { leaveCompletedSession() }
                         } else if model.isAbandoned {
                             Text("This session was ended. Your recorded answers are saved.")
                             Button("Return") { dismiss() }
@@ -66,7 +71,10 @@ struct PracticeSessionView: View {
                                 }
                             } else if model.readyToComplete {
                                 Text("All exercises are resolved. Finish to save your results and schedule recalls.")
-                                Button("Finish session") { Task { await model.finish() } }
+                                Button { Task { await finish() } } label: {
+                                BusyLabel(title: "Finish session", isBusy: model.isLoading,
+                                          tint: colorScheme == .dark ? .black : .white)
+                            }
                                     .modifier(ExercisePrimaryActionStyle())
                             } else if model.session == nil && !model.isLoading {
                                 Button("Open or recover session") { Task { await model.load() } }
@@ -75,7 +83,12 @@ struct PracticeSessionView: View {
                                 Text(error).foregroundStyle(RevioDesign.Colors.error)
                                 if model.session != nil { Button("Refresh saved session") { Task { await model.recover() } } }
                             }
-                            if model.isLoading { ProgressView("Saving or retrieving learning progress…") }
+                            if model.isLoading, model.session == nil {
+                                ProgressView()
+                                    .accessibilityLabel("Opening your session")
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, RevioDesign.Spacing.section)
+                            }
                         }
                     }
                     .padding()
@@ -92,8 +105,6 @@ struct PracticeSessionView: View {
         .onChange(of: model.current?.id, initial: true) { _, id in
             if id != nil { hasShownExercise = true }
         }
-        // Fill in the blank locks itself, so its keyboard stays open while the answer is checked.
-        .disabled(model.isLoading && !isFillInBlank)
         .safeAreaInset(edge: .top, spacing: 0) {
             ExerciseSessionHeader(
                 progress: headerProgress,
@@ -101,7 +112,9 @@ struct PracticeSessionView: View {
                 xpAvailable: model.xpAvailable,
                 closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
                 close: {
-                    if model.isCompleted || model.isAbandoned {
+                    if model.isCompleted {
+                        leaveCompletedSession()
+                    } else if model.isAbandoned {
                         dismiss()
                     } else {
                         confirmingExit = true
@@ -131,7 +144,8 @@ struct PracticeSessionView: View {
                     .transition(.identity)
                 }
             }
-            .disabled(model.isLoading)
+            // Not disabled, which would flash every button gray for each request.
+            .allowsHitTesting(!model.isLoading)
             .animation(panelAnimation(isAppearing: model.feedback != nil), value: model.feedback?.id)
         }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
@@ -178,10 +192,23 @@ struct PracticeSessionView: View {
         .animation(reduceMotion || !isCovered ? nil : ExerciseFeedbackView.appearanceAnimation, value: isCovered)
         // Never leave the page dimmed if the feedback goes away underneath.
         .onChange(of: model.feedback?.id) { showingExplanation = false }
+        .overlay {
+            if showingStreak, let relitWeek {
+                StreakRelitView(week: relitWeek) { dismiss() }
+                    .transition(.opacity)
+            }
+        }
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar, .tabBar)
         // Closing mid-request must not cancel session creation, which would leave its outcome unknown.
-        .task { await Task { await model.load() }.value }
+        .onAppear {
+            if model.session == nil { countdown?.isWaitingForSession = true }
+        }
+        .task {
+            await Task { await model.load() }.value
+            // Also after a failure, so its message is not hidden behind the countdown.
+            countdown?.isWaitingForSession = false
+        }
         .task(id: model.pending) {
             while model.pending && !Task.isCancelled {
                 // Slow down after a failed check instead of stopping, so a brief outage recovers by itself.
@@ -191,6 +218,19 @@ struct PracticeSessionView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active && model.session != nil { Task { await model.recover() } } }
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
+    }
+
+    private func finish() async {
+        await model.finish()
+        guard model.isCompleted, let id = model.session?.id else { return }
+        let sessions = try? await RecallService(auth: model.service.auth).completedSessions()
+        relitWeek = sessions.flatMap { PracticeWeek.relit(by: id, in: $0) }
+    }
+
+    /// Goes by way of the streak page once a day. Without a connection it simply leaves.
+    private func leaveCompletedSession() {
+        guard relitWeek != nil else { return dismiss() }
+        withAnimation(.easeOut(duration: 0.25)) { showingStreak = true }
     }
 
     /// Panels spring in and leave in step with the exercise slide.
@@ -269,7 +309,7 @@ struct PracticeSessionView: View {
                 answer: answerText,
                 isCorrect: model.feedback?.is_correct,
                 isLocked: model.inputLocked,
-                isCovered: isCovered,
+                isCovered: isCovered || countdown?.isCovering == true,
                 keepsKeyboard: { isFillInBlank }
             )
         case .activeRecall: ActiveRecallExerciseView(answer: answerText).disabled(model.inputLocked)

@@ -86,6 +86,9 @@ struct HomeView: View {
                             }
                         }
                     }
+                    .transformEnvironment(\.coversPracticeProgress) { isCovered in
+                        if presentedSection != nil { isCovered = true }
+                    }
                 }
 
                 if showsFirstRecallCard {
