@@ -22,47 +22,54 @@ struct HomeConceptCarousel<Card: View>: View {
         // extra space between both margins so the snapped card is centered.
         let snapInset = inset + (showsSkeleton || concepts.count > 1 ? peek / 2 : 0)
 
-        Group {
-            if showsSkeleton {
-                ScrollView(.horizontal) {
-                    CarouselSkeletonPulse {
-                        HStack(alignment: .top, spacing: cardSpacing) {
-                            ForEach(0..<3) { _ in
-                                CarouselSkeletonCard(cornerRadius: 28)
-                                    .frame(height: skeletonHeight)
-                                    .containerRelativeFrame(.horizontal)
+        VStack(spacing: 16) {
+            Group {
+                if showsSkeleton {
+                    ScrollView(.horizontal) {
+                        CarouselSkeletonPulse {
+                            HStack(alignment: .top, spacing: cardSpacing) {
+                                ForEach(0..<3) { _ in
+                                    CarouselSkeletonCard(cornerRadius: 28)
+                                        .frame(height: skeletonHeight)
+                                        .containerRelativeFrame(.horizontal)
+                                }
                             }
                         }
                     }
-                }
-                .defaultScrollAnchor(.center)
-                .scrollDisabled(true)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Loading concepts")
-            } else {
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: cardSpacing) {
-                        ForEach(concepts) { concept in
-                            card(concept)
-                                .containerRelativeFrame(.horizontal)
+                    .defaultScrollAnchor(.center)
+                    .scrollDisabled(true)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Loading concepts")
+                } else {
+                    ScrollView(.horizontal) {
+                        LazyHStack(alignment: .top, spacing: cardSpacing) {
+                            ForEach(concepts) { concept in
+                                card(concept)
+                                    .containerRelativeFrame(.horizontal)
+                            }
                         }
+                        .scrollTargetLayout()
                     }
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
-                .scrollPosition(id: $visibleConceptID, anchor: .center)
-                .sensoryFeedback(.selection, trigger: visibleConceptID ?? concepts.first?.id) { previous, current in
-                    previous != nil && current != nil
+                    .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+                    .scrollPosition(id: $visibleConceptID, anchor: .center)
+                    .sensoryFeedback(.selection, trigger: visibleConceptID ?? concepts.first?.id) { previous, current in
+                        previous != nil && current != nil
+                    }
                 }
             }
+            .contentMargins(.horizontal, snapInset, for: .scrollContent)
+            .onGeometryChange(for: Bool.self) { geometry in
+                geometry.size.width <= 410
+            } action: { isNarrow in
+                usesNarrowLayout = isNarrow
+            }
+            .scrollIndicators(.hidden)
+
+            if !showsSkeleton, concepts.count > 1 {
+                let current = concepts.firstIndex { $0.id == visibleConceptID } ?? 0
+                CarouselPageDots(count: concepts.count, current: current, color: concepts[current].palette.base)
+            }
         }
-        .contentMargins(.horizontal, snapInset, for: .scrollContent)
-        .onGeometryChange(for: Bool.self) { geometry in
-            geometry.size.width <= 410
-        } action: { isNarrow in
-            usesNarrowLayout = isNarrow
-        }
-        .scrollIndicators(.hidden)
     }
 }
 
