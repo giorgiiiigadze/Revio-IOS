@@ -2,9 +2,12 @@ import SwiftUI
 
 struct PracticeCompletionView: View {
     let result: SessionResult
+    let xpEarned: Int
+    let loadXPTotal: () async -> Int?
     let done: () -> Void
     var body: some View {
         Text("Session complete").font(.title)
+        XPReward(earned: xpEarned, loadTotal: loadXPTotal)
         Text("Total: \(result.total_exercises) · Answered: \(result.answered_exercises) · Skipped: \(result.skipped_exercises)")
         Text("Correct: \(result.correct_answers) · Partial: \(result.partially_correct_answers) · Incorrect: \(result.incorrect_answers)")
         if let accuracy = result.objective_accuracy_percentage {

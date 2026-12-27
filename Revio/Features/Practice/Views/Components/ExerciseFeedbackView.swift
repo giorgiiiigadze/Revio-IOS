@@ -10,82 +10,135 @@ struct ExerciseFeedbackView: View {
     )
 
     let attempt: ExerciseAttempt
+    var explain: () -> Void = {}
     let continueExercise: () -> Void
 
-    @State private var showingDetails = false
-
-    private var isSelfAssessment: Bool { attempt.evaluation_method == "self_assessment" }
-    private var isPartial: Bool { attempt.assessment == "partially_correct" }
-    private var isCorrect: Bool { attempt.is_correct == true && !isPartial && !isSelfAssessment }
+    /// Rating a flashcard is never a mistake, and its answer is already on screen.
+    private var isPositive: Bool { attempt.isFullyCorrect || attempt.isSelfAssessment }
     private var panelBackground: Color {
-        if colorScheme == .dark {
-            return isCorrect ? RevioDesign.Colors.correctAnswerBackground : Color(white: 56.0 / 255)
-        }
-        return isCorrect ? RevioDesign.Colors.correctAnswer.opacity(0.15) : Color(white: 0.94)
+        guard isPositive else { return FeedbackPanel.neutralFill(for: colorScheme) }
+        return colorScheme == .dark ? RevioDesign.Colors.correctAnswerBackground
+            : RevioDesign.Colors.correctAnswer.opacity(0.15)
     }
 
     private var outcomeLabel: LocalizedStringKey {
-        if isSelfAssessment { return "Self-assessment saved" }
-        if isPartial { return "Partially correct" }
-        return isCorrect ? "Correct answer" : "Incorrect answer"
+        if attempt.isSelfAssessment { return "Self-assessment saved" }
+        if attempt.isPartial { return "Partially correct" }
+        return attempt.isFullyCorrect ? "Correct answer" : "Incorrect answer"
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            if !isCorrect {
-                Button("Why?") { showingDetails = true }
-                    .buttonStyle(RevioPrimaryButtonStyle(face: Color(white: 0.89)))
-                    .fixedSize(horizontal: true, vertical: false)
-            }
+        VStack(alignment: .leading, spacing: 20) {
+            FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
 
-            Button("Continue", action: continueExercise)
-                .buttonStyle(RevioPrimaryButtonStyle(
-                    face: isCorrect ? RevioDesign.Colors.correctAnswer : Color(white: 0.37),
-                    edge: isCorrect ? RevioDesign.Colors.correctAnswerEdge : Color(white: 0.27),
-                    foreground: isCorrect && colorScheme == .light ? .black : .white
-                ))
+            HStack(spacing: 6) {
+                if isPositive {
+                    Button("Continue", action: continueExercise)
+                        .buttonStyle(RevioPrimaryButtonStyle(
+                            face: RevioDesign.Colors.correctAnswer,
+                            edge: RevioDesign.Colors.correctAnswerEdge,
+                            foreground: colorScheme == .light ? .black : .white
+                        ))
+                } else {
+                    Button("Why?", action: explain)
+                        .buttonStyle(RevioPrimaryButtonStyle(face: Color(white: 0.89)))
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    Button("Continue", action: continueExercise)
+                        .buttonStyle(FeedbackPanel.neutralButtonStyle)
+                }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(outcomeLabel))
-        .padding(.horizontal)
-        .padding(.top, RevioDesign.Spacing.medium)
-        .padding(.bottom, RevioDesign.Spacing.small)
-        .frame(maxWidth: .infinity)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                .fill(panelBackground)
-                .ignoresSafeArea(.container, edges: .bottom)
-        }
-        .sheet(isPresented: $showingDetails) {
-            NavigationStack {
-                ScrollView {
-                    details
-                        .padding(20)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .navigationTitle("Answer details")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showingDetails = false }
-                    }
-                }
-            }
-        }
+        .modifier(FeedbackPanel(fill: panelBackground))
+    }
+}
+
+/// The bottom container shared by the feedback and its "Why?" explanation.
+struct FeedbackPanel: ViewModifier {
+    let fill: Color
+
+    static let neutralButtonStyle = RevioPrimaryButtonStyle(
+        face: Color(white: 0.37), edge: Color(white: 0.27), foreground: .white
+    )
+
+    static func neutralFill(for colorScheme: ColorScheme) -> Color {
+        Color(white: colorScheme == .dark ? 56.0 / 255 : 0.94)
     }
 
-    private var details: some View {
-        VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
-            Text(attempt.feedback)
-            if let reference = attempt.correct_answer?.displayText { Text("Reference answer: \(reference)") }
-            if let explanation = attempt.explanation, explanation != attempt.feedback { Text(explanation) }
-            if let missing = attempt.missing_key_points, !missing.isEmpty { Text("To include: " + missing.joined(separator: "; ")) }
-            if let misconceptions = attempt.misconceptions, !misconceptions.isEmpty { Text(misconceptions.joined(separator: "\n")) }
+    func body(content: Content) -> some View {
+        content
+            .padding([.horizontal, .top], 16)
+            .padding(.bottom, RevioDesign.Spacing.small)
+            .frame(maxWidth: .infinity)
+            .background {
+                UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                    .fill(fill)
+                    // Also continues behind the keyboard's rounded corners.
+                    .ignoresSafeArea(edges: .bottom)
+            }
+    }
+}
+
+private extension ExerciseAttempt {
+    var isSelfAssessment: Bool { evaluation_method == "self_assessment" }
+    var isPartial: Bool { assessment == "partially_correct" }
+    var isFullyCorrect: Bool { is_correct == true && !isPartial && !isSelfAssessment }
+}
+
+struct FeedbackMessage {
+    let text: LocalizedStringKey
+    let symbol: String
+    let color: Color
+
+    init(attempt: ExerciseAttempt, colorScheme: ColorScheme) {
+        if attempt.isSelfAssessment {
+            text = "Saved for next time"
+            symbol = "checkmark"
+            color = RevioDesign.Colors.correctAnswer
+        } else if attempt.isPartial {
+            text = "Almost there!"
+            symbol = "ellipsis"
+            color = RevioDesign.Colors.partialAnswer(for: colorScheme)
+        } else if attempt.isFullyCorrect {
+            // Varies between answers but stays the same whenever this one is shown again.
+            let praise: [LocalizedStringKey] = ["Nicely done!", "You got it!", "Nailed it!", "Well remembered!"]
+            text = praise[Int(attempt.id.uuid.15) % praise.count]
+            symbol = "checkmark"
+            color = RevioDesign.Colors.correctAnswer
+        } else {
+            text = "Not quite"
+            symbol = "xmark"
+            color = colorScheme == .dark ? RevioDesign.Colors.incorrectAnswerBorder : RevioDesign.Colors.incorrectAnswerFill
+        }
+    }
+}
+
+/// The outcome in words, beside its icon.
+struct FeedbackHeader: View {
+    let message: FeedbackMessage
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: message.symbol)
+                .font(.system(size: 12, weight: .black))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(message.color, in: Circle())
+                .accessibilityHidden(true)
+
+            Text(message.text)
+                .font(.custom("Sansation-Bold", size: 22, relativeTo: .title3))
+                .foregroundStyle(message.color)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
 struct PracticeExitConfirmation: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let keepGoing: () -> Void
     let quit: () -> Void
 
@@ -101,7 +154,7 @@ struct PracticeExitConfirmation: View {
 
             VStack(spacing: 8) {
                 Button("Keep Going", action: keepGoing)
-                    .buttonStyle(RevioPrimaryButtonStyle())
+                    .modifier(ExercisePrimaryActionStyle())
 
                 Button("Quit Now", role: .destructive, action: quit)
                     .font(RevioDesign.Typography.authAction)
@@ -116,7 +169,7 @@ struct PracticeExitConfirmation: View {
         .frame(maxWidth: .infinity)
         .background {
             shape
-                .fill(Color("HomeStepSurface"))
+                .fill(colorScheme == .dark ? Color("HomeStepSurface") : .white)
                 .ignoresSafeArea(edges: .bottom)
         }
         .accessibilityAddTraits(.isModal)
@@ -124,6 +177,14 @@ struct PracticeExitConfirmation: View {
 }
 
 #if DEBUG
+#Preview("Practice Exit Confirmation — Light", traits: .sizeThatFitsLayout) {
+    PracticeExitConfirmation(keepGoing: {}, quit: {})
+        .frame(width: 390)
+        .padding(.top, 20)
+        .background(Color(white: 0.6))
+        .preferredColorScheme(.light)
+}
+
 #Preview("Practice Exit Confirmation", traits: .sizeThatFitsLayout) {
     PracticeExitConfirmation(keepGoing: {}, quit: {})
         .frame(width: 390)
@@ -173,6 +234,12 @@ private struct FeedbackAnimationPreview: View {
     ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), continueExercise: {})
         .frame(width: 390)
         .preferredColorScheme(.dark)
+}
+
+#Preview("Correct Answer — Light", traits: .sizeThatFitsLayout) {
+    ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), continueExercise: {})
+        .frame(width: 390)
+        .preferredColorScheme(.light)
 }
 
 #Preview("Incorrect Answer", traits: .sizeThatFitsLayout) {

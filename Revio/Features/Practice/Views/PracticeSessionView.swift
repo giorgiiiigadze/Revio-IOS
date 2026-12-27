@@ -5,8 +5,10 @@ struct PracticeSessionView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: PracticeSessionModel
-    @State private var confirmingAbandon = false
     @State private var confirmingExit = false
+    @State private var showingExplanation = false
+    @State private var hasShownExercise = false
+    private var isCovered: Bool { confirmingExit || showingExplanation }
     private var restartPreview: (() -> Void)?
 
     init(auth: AuthService, target: PracticeTarget, restartPreview: (() -> Void)? = nil) {
@@ -23,71 +25,80 @@ struct PracticeSessionView: View {
             preferredExercise: (exercise.id, min(conceptExerciseCount, 50))
         ))
     }
-    private var showsSessionOptions: Bool {
-        if case .resume = model.launch { return false }
-        return model.session != nil && !model.isCompleted && !model.isAbandoned
-    }
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollView {
-                VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
-                    if let result = model.result, model.isCompleted {
-                        PracticeCompletionView(result: result) { dismiss() }
-                    } else if model.isAbandoned {
-                        Text("This session was ended. Your recorded answers are saved.")
-                        Button("Return") { dismiss() }
-                    } else {
-                        if let exercise = model.current {
-                            if isMultipleChoice {
-                                Text(exercise.question)
-                                    .font(RevioDesign.Typography.authTitle)
-                                    .accessibilityAddTraits(.isHeader)
-                                Spacer(minLength: 0)
-                                exerciseContent(exercise)
-                                    .offset(y: -RevioDesign.Spacing.medium)
-                                Spacer(minLength: 0)
-                            } else {
-                                if exercise.content.isStructured {
+            ZStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+                        if let result = model.result, model.isCompleted {
+                            PracticeCompletionView(
+                                result: result,
+                                xpEarned: model.xpEarned,
+                                loadXPTotal: { try? await RecallService(auth: model.service.auth).xpTotal() }
+                            ) { dismiss() }
+                        } else if model.isAbandoned {
+                            Text("This session was ended. Your recorded answers are saved.")
+                            Button("Return") { dismiss() }
+                        } else {
+                            if let exercise = model.current {
+                                if model.isBonus { BonusXPBadge() }
+                                if usesAnswerBoxes {
                                     Text(exercise.question)
                                         .font(RevioDesign.Typography.authTitle)
                                         .accessibilityAddTraits(.isHeader)
+                                    // The stack already adds its own spacing above the answers.
                                     exerciseContent(exercise)
+                                        .padding(.top, RevioDesign.Spacing.section - RevioDesign.Spacing.medium)
                                 } else {
-                                    ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
-                                    exerciseContent(exercise)
+                                    if exercise.content.isStructured {
+                                        Text(exercise.question)
+                                            .font(RevioDesign.Typography.authTitle)
+                                            .accessibilityAddTraits(.isHeader)
+                                        exerciseContent(exercise)
+                                    } else {
+                                        ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
+                                        exerciseContent(exercise)
+                                    }
+                                    if isFlashcard, model.feedback == nil {
+                                        ExerciseActionsView(model: model, isFlashcard: true)
+                                    }
                                 }
-                                if isFlashcard, model.feedback == nil {
-                                    ExerciseActionsView(model: model, isFlashcard: true)
-                                }
+                            } else if model.readyToComplete {
+                                Text("All exercises are resolved. Finish to save your results and schedule recalls.")
+                                Button("Finish session") { Task { await model.finish() } }
+                                    .modifier(ExercisePrimaryActionStyle())
+                            } else if model.session == nil && !model.isLoading {
+                                Button("Open or recover session") { Task { await model.load() } }
                             }
-                        } else if model.readyToComplete {
-                            Text("All exercises are resolved. Finish to save your results and schedule recalls.")
-                            Button("Finish session") { Task { await model.finish() } }
-                                .modifier(ExercisePrimaryActionStyle())
-                        } else if model.session == nil && !model.isLoading {
-                            Button("Open or recover session") { Task { await model.load() } }
+                            if let error = model.error {
+                                Text(error).foregroundStyle(RevioDesign.Colors.error)
+                                if model.session != nil { Button("Refresh saved session") { Task { await model.recover() } } }
+                            }
+                            if model.isLoading { ProgressView("Saving or retrieving learning progress…") }
                         }
-                        if let error = model.error {
-                            Text(error).foregroundStyle(RevioDesign.Colors.error)
-                            if model.session != nil { Button("Refresh saved session") { Task { await model.recover() } } }
-                        }
-                        if model.isLoading { ProgressView("Saving or retrieving learning progress…") }
                     }
+                    .padding()
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .topLeading)
                 }
-                .padding()
-                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .topLeading)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                .id(model.current?.id)
+                .transition(ExerciseSlide(width: geometry.size.width, reduceMotion: reduceMotion))
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .id(model.current?.id)
+            // The first exercise is simply there; only moving between exercises slides.
+            .animation(hasShownExercise ? ExerciseSlide.animation : nil, value: model.current?.id)
         }
-        .disabled(model.isLoading)
+        .onChange(of: model.current?.id, initial: true) { _, id in
+            if id != nil { hasShownExercise = true }
+        }
+        // Fill in the blank locks itself, so its keyboard stays open while the answer is checked.
+        .disabled(model.isLoading && !isFillInBlank)
         .safeAreaInset(edge: .top, spacing: 0) {
             ExerciseSessionHeader(
                 progress: headerProgress,
-                showsSessionOptions: showsSessionOptions,
-                canEndSession: !model.isLoading && !model.pending,
+                xpEarned: model.xpEarned,
+                xpAvailable: model.xpAvailable,
                 closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
                 close: {
                     if model.isCompleted || model.isAbandoned {
@@ -95,18 +106,21 @@ struct PracticeSessionView: View {
                     } else {
                         confirmingExit = true
                     }
-                },
-                endSession: { confirmingAbandon = true }
+                }
             )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
+            // Stacked in depth, so the feedback drops away in front of the next exercise's buttons.
+            ZStack(alignment: .bottom) {
                 if let feedback = model.feedback, !model.isCompleted, !model.isAbandoned {
-                    ExerciseFeedbackView(attempt: feedback) {
-                        model.continueAfterFeedback()
-                    }
+                    ExerciseFeedbackView(
+                        attempt: feedback,
+                        explain: { showingExplanation = model.feedback != nil },
+                        continueExercise: { model.continueAfterFeedback() }
+                    )
                     .id(feedback.id)
-                    .transition(ExerciseFeedbackView.appearanceTransition)
+                    .transition(.move(edge: .bottom))
+                    .zIndex(1)
                 } else if model.current != nil, !isFlashcard, !model.isCompleted, !model.isAbandoned {
                     VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
                         ExerciseActionsView(model: model, isFlashcard: false)
@@ -118,20 +132,17 @@ struct PracticeSessionView: View {
                 }
             }
             .disabled(model.isLoading)
-            .animation(reduceMotion || model.feedback == nil ? nil : ExerciseFeedbackView.appearanceAnimation,
-                       value: model.feedback?.id)
+            .animation(panelAnimation(isAppearing: model.feedback != nil), value: model.feedback?.id)
         }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
-        .allowsHitTesting(!confirmingExit)
-        .accessibilityHidden(confirmingExit)
+        // Plain buttons would otherwise fall back to the app's blue accent.
+        .tint(.primary)
+        .allowsHitTesting(!isCovered)
+        .accessibilityHidden(isCovered)
         .overlay {
             ZStack(alignment: .bottom) {
                 if confirmingExit {
-                    Color.black.opacity(0.4)
-                        .ignoresSafeArea()
-                        .onTapGesture { confirmingExit = false }
-                        .accessibilityHidden(true)
-                        .transition(.opacity)
+                    dimmedPage { confirmingExit = false }
 
                     PracticeExitConfirmation(
                         keepGoing: { confirmingExit = false },
@@ -142,16 +153,33 @@ struct PracticeSessionView: View {
                     )
                     .transition(ExerciseFeedbackView.appearanceTransition)
                 }
+
+                ZStack(alignment: .bottom) {
+                    if showingExplanation, let feedback = model.feedback {
+                        dimmedPage { showingExplanation = false }
+
+                        AnswerExplanationPanel(
+                            attempt: feedback,
+                            showsCorrectAnswer: !isMultipleChoice,
+                            close: { showingExplanation = false },
+                            continueExercise: {
+                                showingExplanation = false
+                                model.continueAfterFeedback()
+                            }
+                        )
+                        .transition(.move(edge: .bottom))
+                    }
+                }
+                .animation(panelAnimation(isAppearing: showingExplanation), value: showingExplanation)
             }
-            .allowsHitTesting(confirmingExit)
+            .tint(.primary)
+            .allowsHitTesting(isCovered)
         }
-        .animation(reduceMotion || !confirmingExit ? nil : ExerciseFeedbackView.appearanceAnimation,
-                   value: confirmingExit)
+        .animation(reduceMotion || !isCovered ? nil : ExerciseFeedbackView.appearanceAnimation, value: isCovered)
+        // Never leave the page dimmed if the feedback goes away underneath.
+        .onChange(of: model.feedback?.id) { showingExplanation = false }
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar, .tabBar)
-        .confirmationDialog("End this session?", isPresented: $confirmingAbandon) {
-            Button("End session", role: .destructive) { Task { await model.finish(abandon: true) } }
-        } message: { Text("Recorded answers remain saved. This session will no longer accept answers.") }
         // Closing mid-request must not cancel session creation, which would leave its outcome unknown.
         .task { await Task { await model.load() }.value }
         .task(id: model.pending) {
@@ -165,8 +193,45 @@ struct PracticeSessionView: View {
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
     }
 
+    /// Panels spring in and leave in step with the exercise slide.
+    private func panelAnimation(isAppearing: Bool) -> Animation? {
+        guard !reduceMotion else { return nil }
+        return isAppearing ? ExerciseFeedbackView.appearanceAnimation : ExerciseSlide.animation
+    }
+
+    private func dimmedPage(close: @escaping () -> Void) -> some View {
+        Color.black.opacity(0.4)
+            .ignoresSafeArea()
+            .onTapGesture(perform: close)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+    }
+
+    /// Keeps an exercise showing its own answer while it slides away, after the model has moved on.
+    private func answer<Value>(_ keyPath: ReferenceWritableKeyPath<PracticeSessionModel, Value>,
+                               for exercise: Exercise) -> Binding<Value> {
+        let model = model
+        let lastValue = model[keyPath: keyPath]
+        return Binding(
+            get: { model.current?.id == exercise.id ? model[keyPath: keyPath] : lastValue },
+            set: { if model.current?.id == exercise.id { model[keyPath: keyPath] = $0 } }
+        )
+    }
+
+    private var usesAnswerBoxes: Bool {
+        switch model.current?.content {
+        case .multipleChoice, .fillInBlank: true
+        default: false
+        }
+    }
+
     private var isMultipleChoice: Bool {
         if case .multipleChoice? = model.current?.content { return true }
+        return false
+    }
+
+    private var isFillInBlank: Bool {
+        if case .fillInBlank? = model.current?.content { return true }
         return false
     }
 
@@ -184,12 +249,12 @@ struct PracticeSessionView: View {
     }
 
     @ViewBuilder private func exerciseContent(_ exercise: Exercise) -> some View {
-        @Bindable var model = model
+        let answerText = answer(\.answer, for: exercise)
         switch exercise.content {
         case .multipleChoice(let options):
             MultipleChoiceExerciseView(
                 options: options,
-                answer: $model.answer,
+                answer: answerText,
                 correctOption: model.feedback?.correct_answer?.option_id,
                 isIncorrect: model.feedback?.is_correct == false
             )
@@ -198,10 +263,18 @@ struct PracticeSessionView: View {
             FlashcardExerciseView(answer: model.row?.correct_answer?.displayText, explanation: model.row?.explanation,
                 revealed: model.row?.revealed_at != nil, busy: model.isLoading || model.inputLocked,
                 reveal: { Task { await model.reveal() } }, rate: { rating in Task { await model.submit(rating: rating) } })
-        case .fillInBlank(let sentence): FillInBlankExerciseView(sentence: sentence, answer: $model.answer).disabled(model.inputLocked)
-        case .activeRecall: ActiveRecallExerciseView(answer: $model.answer).disabled(model.inputLocked)
+        case .fillInBlank(let sentence):
+            FillInBlankExerciseView(
+                sentence: sentence,
+                answer: answerText,
+                isCorrect: model.feedback?.is_correct,
+                isLocked: model.inputLocked,
+                isCovered: isCovered,
+                keepsKeyboard: { isFillInBlank }
+            )
+        case .activeRecall: ActiveRecallExerciseView(answer: answerText).disabled(model.inputLocked)
         case .matching, .ordering, .selectAll, .multiBlank:
-            StructuredExerciseView(content: exercise.content, answer: $model.listAnswer)
+            StructuredExerciseView(content: exercise.content, answer: answer(\.listAnswer, for: exercise))
                 .disabled(model.inputLocked)
         case .unsupported, .invalid: Text("This exercise cannot be displayed. You can skip it.")
         }
@@ -210,11 +283,10 @@ struct PracticeSessionView: View {
 
 private struct ExerciseSessionHeader: View {
     let progress: ExerciseProgressView?
-    let showsSessionOptions: Bool
-    let canEndSession: Bool
+    let xpEarned: Int
+    let xpAvailable: Int
     let closeLabel: LocalizedStringKey
     let close: () -> Void
-    let endSession: () -> Void
 
     private let buttonSize = RevioDesign.Size.controlMinHeight
     private let closeIconSize: CGFloat = 16
@@ -225,24 +297,12 @@ private struct ExerciseSessionHeader: View {
                 progress
                     .frame(minWidth: 0, maxWidth: .infinity)
                     .padding(.leading, closeIconSize + RevioDesign.Spacing.medium)
+
+                if xpAvailable > 0 {
+                    XPCount(count: xpEarned, fill: Double(xpEarned) / Double(xpAvailable), brainHeight: 26)
+                }
             } else {
                 Spacer(minLength: 0)
-            }
-
-            if showsSessionOptions {
-                Menu {
-                    Button("End session", role: .destructive, action: endSession)
-                        .disabled(!canEndSession)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.black)
-                        .frame(width: buttonSize, height: buttonSize)
-                        .background(.white, in: .rect(cornerRadius: RevioDesign.Radius.input))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Session options")
             }
         }
         .frame(minHeight: buttonSize)

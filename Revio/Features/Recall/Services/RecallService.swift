@@ -23,6 +23,13 @@ struct RecallService {
     }
     func subjects() async throws -> [Subject] { try await api.pages("subjects/") }
     func completedSessions() async throws -> [CompletedSession] { try await api.pages("practice/sessions/?status=completed") }
+    private func abandonedSessions() async throws -> [CompletedSession] { try await api.pages("practice/sessions/?status=abandoned") }
+    /// XP from every finished session. Sessions ended early keep the XP their answers earned.
+    func xpTotal() async throws -> Int {
+        async let completed = completedSessions()
+        async let abandoned = abandonedSessions()
+        return try await (completed + abandoned).reduce(0) { $0 + $1.xp }
+    }
     func summary(subject: UUID? = nil) async throws -> RecallSummary { try await api.read("recalls/summary/" + query(subject: subject)) }
     func due(subject: UUID? = nil) async throws -> [RecallState] { try await api.pages("recalls/due/" + query(subject: subject)) }
     func upcoming(subject: UUID? = nil, start: Date? = nil, end: Date? = nil) async throws -> [RecallState] {

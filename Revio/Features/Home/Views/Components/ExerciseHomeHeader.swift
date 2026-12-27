@@ -1,11 +1,20 @@
 import SwiftUI
 
 struct ExerciseHomeHeader: ToolbarContent {
+    let xpTotal: Int?
+
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             MascotDestination(size: 38)
         }
         .sharedBackgroundVisibility(.hidden)
+
+        if let xpTotal {
+            ToolbarItem(placement: .principal) {
+                XPCount(count: xpTotal)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
 
         ToolbarItem(placement: .topBarTrailing) {
             NavigationLink {

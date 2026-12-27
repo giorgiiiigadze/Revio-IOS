@@ -8,10 +8,15 @@ enum RevioDesign {
         static let incorrectAnswerFill = Color(red: 191.0 / 255, green: 36.0 / 255, blue: 29.0 / 255)
         static let incorrectAnswerBorder = Color(red: 1, green: 98.0 / 255, blue: 89.0 / 255)
         static let correctAnswer = Color("CorrectAnswer")
+        static func partialAnswer(for colorScheme: ColorScheme) -> Color {
+            colorScheme == .dark ? Color(red: 1, green: 184.0 / 255, blue: 77.0 / 255)
+                : Color(red: 157.0 / 255, green: 108.0 / 255, blue: 34.0 / 255)
+        }
         static let correctAnswerEdge = Color("CorrectAnswerEdge")
         static let correctAnswerBackground = Color("CorrectAnswerBackground")
-        static let warning = brand
-        static let error = brand
+        static let xpText = Color("XPText")
+        static let warning = Color.orange
+        static let error = Color.red
         static let background = Color("AuthBackground")
         static let tabPageBackground = Color("TabPageBackground")
         static let lightProgressTrack = Color(white: 0.90)

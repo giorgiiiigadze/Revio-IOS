@@ -31,7 +31,7 @@ struct HomeView: View {
                                review_count: 1)
         }
         self.init(model: ExerciseHomeModel(samples: samples, completedExerciseIDs: completed,
-                                           upcomingReviews: upcomingReviews))
+                                           upcomingReviews: upcomingReviews, xpTotal: 24))
     }
     #endif
 
@@ -52,7 +52,7 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(blockingFailure == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar(blockingFailure == nil ? .automatic : .hidden, for: .tabBar)
-        .toolbar { ExerciseHomeHeader() }
+        .toolbar { ExerciseHomeHeader(xpTotal: model.xpTotal) }
         .fullScreenCover(item: $presentedSection) { presented in
             SectionPageView(model: model, section: presented.section, palette: presented.palette)
         }

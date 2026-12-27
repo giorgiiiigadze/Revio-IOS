@@ -67,6 +67,10 @@ final class PracticeSessionPreview {
         case ("GET", "practice/sessions/?status=in_progress"):
             let history = rows.isEmpty || status != "in_progress" ? [] : [sessionHeader]
             payload = ["count": history.count, "next": NSNull(), "results": history]
+        case ("GET", "practice/sessions/?status=completed"), ("GET", "practice/sessions/?status=abandoned"):
+            let matches = completed != nil && path.hasSuffix(status)
+            let history = matches ? [sessionHeader.merging(["results": result]) { $1 }] : []
+            payload = ["count": history.count, "next": NSNull(), "results": history]
         case ("POST", "practice/sessions/"):
             start()
             payload = session
@@ -104,7 +108,9 @@ final class PracticeSessionPreview {
         completed = nil
         rows = samples.enumerated().map { position, sample in
             ["id": UUID().uuidString, "concept_id": conceptID.uuidString, "position": position,
-             "exercise_type": sample.type, "question": sample.question, "difficulty": "easy", "content": sample.content]
+             "exercise_type": sample.type, "question": sample.question,
+             // Makes the second question the bonus.
+             "difficulty": sample.type == "fill_in_blank" ? "hard" : "easy", "content": sample.content]
         }
     }
 

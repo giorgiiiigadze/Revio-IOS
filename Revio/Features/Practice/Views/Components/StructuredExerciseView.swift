@@ -97,6 +97,7 @@ struct StructuredExerciseView: View {
                         }
                     }
                 ))
+                .tint(RevioDesign.Colors.correctAnswer)
             }
         }
     }

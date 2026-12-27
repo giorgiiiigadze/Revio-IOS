@@ -58,6 +58,24 @@ final class PracticeSessionModel {
     var isCompleted: Bool { result?.status == "completed" }
     var isAbandoned: Bool { session?.status == "abandoned" || result?.status == "abandoned" }
     var progress: Double { session?.progress ?? 0 }
+    var xpEarned: Int {
+        let correct = result?.correct_answers ?? session?.exercises.count(where: Self.earnsXP) ?? 0
+        return XP.earned(correctAnswers: correct, sessionType: session?.session_type) + (bonusEarned ? BonusXP.amount : 0)
+    }
+    /// Flashcards are self-graded, so they earn no XP.
+    var xpAvailable: Int {
+        XP.earned(correctAnswers: exercises.count { $0.exercise_type != "flashcard" }, sessionType: session?.session_type)
+            + (bonusExerciseID == nil ? 0 : BonusXP.amount)
+    }
+    var isBonus: Bool { current != nil && current?.id == bonusExerciseID }
+    private var bonusExerciseID: UUID? { session.flatMap(BonusXP.exerciseID(in:)) }
+    private var bonusEarned: Bool {
+        session?.exercises.first { $0.id == bonusExerciseID }.map(Self.earnsXP) ?? false
+    }
+    private static func earnsXP(_ row: PracticeSessionExercise) -> Bool {
+        guard let attempt = row.attempt, attempt.completed else { return false }
+        return attempt.is_correct == true && attempt.evaluation_method != "self_assessment"
+    }
     var pending: Bool { row?.attempt.map { ["pending", "processing"].contains($0.evaluation_status) } ?? false }
     var failed: Bool { row?.attempt?.evaluation_status == "failed" }
     var inputLocked: Bool { isLoading || feedback != nil || needsRecovery || row?.attempt != nil || submittedPayload != nil }
@@ -146,6 +164,7 @@ final class PracticeSessionModel {
         let oldExercise = current?.id
         let previous = preserveCurrent ? oldExercise : startingAt
         session = fetched; result = fetched.results
+        if bonusEarned { BonusXP.save(for: fetched.id) }
         if let previous, let position = fetched.exercises.firstIndex(where: { $0.id == previous && $0.skipped_at == nil }) {
             index = position
         } else { index = fetched.exercises.firstIndex { !$0.resolved } ?? fetched.exercises.count }

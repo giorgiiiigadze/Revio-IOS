@@ -1,0 +1,44 @@
+<svg width="134" height="114" viewBox="4 -10 134 114" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M70 66H87L84 94A7 7 0 0 1 70 94Z" fill="#581EC4"/>
+  <ellipse cx="93" cy="77" rx="18" ry="13" fill="#702EEC"/>
+  <circle cx="27" cy="57" r="19" fill="#581EC4"/>
+  <circle cx="40" cy="36" r="20" fill="#581EC4"/>
+  <circle cx="66" cy="29" r="21" fill="#581EC4"/>
+  <circle cx="91" cy="41" r="20" fill="#581EC4"/>
+  <circle cx="101" cy="62" r="17" fill="#581EC4"/>
+  <circle cx="63" cy="55" r="29" fill="#581EC4"/>
+  <circle cx="42" cy="67" r="17" fill="#581EC4"/>
+  <circle cx="82" cy="63" r="20" fill="#581EC4"/>
+  <circle cx="27" cy="52" r="19" fill="#A577F7"/>
+  <circle cx="40" cy="31" r="20" fill="#A577F7"/>
+  <circle cx="66" cy="24" r="21" fill="#A577F7"/>
+  <circle cx="91" cy="36" r="20" fill="#A577F7"/>
+  <circle cx="101" cy="57" r="17" fill="#A577F7"/>
+  <circle cx="63" cy="50" r="29" fill="#A577F7"/>
+  <circle cx="42" cy="62" r="17" fill="#A577F7"/>
+  <circle cx="82" cy="58" r="20" fill="#A577F7"/>
+  <g stroke="#702EEC" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M53 17C52 28 58 33 67 33"/>
+    <path d="M27 47C36 44 43 48 45 57"/>
+    <path d="M59 58C69 61 77 57 79 47C86 48 91 46 94 41"/>
+  </g>
+  <path d="M31 27C33 22 37 19 42 18" stroke="#E1D2FC" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="25" cy="38" r="3.5" fill="#E1D2FC"/>
+  <g clip-path="url(#starShape)">
+    <path d="M104.91 -3.16Q107.00 -7.00 109.09 -3.16L115.72 8.99L129.33 11.54Q133.63 12.35 130.63 15.52L121.11 25.59L122.90 39.32Q123.46 43.65 119.51 41.78L107.00 35.84L94.49 41.78Q90.54 43.65 91.10 39.32L92.89 25.59L83.37 15.52Q80.37 12.35 84.67 11.54L98.28 8.99Z" fill="#F0C64A"/>
+    <path d="M107.00 -7.00L98.28 8.99L101.86 13.93L107.00 4.50Z" fill="#FBE9AE"/>
+    <path d="M80.37 12.35L98.28 8.99L101.86 13.93L91.31 15.90Z" fill="#F8DF90"/>
+    <path d="M80.37 12.35L92.89 25.59L98.68 23.70L91.31 15.90Z" fill="#F4D26A"/>
+    <path d="M107.00 -7.00L115.72 8.99L112.14 13.93L107.00 4.50Z" fill="#EBBB36"/>
+    <path d="M107.00 4.50L112.14 13.93L122.69 15.90L115.32 23.70L116.70 34.35L107.00 29.75L97.30 34.35L98.68 23.70L91.31 15.90L101.86 13.93Z" fill="url(#starShine)"/>
+  </g>
+  <defs>
+    <clipPath id="starShape">
+      <path d="M104.91 -3.16Q107.00 -7.00 109.09 -3.16L115.72 8.99L129.33 11.54Q133.63 12.35 130.63 15.52L121.11 25.59L122.90 39.32Q123.46 43.65 119.51 41.78L107.00 35.84L94.49 41.78Q90.54 43.65 91.10 39.32L92.89 25.59L83.37 15.52Q80.37 12.35 84.67 11.54L98.28 8.99Z"/>
+    </clipPath>
+    <linearGradient id="starShine" x1="100" y1="7" x2="114" y2="35" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FDF3CF"/>
+      <stop offset="1" stop-color="#F2CD5E"/>
+    </linearGradient>
+  </defs>
+</svg>

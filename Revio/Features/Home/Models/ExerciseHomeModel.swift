@@ -30,6 +30,8 @@ final class ExerciseHomeModel {
     private(set) var exercises: [HomeExercise] = []
     private(set) var upcomingReviews: [RecallState] = []
     private(set) var sessionProgress: [UUID: CoverSessionProgress] = [:]
+    /// Nil until it first loads. A failed update keeps the last total and never blocks Home.
+    private(set) var xpTotal: Int?
     private(set) var loading = false
     private var catalogReady = false
     private var recallsReady = false
@@ -39,6 +41,7 @@ final class ExerciseHomeModel {
     private var progressError: PageLoadFailure?
     private var catalogInvalidated = true
     private var liveInvalidated = true
+    private var xpInvalidated = true
     private var lastCatalogRefresh: Date?
     private var lastLiveRefresh: Date?
     private var dueByConcept: [UUID: RecallState] = [:]
@@ -66,7 +69,7 @@ final class ExerciseHomeModel {
 
     #if DEBUG
     init(samples: [HomeExercise], completedExerciseIDs: Set<UUID> = [], loaded: Bool = true,
-         failure: PageLoadFailure? = nil, upcomingReviews: [RecallState] = []) {
+         failure: PageLoadFailure? = nil, upcomingReviews: [RecallState] = [], xpTotal: Int? = nil) {
         auth = nil
         exercises = samples
         self.completedExerciseIDs = completedExerciseIDs
@@ -75,6 +78,7 @@ final class ExerciseHomeModel {
         progressReady = loaded
         catalogError = failure
         self.upcomingReviews = upcomingReviews
+        self.xpTotal = xpTotal
     }
     #endif
 
@@ -131,6 +135,7 @@ final class ExerciseHomeModel {
 
     func invalidateLiveData() {
         liveInvalidated = true
+        xpInvalidated = true
     }
 
     func refreshAll(restartCatalog: Bool = false, force: Bool = true) async {
@@ -171,7 +176,8 @@ final class ExerciseHomeModel {
     private func refreshLiveData(auth: AuthService) async {
         async let recalls: Void = refreshRecalls(auth: auth)
         async let progress: Void = refreshSessionProgress(auth: auth)
-        _ = await (recalls, progress)
+        async let xp: Void = refreshXP(auth: auth)
+        _ = await (recalls, progress, xp)
         if auth.hasSession { lastLiveRefresh = .now }
     }
 
@@ -242,6 +248,19 @@ final class ExerciseHomeModel {
         } catch {
             guard !Task.isCancelled, auth.hasSession else { return }
             recallError = PageLoadFailure(error)
+        }
+    }
+
+    /// The total only changes when a session ends, so routine refreshes skip reading the history.
+    private func refreshXP(auth: AuthService) async {
+        guard xpInvalidated else { return }
+        xpInvalidated = false
+        do {
+            let total = try await RecallService(auth: auth).xpTotal()
+            guard auth.hasSession else { return }
+            xpTotal = total
+        } catch {
+            xpInvalidated = true
         }
     }
 

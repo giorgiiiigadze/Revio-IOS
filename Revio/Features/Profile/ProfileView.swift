@@ -10,6 +10,7 @@ struct ProfileView<Account: View>: View {
     @State private var activityPeriod: FilterPeriod = .week
     @State private var completedDates: [Date]?
     @State private var activityLoadFailed = false
+    @State private var xpTotal: Int?
 
     var body: some View {
         GeometryReader { geometry in
@@ -24,6 +25,11 @@ struct ProfileView<Account: View>: View {
                             .textCase(.uppercase)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 16)
+                    }
+
+                    if let xpTotal {
+                        xpSection(total: xpTotal)
+                            .padding(.horizontal, 21)
                     }
 
                     activitySection
@@ -71,6 +77,28 @@ struct ProfileView<Account: View>: View {
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
+    }
+
+    private func xpSection(total: Int) -> some View {
+        let points = XP.inCurrentBrain(total: total)
+        let remaining = XP.perBrain - points
+
+        return HStack(spacing: 18) {
+            BrainMeter(fill: Double(points) / Double(XP.perBrain), height: 72)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(total) XP")
+                    .font(RevioDesign.Typography.authTitle)
+                    .foregroundStyle(RevioDesign.Colors.xpText)
+                Text(remaining == 0 ? "Your brain is full!" : "\(remaining) XP to fill your brain")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(18)
+        .modifier(ExerciseCardBorder(cornerRadius: 28, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 
     private var activitySection: some View {
@@ -122,6 +150,10 @@ struct ProfileView<Account: View>: View {
         } catch {
             guard !Task.isCancelled else { return }
             activityLoadFailed = true
+        }
+        // XP is extra here: a failure leaves the last total, or no card.
+        if let total = try? await RecallService(auth: auth).xpTotal(), !Task.isCancelled {
+            xpTotal = total
         }
     }
 
