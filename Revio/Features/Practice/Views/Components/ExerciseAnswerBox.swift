@@ -19,9 +19,13 @@ struct ExerciseAnswerBox: ViewModifier {
             .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
             .background(fill?.opacity(0.4) ?? .clear, in: shape)
             .overlay {
-                shape.strokeBorder(border ?? Color(white: colorScheme == .dark ? 0.23 : 0.8), lineWidth: 2)
+                shape.strokeBorder(border ?? Self.neutralBorder(for: colorScheme), lineWidth: 2)
             }
             .contentShape(shape)
+    }
+
+    static func neutralBorder(for colorScheme: ColorScheme) -> Color {
+        Color(white: colorScheme == .dark ? 0.23 : 0.8)
     }
 
     /// Gray for text that has not been chosen or typed yet, but still readable.

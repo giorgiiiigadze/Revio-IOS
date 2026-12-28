@@ -65,9 +65,9 @@ struct PracticeSessionExercise: Decodable, Identifiable {
     let exercise: Exercise
     var id: UUID { exercise.id }
     let position: Int
-    let skipped_at: Date?
+    var skipped_at: Date?
     let revealed_at: Date?
-    let attempt: ExerciseAttempt?
+    var attempt: ExerciseAttempt?
     let correct_answer: ReferenceAnswer?
     let explanation: String?
     var resolved: Bool { skipped_at != nil || attempt?.completed == true }
@@ -121,11 +121,11 @@ struct PracticeSession: Decodable, Identifiable {
     let session_type: String
     let status: String
     let total_exercises: Int
-    let answered_exercises: Int
-    let skipped_exercises: Int
-    let hasStarted: Bool
+    private(set) var answered_exercises: Int
+    private(set) var skipped_exercises: Int
+    private(set) var hasStarted: Bool
     let lastActivityAt: Date?
-    let exercises: [PracticeSessionExercise]
+    private(set) var exercises: [PracticeSessionExercise]
     /// The question worth extra XP. Short sessions have none.
     let bonusExerciseID: UUID?
     let results: SessionResult?
@@ -141,6 +141,25 @@ struct PracticeSession: Decodable, Identifiable {
 
     /// The question that opens when the session continues, or the last one once all are resolved.
     var resumeExerciseID: UUID? { exercises.first { !$0.resolved }?.id ?? lastInteractedExerciseID }
+
+    /// The session with a saved answer added, so it need not be downloaded again. Nil if the answer is not part of it.
+    func recording(_ attempt: ExerciseAttempt) -> Self? {
+        updating(attempt.exercise_id) { $0.attempt = attempt }
+    }
+
+    func skipping(_ exercise: UUID) -> Self? {
+        updating(exercise) { $0.skipped_at = .now }
+    }
+
+    private func updating(_ exercise: UUID, change: (inout PracticeSessionExercise) -> Void) -> Self? {
+        guard let position = exercises.firstIndex(where: { $0.id == exercise }) else { return nil }
+        var copy = self
+        change(&copy.exercises[position])
+        copy.hasStarted = true
+        copy.answered_exercises = copy.exercises.count { $0.attempt?.completed == true }
+        copy.skipped_exercises = copy.exercises.count { $0.skipped_at != nil }
+        return copy
+    }
 
     var remainingExercises: Int { exercises.count(where: { !$0.resolved }) }
     var progress: Double {

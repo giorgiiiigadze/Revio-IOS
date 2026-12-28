@@ -462,6 +462,53 @@ final class PersistentPracticeTests: XCTestCase {
         let finished = await model.finishSingleExercise()
         XCTAssertFalse(finished); XCTAssertNotNil(model.error); XCTAssertNotNil(model.feedback); XCTAssertFalse(model.isLoading)
     }
+    func testSingleExerciseSavedDuringItsFeedbackClosesWithoutAnotherRequest() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        var calls: [String] = []
+        serveSingleExercise(answered: false) { calls.append($0) }
+        let model = PracticeSessionModel(auth: auth, launch: .practice(.exercise(exerciseID)))
+        await model.load(); model.answer = "My explanation"; await model.submit()
+        model.startSavingSingleExercise(); model.startSavingSingleExercise()
+        // Coming back to the app must not replace the feedback with the results page.
+        await model.refreshQuietly()
+        XCTAssertNotNil(model.feedback); XCTAssertFalse(model.isCompleted)
+        let finished = await model.finishSingleExercise(); XCTAssertTrue(finished)
+        XCTAssertEqual(calls, ["create", "answer", "complete"]); XCTAssertFalse(model.isClosing)
+    }
+    func testSingleExerciseRecoversWhenTheEarlySaveFailed() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        serveSingleExercise(answered: false) { _ in }
+        let model = PracticeSessionModel(auth: auth, launch: .practice(.exercise(exerciseID)))
+        await model.load(); model.answer = "My explanation"; await model.submit()
+        let working = Stub.handler
+        var saves = 0
+        Stub.handler = { request in
+            saves += 1
+            if saves == 1 { throw URLError(.networkConnectionLost) }
+            return try working!(request)
+        }
+        model.startSavingSingleExercise()
+        let finished = await model.finishSingleExercise()
+        XCTAssertTrue(finished); XCTAssertEqual(saves, 2); XCTAssertNil(model.error)
+    }
+    func testFeedbackNeedsOnlyTheAnswerRequest() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let second = UUID()
+        Stub.handler = { _ in (200, self.session([self.exercise(), self.exercise(position: 1, id: second)])) }
+        let model = model(auth)
+        await model.load()
+        var requests: [String] = []
+        Stub.handler = { request in
+            requests.append(request.url!.lastPathComponent)
+            return (200, self.json(self.attempt()))
+        }
+        model.answer = "My explanation"; await model.submit()
+        XCTAssertEqual(requests, ["answer"]); XCTAssertNotNil(model.feedback); XCTAssertEqual(model.progress, 0.5)
+        model.continueAfterFeedback()
+        XCTAssertEqual(model.current?.id, second)
+        await model.skip()
+        XCTAssertEqual(requests, ["answer", "skip"]); XCTAssertTrue(model.readyToComplete)
+    }
     func testAnsweredSingleExerciseIsFinishedBeforeStartingOver() async throws {
         let (auth, _) = try await WorkflowTests().make()
         var calls: [String] = []

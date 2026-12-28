@@ -12,6 +12,13 @@ enum ExerciseContent: Equatable {
     case ordering([ExerciseOption]), selectAll([ExerciseOption]), multiBlank([String])
     case unsupported(String), invalid
 
+    var usesKeyboard: Bool {
+        switch self {
+        case .fillInBlank, .activeRecall, .multiBlank: true
+        default: false
+        }
+    }
+
     var initialList: [String] {
         switch self {
         case .matching(let left, _): return Array(repeating: "", count: left.count)

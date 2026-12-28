@@ -18,6 +18,10 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to the local Revio development server to test authentication.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Revio listens while you say your answer and turns it into text on your device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Revio turns your spoken answer into text so you don’t have to type it.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Sansation-Regular.ttf</string>

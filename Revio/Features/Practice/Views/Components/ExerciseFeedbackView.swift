@@ -10,6 +10,8 @@ struct ExerciseFeedbackView: View {
     )
 
     let attempt: ExerciseAttempt
+    /// The answer is still being saved after Continue was tapped.
+    var isContinuing = false
     var explain: () -> Void = {}
     let continueExercise: () -> Void
 
@@ -33,7 +35,7 @@ struct ExerciseFeedbackView: View {
 
             HStack(spacing: 6) {
                 if isPositive {
-                    Button("Continue", action: continueExercise)
+                    continueButton(tint: colorScheme == .light ? .black : .white)
                         .buttonStyle(RevioPrimaryButtonStyle(
                             face: RevioDesign.Colors.correctAnswer,
                             edge: RevioDesign.Colors.correctAnswerEdge,
@@ -44,7 +46,7 @@ struct ExerciseFeedbackView: View {
                         .buttonStyle(RevioPrimaryButtonStyle(face: Color(white: 0.89)))
                         .fixedSize(horizontal: true, vertical: false)
 
-                    Button("Continue", action: continueExercise)
+                    continueButton(tint: .white)
                         .buttonStyle(FeedbackPanel.neutralButtonStyle)
                 }
             }
@@ -52,6 +54,12 @@ struct ExerciseFeedbackView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(outcomeLabel))
         .modifier(FeedbackPanel(fill: panelBackground))
+    }
+
+    private func continueButton(tint: Color) -> some View {
+        Button(action: continueExercise) {
+            BusyLabel(title: "Continue", isBusy: isContinuing, busyDescription: "Saving", tint: tint)
+        }
     }
 }
 
@@ -85,7 +93,7 @@ struct FeedbackPanel: ViewModifier {
     }
 }
 
-private extension ExerciseAttempt {
+extension ExerciseAttempt {
     var isSelfAssessment: Bool { evaluation_method == "self_assessment" }
     var isPartial: Bool { assessment == "partially_correct" }
     var isFullyCorrect: Bool { is_correct == true && !isPartial && !isSelfAssessment }

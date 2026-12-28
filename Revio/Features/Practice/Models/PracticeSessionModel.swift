@@ -20,6 +20,9 @@ final class PracticeSessionModel {
         didSet { if isLoading { requestCount += 1 } }
     }
     private(set) var isSkipping = false
+    /// Waiting for a single exercise to be saved before leaving it.
+    private(set) var isClosing = false
+    @ObservationIgnored private var finalizing: Task<Void, any Error>?
     private(set) var error: String?
     private(set) var needsRecovery = false
     private(set) var feedback: ExerciseAttempt?
@@ -214,10 +217,10 @@ final class PracticeSessionModel {
     }
     /// Catches up after the app was away, without locking the exercise while a slow server answers.
     func refreshQuietly() async {
-        guard !isLoading, !isCompleted, !isAbandoned, let session, service.auth.hasSession else { return }
+        guard !isLoading, finalizing == nil, !isCompleted, !isAbandoned, let session, service.auth.hasSession else { return }
         let version = revision, requests = requestCount
         guard let fetched = try? await api.session(session.id),
-              version == revision, requests == requestCount, service.auth.hasSession else { return }
+              version == revision, requests == requestCount, finalizing == nil, service.auth.hasSession else { return }
         error = nil
         apply(fetched, preserveCurrent: true)
     }
@@ -235,8 +238,10 @@ final class PracticeSessionModel {
         isLoading = true; error = nil
         defer { if version == revision { isLoading = false } }
         do {
-            _ = try await api.answer(session.id, exercise: current.id, submission: id, payload: payload, retry: retryFailed)
-            let fetched = try await api.session(session.id)
+            let attempt = try await api.answer(session.id, exercise: current.id, submission: id, payload: payload, retry: retryFailed)
+            // The reply holds the whole result, so the feedback does not wait for a second request.
+            let fetched: PracticeSession
+            if let updated = session.recording(attempt) { fetched = updated } else { fetched = try await api.session(session.id) }
             guard version == revision, service.auth.hasSession else { return }
             apply(fetched, preserveCurrent: true)
         } catch {
@@ -270,7 +275,12 @@ final class PracticeSessionModel {
         defer { if version == revision { isLoading = false } }
         do {
             try await api.action(session.id, name, exercise: current.id)
-            let fetched = try await api.session(session.id)
+            let fetched: PracticeSession
+            if name == "skip", let updated = session.skipping(current.id) {
+                fetched = updated
+            } else {
+                fetched = try await api.session(session.id)
+            }
             guard version == revision, service.auth.hasSession else { return }
             apply(fetched, preserveCurrent: name == "reveal")
         } catch {
@@ -303,18 +313,34 @@ final class PracticeSessionModel {
             NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
         } catch { report(error, version: version) }
     }
+    /// Starts saving a single exercise while its feedback is being read, so Continue rarely has to wait.
+    func startSavingSingleExercise() {
+        guard finalizing == nil, isSingleExercise, let session, session.remainingExercises == 0 else { return }
+        finalizing = Task { [api] in _ = try await api.finalize(session.id) }
+    }
     /// Saves the only exercise and its XP while its feedback stays on screen. True once it can close.
     func finishSingleExercise() async -> Bool {
-        guard !isLoading, isSingleExercise, let session, session.remainingExercises == 0 else { return false }
-        isLoading = true; error = nil
+        guard !isClosing else { return false }
+        startSavingSingleExercise()
+        guard let finalizing else { return false }
+        isClosing = true; error = nil
         let version = revision
-        defer { if version == revision { isLoading = false } }
+        defer { if version == revision { isClosing = false } }
         do {
-            _ = try await api.finalize(session.id)
+            do {
+                try await finalizing.value
+            } catch {
+                guard version == revision, service.auth.hasSession else { return false }
+                // The early try failed while the feedback was being read, so try once more now.
+                self.finalizing = nil
+                startSavingSingleExercise()
+                try await self.finalizing?.value
+            }
             guard version == revision, service.auth.hasSession else { return false }
             NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
             return true
         } catch {
+            if version == revision { self.finalizing = nil }
             report(error, version: version)
             return false
         }
@@ -325,6 +351,6 @@ final class PracticeSessionModel {
     }
     func clear() {
         revision += 1; session = nil; result = nil; index = 0; resetInput()
-        needsRecovery = false; isLoading = false
+        needsRecovery = false; isLoading = false; isClosing = false; finalizing = nil
     }
 }

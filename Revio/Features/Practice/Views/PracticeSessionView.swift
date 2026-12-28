@@ -67,7 +67,7 @@ struct PracticeSessionView: View {
                                 }
                             } else if model.readyToComplete, model.isSingleExercise {
                                 Button { closeSingleExercise() } label: {
-                                    BusyLabel(title: "Done", isBusy: model.isLoading,
+                                    BusyLabel(title: "Done", isBusy: model.isClosing,
                                               tint: colorScheme == .dark ? .black : .white)
                                 }
                                 .modifier(ExercisePrimaryActionStyle())
@@ -119,11 +119,9 @@ struct PracticeSessionView: View {
                     } else if model.isAbandoned {
                         dismiss()
                     } else if model.isSingleExercise, model.session?.remainingExercises == 0 {
-                        // Already answered, so closing saves it. Offline it still closes, and is saved next time.
-                        Task {
-                            _ = await model.finishSingleExercise()
-                            dismiss()
-                        }
+                        // Already answered, so it is saved while the page closes. Offline it is saved next time.
+                        Task { _ = await model.finishSingleExercise() }
+                        dismiss()
                     } else {
                         confirmingExit = true
                     }
@@ -136,6 +134,7 @@ struct PracticeSessionView: View {
                 if let feedback = model.feedback, !model.isCompleted, !model.isAbandoned {
                     ExerciseFeedbackView(
                         attempt: feedback,
+                        isContinuing: model.isClosing,
                         explain: { showingExplanation = model.feedback != nil },
                         continueExercise: continueAfterFeedback
                     )
@@ -199,7 +198,10 @@ struct PracticeSessionView: View {
         }
         .animation(reduceMotion || !isCovered ? nil : ExerciseFeedbackView.appearanceAnimation, value: isCovered)
         // Never leave the page dimmed if the feedback goes away underneath.
-        .onChange(of: model.feedback?.id) { showingExplanation = false }
+        .onChange(of: model.feedback?.id) {
+            showingExplanation = false
+            if model.feedback != nil { model.startSavingSingleExercise() }
+        }
         .overlay {
             if showingStreak, let relitWeek, let streak = model.result?.streak {
                 StreakRelitView(week: relitWeek, streak: streak) { dismiss() }
@@ -214,6 +216,8 @@ struct PracticeSessionView: View {
         }
         .task {
             await Task { await model.load() }.value
+            // Still behind the countdown, where a short pause goes unnoticed.
+            if model.exercises.contains(where: \.content.usesKeyboard) { KeyboardWarmUp.run() }
             // Also after a failure, so its message is not hidden behind the countdown.
             countdown?.isWaitingForSession = false
         }
@@ -276,7 +280,7 @@ struct PracticeSessionView: View {
 
     private var usesAnswerBoxes: Bool {
         switch model.current?.content {
-        case .multipleChoice, .fillInBlank, .wordPieces: true
+        case .multipleChoice, .fillInBlank, .wordPieces, .activeRecall: true
         default: false
         }
     }
@@ -337,7 +341,9 @@ struct PracticeSessionView: View {
                 isCorrect: model.feedback?.is_correct
             )
             .disabled(model.inputLocked)
-        case .activeRecall: ActiveRecallExerciseView(answer: answerText).disabled(model.inputLocked)
+        case .activeRecall:
+            ActiveRecallExerciseView(question: exercise.question, answer: answerText,
+                                     isLocked: model.inputLocked, isCovered: isCovered, attempt: model.feedback)
         case .matching, .ordering, .selectAll, .multiBlank:
             StructuredExerciseView(content: exercise.content, answer: answer(\.listAnswer, for: exercise))
                 .disabled(model.inputLocked)
