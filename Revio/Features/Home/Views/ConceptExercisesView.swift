@@ -25,7 +25,6 @@ struct ConceptExercisesView: View {
         let selectedExercise = exercises.first { $0.id == selectedID } ?? exercises.first
         let palette = concept.palette
         let savedSession = selectedExercise.flatMap { resumableProgress[$0.id] }
-        let resumesSession = savedSession != nil
         let carouselSpacing: CGFloat = usesCompactLayout ? 8 : 16
 
         Group {
@@ -58,7 +57,7 @@ struct ConceptExercisesView: View {
                             ExerciseDetailsCard(
                                 exercise: exercise,
                                 palette: palette,
-                                resumesSession: resumesSession,
+                                savedSession: savedSession,
                                 usesCompactSpacing: usesCompactLayout
                             ) {
                                 ExerciseCountdownView {
@@ -98,6 +97,11 @@ struct ConceptExercisesView: View {
             }
         }
         .toolbar(error == nil ? .visible : .hidden, for: .navigationBar, .tabBar)
+        // After a session moves on to another question, show the card that continues it.
+        .onChange(of: model.loaded ? resumable.map(\.id) : nil) { previous, current in
+            guard let previous, let next = current?.first(where: { !previous.contains($0) }) else { return }
+            selectedID = next
+        }
         .onChange(of: exercises.map(\.id)) { previous, current in
             guard !current.contains(where: { $0 == selectedID }) else { return }
             let previousIndex = previous.firstIndex { $0 == selectedID } ?? 0

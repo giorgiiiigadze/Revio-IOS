@@ -63,6 +63,7 @@ struct HomeExercise: Identifiable {
         switch exercise.content {
         case .multipleChoice: "Choose an answer"
         case .fillInBlank: "Fill in the blank"
+        case .wordPieces: "Build the missing word"
         case .flashcard: "Reveal the flashcard"
         case .matching: "Match the items"
         case .ordering: "Put the items in order"

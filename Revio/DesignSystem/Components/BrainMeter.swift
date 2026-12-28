@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A brain that fills with purple from the bottom and bounces when it is full.
+/// A brain that fills with pink from the bottom and bounces when it is full.
 struct BrainMeter: View {
-    /// From 0, all gray, to 1, all purple.
+    /// From 0, all gray, to 1, all pink.
     var fill: Double = 1
     let height: CGFloat
 
@@ -11,21 +11,21 @@ struct BrainMeter: View {
     var body: some View {
         let level = min(max(fill, 0), 1)
         // The stem takes up the bottom of the artwork, so the first point starts above it.
-        let purpleHeight = level > 0 ? 0.32 + 0.68 * level : 0
+        let pinkHeight = level > 0 ? 0.32 + 0.68 * level : 0
 
         ZStack {
             artwork("BrainEmpty")
             artwork("Brain")
                 .mask {
                     Rectangle()
-                        .scaleEffect(y: purpleHeight, anchor: .bottom)
+                        .scaleEffect(y: pinkHeight, anchor: .bottom)
                 }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: level)
         .keyframeAnimator(initialValue: 1.0, trigger: level >= 1) { [reduceMotion] content, scale in
             content.scaleEffect(reduceMotion || level < 1 ? 1 : scale)
         } keyframes: { _ in
-            // Lets the purple reach the top first.
+            // Lets the pink reach the top first.
             LinearKeyframe(1, duration: 0.35)
             SpringKeyframe(1.18, duration: 0.2)
             SpringKeyframe(1, duration: 0.5, spring: .bouncy)

@@ -10,46 +10,88 @@ struct RevIdleMascot: View {
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
-            RevFigure(size: size, pose: reduceMotion ? RevIdlePose() : .at(context.date.timeIntervalSince(start)))
+            RevFigure(size: size, pose: reduceMotion ? RevPose() : .at(context.date.timeIntervalSince(start)))
         }
     }
 }
 
-private struct RevFigure: View {
+/// Rev in one pose. Animations change the pose over time.
+struct RevFigure: View {
+    /// Dark enough to stand out on the flame's light center.
+    private static let burningEyes = Color(red: 74.0 / 255, green: 33.0 / 255, blue: 0)
+
     let size: CGFloat
-    let pose: RevIdlePose
+    let pose: RevPose
 
     var body: some View {
-        // RevMascotBody's artwork is 647.65 units wide.
-        let unit = size / 647.65
-
-        return ZStack {
-            Image("RevMascotBody")
-                .resizable()
-                .scaledToFit()
-
-            HStack(spacing: 66.73 * unit) {
-                Capsule()
-                Capsule()
-            }
-            .foregroundStyle(Color(red: 1, green: 252.0 / 255, blue: 244.0 / 255))
-            .frame(width: 214.85 * unit, height: 147.79 * unit)
-            .scaleEffect(y: pose.eyeOpen)
-            .offset(x: pose.lookX * unit, y: (46.32 + pose.lookY) * unit)
+        ZStack {
+            body(heat: pose.heat)
+                .scaleEffect(pose.body)
+            eyes(Color(red: 1, green: 252.0 / 255, blue: 244.0 / 255)
+                .mix(with: Self.burningEyes, by: min(1, pose.heat * 5)))
         }
+        .scaleEffect(x: 1 + 0.08 * pose.squash, y: 1 - 0.12 * pose.squash, anchor: .bottom)
         .rotationEffect(.radians(pose.tilt))
         .offset(y: -pose.lift * size)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
+
+    /// Heat glows outward from between the eyes: the flame's orange first, then its light center.
+    @ViewBuilder private func body(heat: CGFloat) -> some View {
+        // Reaches past the petals' tips.
+        let reach = size * 1.15
+        let petals = Image("RevMascotBody").resizable()
+
+        if pose.body > 0 {
+            ZStack {
+                // Hidden once covered, so no blue shows around the edges.
+                if heat * 1.5 < 1 {
+                    petals
+                }
+                if heat > 0 {
+                    if heat < 1 {
+                        petals.renderingMode(.template)
+                            .foregroundStyle(RevioDesign.Colors.streak)
+                            .mask { Circle().frame(width: reach * min(1, heat * 1.5)) }
+                    }
+                    petals.renderingMode(.template)
+                        .foregroundStyle(IdleFlameFrame.innerColor)
+                        .mask { Circle().frame(width: reach * max(0, heat * 1.5 - 0.5)) }
+                }
+            }
+            .frame(width: size, height: size)
+        }
+    }
+
+    private func eyes(_ color: Color) -> some View {
+        // RevMascotBody's artwork is 647.65 units wide.
+        let unit = size / 647.65
+
+        return HStack(spacing: 66.73 * unit) {
+            Capsule()
+            Capsule()
+        }
+        .foregroundStyle(color)
+        .frame(width: 214.85 * unit, height: 147.79 * unit)
+        .scaleEffect(y: pose.eyeOpen)
+        .offset(x: pose.lookX * unit, y: (46.32 + pose.lookY) * unit)
+        .frame(width: size, height: size)
+    }
 }
 
-nonisolated private struct RevIdlePose {
+nonisolated struct RevPose {
     var lookX: CGFloat = 0
     var lookY: CGFloat = 0
     var eyeOpen: CGFloat = 1
     var tilt: CGFloat = 0
     var lift: CGFloat = 0
+    /// Positive flattens Rev, negative stretches. The feet stay in place.
+    var squash: CGFloat = 0
+    /// How far Rev glows, from 0 at the center to 1 at the petals' tips.
+    var heat: CGFloat = 0
+    /// The size of the petals. The eyes keep theirs, so they can stay behind alone.
+    var body: CGFloat = 1
 
     static func at(_ time: TimeInterval) -> Self {
         time < lookAround.duration

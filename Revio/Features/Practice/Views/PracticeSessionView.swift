@@ -262,7 +262,7 @@ struct PracticeSessionView: View {
 
     private var usesAnswerBoxes: Bool {
         switch model.current?.content {
-        case .multipleChoice, .fillInBlank: true
+        case .multipleChoice, .fillInBlank, .wordPieces: true
         default: false
         }
     }
@@ -314,6 +314,15 @@ struct PracticeSessionView: View {
                 isCovered: isCovered || countdown?.isCovering == true,
                 keepsKeyboard: { isFillInBlank }
             )
+        case .wordPieces(let sentence, let pieces, let separator):
+            WordPiecesExerciseView(
+                sentence: sentence,
+                pieces: pieces,
+                separator: separator,
+                answer: answer(\.listAnswer, for: exercise),
+                isCorrect: model.feedback?.is_correct
+            )
+            .disabled(model.inputLocked)
         case .activeRecall: ActiveRecallExerciseView(answer: answerText).disabled(model.inputLocked)
         case .matching, .ordering, .selectAll, .multiBlank:
             StructuredExerciseView(content: exercise.content, answer: answer(\.listAnswer, for: exercise))

@@ -28,8 +28,9 @@ final class PracticeSessionPreview {
         ),
         Sample(
             type: "fill_in_blank",
-            question: "Fill in the missing word.",
-            content: ["sentence": "The green pigment that captures light is {{blank}}."],
+            question: "Build the missing word.",
+            content: ["sentence": "The green pigment that captures light is {{blank}}.",
+                      "pieces": ["phyll", "gen", "chlo", "plast", "ro"], "piece_separator": ""],
             reference: ["text": "chlorophyll"],
             explanation: "Chlorophyll absorbs light energy, which the plant uses for photosynthesis."
         ),

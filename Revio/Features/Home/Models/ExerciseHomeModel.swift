@@ -385,7 +385,7 @@ final class ExerciseHomeModel {
                 legacySessions[entry.id] = session
             }
             completed.formUnion(session.exercises.lazy.filter { $0.attempt?.completed == true }.map(\.id))
-            if session.status == "in_progress", session.hasStarted, let exerciseID = session.lastInteractedExerciseID {
+            if session.status == "in_progress", session.hasStarted, let exerciseID = session.resumeExerciseID {
                 insertProgress(CoverSessionProgress(session: session), for: exerciseID, into: &progress)
             }
         }

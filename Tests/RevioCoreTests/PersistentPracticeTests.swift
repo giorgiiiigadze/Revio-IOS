@@ -62,7 +62,7 @@ final class PersistentPracticeTests: XCTestCase {
         await resumed.load()
         XCTAssertEqual(resumed.session?.id, model.session?.id)
         XCTAssertEqual(resumed.current?.exercise_type, "fill_in_blank")
-        resumed.answer = "chlorophyll"
+        resumed.listAnswer = ["chlo", "ro", "phyll"]
         await resumed.submit()
         XCTAssertEqual(resumed.feedback?.is_correct, true)
         resumed.continueAfterFeedback()
@@ -87,7 +87,7 @@ final class PersistentPracticeTests: XCTestCase {
     }
     #endif
 
-    func testHomeResumeCoverUsesTheLastInteractedExercise() async throws {
+    func testHomeResumeCoverShowsTheNextQuestion() async throws {
         let skipped = exercise(position: 2, skipped: true)
         let untouched = exercise(position: 0, id: UUID())
         let answeredID = UUID()
@@ -103,8 +103,14 @@ final class PersistentPracticeTests: XCTestCase {
             PracticeSession.self, from: Data(session([untouched, answered, skipped]).utf8)
         )
 
-        XCTAssertEqual(afterSkip.lastInteractedExerciseID, exerciseID)
-        XCTAssertEqual(afterAnswer.lastInteractedExerciseID, answeredID)
+        let allResolved = try LearningJSON.decoder().decode(
+            PracticeSession.self, from: Data(session([answered, skipped]).utf8)
+        )
+
+        XCTAssertEqual(afterSkip.resumeExerciseID, afterSkip.exercises.first?.id)
+        XCTAssertEqual(afterAnswer.resumeExerciseID, afterAnswer.exercises.first?.id)
+        XCTAssertNotEqual(afterSkip.resumeExerciseID, exerciseID)
+        XCTAssertEqual(allResolved.resumeExerciseID, answeredID)
     }
 
     func testSessionCreationAllScopesAndOrdering() async throws {

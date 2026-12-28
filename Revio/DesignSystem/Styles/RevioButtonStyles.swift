@@ -77,6 +77,25 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Slanted bands of light that cross a surface.
+struct ShineBands: View {
+    let color: Color
+    let height: CGFloat
+    var widths: [CGFloat] = [74, 54]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(widths, id: \.self) { width in
+                Rectangle()
+                    .fill(LinearGradient(colors: [.clear, color, .clear], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: width)
+            }
+        }
+        .frame(height: height)
+        .rotationEffect(.degrees(20))
+    }
+}
+
 private struct RevioButtonShine: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -85,23 +104,11 @@ private struct RevioButtonShine: View {
     var body: some View {
         GeometryReader { geometry in
             if !reduceMotion && scenePhase == .active {
-                HStack(spacing: 8) {
-                    ForEach([74.0, 54.0], id: \.self) { width in
-                        Rectangle()
-                            .fill(LinearGradient(
-                                colors: [.clear, .white.opacity(0.4), .clear],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            ))
-                            .frame(width: width)
-                    }
-                }
-                .frame(height: geometry.size.height * 3)
-                .rotationEffect(.degrees(20))
-                .position(
-                    x: geometry.size.width * progress,
-                    y: geometry.size.height / 2
-                )
+                ShineBands(color: .white.opacity(0.4), height: geometry.size.height * 3)
+                    .position(
+                        x: geometry.size.width * progress,
+                        y: geometry.size.height / 2
+                    )
             }
         }
         .task(id: reduceMotion || scenePhase != .active) {

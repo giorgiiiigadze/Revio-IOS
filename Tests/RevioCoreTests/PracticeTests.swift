@@ -20,6 +20,24 @@ final class PracticeTests: XCTestCase {
         XCTAssertEqual(try decode("future", "null").content, .unsupported("future"))
         XCTAssertThrowsError(try JSONDecoder().decode(Exercise.self, from: Data("{}".utf8)))
     }
+    func testWordPiecesFallBackToTypingAndSubmitText() throws {
+        func blank(_ pieces: String, _ separator: String = #", "piece_separator": """#) throws -> ExerciseContent {
+            try decode("fill_in_blank", #"{"sentence": "A {{blank}} B", "pieces": "# + pieces + separator + "}").content
+        }
+        let word = try blank(#"["phyll", "gen", "chlo", "ro"]"#)
+        XCTAssertEqual(word, .wordPieces(sentence: "A {{blank}} B", pieces: ["phyll", "gen", "chlo", "ro"], separator: ""))
+        XCTAssertEqual(word.listPayload(["chlo", "ro", "phyll"]), ["text": .text("chlorophyll")])
+        XCTAssertNil(word.listPayload([]))
+        XCTAssertNil(word.listPayload(["chlo", "chlo"]))
+        XCTAssertNil(word.listPayload(["other"]))
+        let phrase = try blank(#"["energy", "light"]"#, #", "piece_separator": " ""#)
+        XCTAssertEqual(phrase.listPayload(["light", "energy"]), ["text": .text("light energy")])
+
+        for unusable in ["[]", "null", #"["a", "a"]"#, #"["a", ""]"#] {
+            XCTAssertEqual(try blank(unusable), .fillInBlank("A {{blank}} B"))
+        }
+        XCTAssertEqual(try blank(#"["a", "b"]"#, ""), .fillInBlank("A {{blank}} B"))
+    }
     func testSourceConceptPaginationFiltersAndSession() async throws {
         let (auth, _) = try await WorkflowTests().make()
         let service = ExerciseService(auth: auth), id = UUID()

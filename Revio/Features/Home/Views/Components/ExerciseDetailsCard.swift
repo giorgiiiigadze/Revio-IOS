@@ -4,7 +4,8 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
     let exercise: HomeExercise
     let palette: RevioBadgePalette
-    var resumesSession = false
+    /// Set while a session that includes this exercise is unfinished.
+    var savedSession: CoverSessionProgress?
     var usesCompactSpacing = false
     @ViewBuilder let start: () -> Destination
 
@@ -28,14 +29,20 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Exercise Steps
 
-            VStack(alignment: .leading, spacing: usesCompactSpacing ? 8 : 10) {
-                step(exercise.firstStepTitle)
+            if let savedSession {
+                Text(savedSession.remainingLabel)
+                    .font(RevioDesign.Typography.sectionDescription)
+                    .foregroundStyle(RevioDesign.Colors.textSecondary)
+            } else {
+                VStack(alignment: .leading, spacing: usesCompactSpacing ? 8 : 10) {
+                    step(exercise.firstStepTitle)
 
-                step(
-                    exercise.exercise.content == .flashcard
-                        ? "Rate your recall"
-                        : "Review feedback"
-                )
+                    step(
+                        exercise.exercise.content == .flashcard
+                            ? "Rate your recall"
+                            : "Review feedback"
+                    )
+                }
             }
 
             // MARK: - Start Button
@@ -58,12 +65,12 @@ struct ExerciseDetailsCard<Destination: View>: View {
     }
 
     private var actionTitle: LocalizedStringKey {
-        if resumesSession { return "Resume session" }
+        if savedSession != nil { return "Continue" }
         return showsDueReviewAction ? "Due for review" : "Start Exercise"
     }
 
     private var showsDueReviewAction: Bool {
-        exercise.isAvailableNow && !resumesSession
+        exercise.isAvailableNow && savedSession == nil
     }
 
     // MARK: - Step Component
@@ -113,6 +120,23 @@ private enum HomePalette {
 // MARK: - Preview
 
 #if DEBUG
+#Preview("Exercise Details — Continue") {
+    NavigationStack {
+        if let sample = homePreviewExercises.first {
+            ExerciseDetailsCard(
+                exercise: sample, palette: .blue,
+                savedSession: CoverSessionProgress(sessionID: UUID(), totalExercises: 7, remainingExercises: 2, lastActivityAt: nil)
+            ) {
+                Text(sample.exercise.question)
+            }
+            .padding(.horizontal, 21)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        }
+    }
+    .preferredColorScheme(.dark)
+}
+
 #Preview("Exercise Details") {
     NavigationStack {
         if let sample = homePreviewExercises.first {

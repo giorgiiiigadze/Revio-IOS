@@ -139,6 +139,9 @@ struct PracticeSession: Decodable, Identifiable {
         }?.id
     }
 
+    /// The question that opens when the session continues, or the last one once all are resolved.
+    var resumeExerciseID: UUID? { exercises.first { !$0.resolved }?.id ?? lastInteractedExerciseID }
+
     var remainingExercises: Int { exercises.count(where: { !$0.resolved }) }
     var progress: Double {
         guard total_exercises > 0 else { return 0 }

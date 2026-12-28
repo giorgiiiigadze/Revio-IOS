@@ -31,7 +31,7 @@ struct IdleFlameFrame: View {
     private static let floatPeriod = 0.93
     private static let artwork = FlameShape.artwork
 
-    private static let innerColor = Color(red: 1, green: 225.0 / 255, blue: 148.0 / 255)
+    static let innerColor = Color(red: 1, green: 225.0 / 255, blue: 148.0 / 255)
 
     private struct Tip {
         /// In the artwork's own coordinates.
@@ -50,15 +50,17 @@ struct IdleFlameFrame: View {
         Tip(point: CGPoint(x: 270, y: 205), delay: 0.52, period: 0.83, life: 0.29, rise: 0.28)
     ]
 
+    /// Starts at rest and only moves up, so it never sinks towards what is below.
+    static func lift(at time: Double?) -> CGFloat {
+        time.map { (1 - cos($0 / floatPeriod * 2 * .pi)) / 2 * floatRange } ?? 0
+    }
+
     static func size(height: CGFloat) -> CGSize {
         CGSize(width: height * artwork.width / artwork.height, height: height)
     }
 
     var body: some View {
         let size = Self.size(height: height)
-        // Starts at rest and only moves up, so it never sinks towards what is below.
-        let lift = time.map { (1 - cos($0 / Self.floatPeriod * 2 * .pi)) / 2 * Self.floatRange } ?? 0
-
         let sway = FlameSway(time: time ?? 0)
 
         ZStack(alignment: .topLeading) {
@@ -68,7 +70,7 @@ struct IdleFlameFrame: View {
             droplets(Self.innerTips, color: Self.innerColor, width: size.width)
         }
         .frame(width: size.width, height: size.height)
-        .offset(y: -lift * size.width)
+        .offset(y: -Self.lift(at: time) * size.width)
     }
 
     @ViewBuilder private func droplets(_ tips: [Tip], color: Color, width: CGFloat) -> some View {

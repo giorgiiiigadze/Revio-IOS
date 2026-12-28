@@ -12,7 +12,7 @@ struct AnimatedFlame: View {
     @State private var start = Date.now
 
     /// The burning starts from rest once the flame has sprung up.
-    private static let entrance = 0.6
+    static let entrance = 0.6
 
     private struct Stretch {
         var x = 1.0

@@ -18,9 +18,7 @@ struct FillInBlankExerciseView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            sentenceText
-                .font(RevioDesign.Typography.authPrompt)
-                .accessibilityLabel(sentence.replacingOccurrences(of: "{{blank}}", with: "blank"))
+            BlankSentenceText(sentence: sentence)
 
             TextField(
                 "Missing word or phrase",
@@ -47,15 +45,6 @@ struct FillInBlankExerciseView: View {
         }
     }
 
-    /// Underlined invisible letters draw one solid line. Spaces would lose it at the start of a line.
-    private var sentenceText: Text {
-        let parts = sentence.components(separatedBy: "{{blank}}")
-        let blank = Text("nnnnnn")
-            .foregroundStyle(.clear)
-            .underline(color: ExerciseAnswerBox.neutralText(for: colorScheme))
-        return Text("\(Text(parts[0]))\(blank)\(Text(parts.dropFirst().joined()))")
-    }
-
     private var border: Color? {
         switch isCorrect {
         case true?: RevioDesign.Colors.correctAnswer
@@ -66,6 +55,25 @@ struct FillInBlankExerciseView: View {
 
     private var fill: Color? {
         isCorrect.map { $0 ? RevioDesign.Colors.correctAnswer : RevioDesign.Colors.incorrectAnswerFill }
+    }
+}
+
+/// The sentence with a line where the missing word goes.
+struct BlankSentenceText: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let sentence: String
+
+    var body: some View {
+        let parts = sentence.components(separatedBy: "{{blank}}")
+        // Underlined invisible letters draw one solid line. Spaces would lose it at the start of a line.
+        let blank = Text("nnnnnn")
+            .foregroundStyle(.clear)
+            .underline(color: ExerciseAnswerBox.neutralText(for: colorScheme))
+        Text("\(Text(parts[0]))\(blank)\(Text(parts.dropFirst().joined()))")
+            .font(RevioDesign.Typography.authPrompt)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(sentence.replacingOccurrences(of: "{{blank}}", with: "blank"))
     }
 }
 

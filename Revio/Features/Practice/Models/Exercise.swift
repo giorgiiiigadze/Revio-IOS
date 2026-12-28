@@ -6,6 +6,8 @@ struct ExerciseOption: Codable, Identifiable, Equatable {
 }
 enum ExerciseContent: Equatable {
     case multipleChoice([ExerciseOption]), flashcard, fillInBlank(String), activeRecall
+    /// A blank whose answer is built by tapping pieces, joined with the separator.
+    case wordPieces(sentence: String, pieces: [String], separator: String)
     case matching(left: [ExerciseOption], right: [ExerciseOption])
     case ordering([ExerciseOption]), selectAll([ExerciseOption]), multiBlank([String])
     case unsupported(String), invalid
@@ -34,6 +36,10 @@ enum ExerciseContent: Equatable {
         case .multiBlank(let segments) where values.count == segments.count - 1
             && values.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }):
             return ["texts": .list(values)]
+        // Graded like a typed answer.
+        case .wordPieces(_, let pieces, let separator) where !values.isEmpty
+            && Set(values).count == values.count && Set(values).isSubset(of: Set(pieces)):
+            return ["text": .text(values.joined(separator: separator))]
         default: return nil
         }
     }
@@ -48,6 +54,7 @@ struct Exercise: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, concept_id, exercise_type, question, difficulty, content }
     private struct Choice: Decodable { let options: [ExerciseOption] }
     private struct Blank: Decodable { let sentence: String }
+    private struct Pieces: Decodable { let pieces: [String]; let piece_separator: String }
     private struct Pairs: Decodable { let left: [ExerciseOption]; let right: [ExerciseOption] }
     private struct Order: Decodable { let items: [ExerciseOption] }
     private struct Segments: Decodable { let segments: [String] }
@@ -84,7 +91,12 @@ struct Exercise: Decodable, Identifiable {
             } else { content = .invalid }
         case "fill_in_blank":
             if let value = try? c.decode(Blank.self, forKey: .content), value.sentence.components(separatedBy: "{{blank}}").count == 2 {
-                content = .fillInBlank(value.sentence)
+                // Without usable pieces, the learner types the answer.
+                if let bank = try? c.decode(Pieces.self, forKey: .content), bank.pieces.count > 1,
+                   Set(bank.pieces).count == bank.pieces.count,
+                   bank.pieces.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                    content = .wordPieces(sentence: value.sentence, pieces: bank.pieces, separator: bank.piece_separator)
+                } else { content = .fillInBlank(value.sentence) }
             } else { content = .invalid }
         case "flashcard", "active_recall":
             if let object = try? c.decode([String: String].self, forKey: .content), object.isEmpty {

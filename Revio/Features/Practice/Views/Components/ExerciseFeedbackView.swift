@@ -28,7 +28,7 @@ struct ExerciseFeedbackView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: FeedbackPanel.spacing) {
             FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
 
             HStack(spacing: 6) {
@@ -59,6 +59,9 @@ struct ExerciseFeedbackView: View {
 struct FeedbackPanel: ViewModifier {
     let fill: Color
 
+    /// Used above the header and between it and the buttons, so the two gaps match.
+    static let spacing: CGFloat = 20
+
     static let neutralButtonStyle = RevioPrimaryButtonStyle(
         face: Color(white: 0.37), edge: Color(white: 0.27), foreground: .white
     )
@@ -69,7 +72,8 @@ struct FeedbackPanel: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding([.horizontal, .top], 16)
+            .padding(.horizontal, 16)
+            .padding(.top, Self.spacing)
             .padding(.bottom, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity)
             .background {

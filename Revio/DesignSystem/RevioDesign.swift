@@ -48,6 +48,8 @@ enum RevioDesign {
         static let conceptCardAction = Font.custom("Sansation-Bold", size: 16, relativeTo: .subheadline)
         static let authLink = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
         static let authPrompt = Font.custom("Sansation-Regular", size: 17, relativeTo: .body)
+        /// Everything the learner picks, builds or types.
+        static let answer = Font.custom("GeneralSans-Medium", size: 17, relativeTo: .body)
     }
 
     enum Spacing {

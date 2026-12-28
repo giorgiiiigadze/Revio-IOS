@@ -39,7 +39,7 @@ final class XPTests: XCTestCase {
 
     /// Answers the first two sample questions, skips the rest, and finishes.
     /// The sample server makes the second question the bonus.
-    private func practice(secondAnswer: String) async throws -> (model: PracticeSessionModel, total: Int) {
+    private func practice(secondAnswer: [String]) async throws -> (model: PracticeSessionModel, total: Int) {
         let sample = PracticeSessionPreview()
         let auth = sample.makeAuth()
         let model = PracticeSessionModel(auth: auth, launch: .practice(.concept(sample.conceptID)))
@@ -52,7 +52,7 @@ final class XPTests: XCTestCase {
         XCTAssertEqual(model.xpEarned, 1)
         model.continueAfterFeedback()
         XCTAssertTrue(model.isBonus)
-        model.answer = secondAnswer
+        model.listAnswer = secondAnswer
         await model.submit()
         model.continueAfterFeedback()
         XCTAssertFalse(model.isBonus)
@@ -64,7 +64,7 @@ final class XPTests: XCTestCase {
     }
 
     func testCorrectBonusAnswerAddsExtraXPToTheSavedTotal() async throws {
-        let (model, total) = try await practice(secondAnswer: "chlorophyll")
+        let (model, total) = try await practice(secondAnswer: ["chlo", "ro", "phyll"])
         XCTAssertEqual(model.xpEarned, 2 + BonusXP.amount); XCTAssertEqual(total, 2 + BonusXP.amount)
         // Opening the session again shows the same amount.
         await model.recover()
@@ -72,7 +72,7 @@ final class XPTests: XCTestCase {
     }
 
     func testWrongBonusAnswerAddsNothing() async throws {
-        let (model, total) = try await practice(secondAnswer: "wrong")
+        let (model, total) = try await practice(secondAnswer: ["chlo", "ro", "plast"])
         XCTAssertEqual(model.xpEarned, 1); XCTAssertEqual(total, 1)
     }
 }

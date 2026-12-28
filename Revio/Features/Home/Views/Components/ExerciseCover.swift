@@ -42,7 +42,6 @@ struct ExerciseCover: View {
 
     private func progressCapsule(_ sessionProgress: CoverSessionProgress) -> some View {
         let fraction = sessionProgress.fraction
-        let remaining = sessionProgress.remainingExercises
 
         return HStack(spacing: 12) {
             ZStack {
@@ -62,7 +61,7 @@ struct ExerciseCover: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(fraction, format: .percent.precision(.fractionLength(0)))
                     .font(.title3.bold().monospacedDigit())
-                Text(remaining == 0 ? "Ready to finish" : remaining == 1 ? "1 exercise left" : "\(remaining) exercises left")
+                Text(sessionProgress.remainingLabel)
                     .font(.footnote.weight(.medium))
             }
             .accessibilityElement(children: .combine)
@@ -70,6 +69,16 @@ struct ExerciseCover: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .glassEffect(.clear, in: Capsule())
+    }
+}
+
+extension CoverSessionProgress {
+    var remainingLabel: LocalizedStringKey {
+        switch remainingExercises {
+        case 0: "Ready to finish"
+        case 1: "1 exercise left"
+        default: "\(remainingExercises) exercises left"
+        }
     }
 }
 

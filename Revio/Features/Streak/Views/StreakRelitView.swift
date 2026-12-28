@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Celebrates the first finished session of the day: the flame lights, then today's circle fills.
+/// Celebrates the first finished session of the day: the flame lights and Rev hops in
+/// beside it, then today's circle fills and Rev catches fire too.
 struct StreakRelitView: View {
     let week: StreakWeek
     let streak: SessionStreak
@@ -14,10 +15,21 @@ struct StreakRelitView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let flameHeight = min(272, geometry.size.height * 0.38)
+            let revFlameHeight = flameHeight * 0.56
+            let flameWidth = { (height: CGFloat) in IdleFlameFrame.size(height: height).width }
+            // Enough to join them without covering the big flame's light center.
+            let overlap = flameWidth(revFlameHeight) * 0.32
+
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
 
-                AnimatedFlame(isLit: isLit, pulse: pulse, height: min(272, geometry.size.height * 0.38))
+                AnimatedFlame(isLit: isLit, pulse: pulse, height: flameHeight)
+                    .overlay(alignment: .bottom) {
+                        // Their outlines share a colour, so the two flames join into one fire.
+                        BurningRev(hasArrived: isLit, isTodayFilled: isTodayFilled, height: revFlameHeight)
+                            .offset(x: overlap - (flameWidth(flameHeight) + flameWidth(revFlameHeight)) / 2)
+                    }
 
                 HStack(spacing: 12) {
                     ForEach(week.days) { day in
@@ -61,7 +73,7 @@ struct StreakRelitView: View {
                 try await Task.sleep(for: .milliseconds(reduceMotion ? 200 : 1000))
                 isTodayFilled = true
                 pulse += 1
-                try await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 700))
+                try await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 1000))
                 showsButton = true
             } catch {
                 // Leaving the page cancels the sequence.

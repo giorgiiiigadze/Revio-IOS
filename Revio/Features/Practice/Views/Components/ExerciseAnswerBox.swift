@@ -12,7 +12,7 @@ struct ExerciseAnswerBox: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: 16)
 
         content
-            .font(RevioDesign.Typography.authPrompt)
+            .font(RevioDesign.Typography.answer)
             .multilineTextAlignment(.leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
