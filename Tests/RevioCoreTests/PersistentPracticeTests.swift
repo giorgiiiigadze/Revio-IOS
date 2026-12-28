@@ -389,4 +389,34 @@ final class PersistentPracticeTests: XCTestCase {
         await model.load(); XCTAssertNil(model.error)
         XCTAssertEqual(posts, 2); XCTAssertEqual(model.session?.id, sessionID)
     }
+    func testQuietRefreshKeepsTheDraftAndNeverLocksInput() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let model = model(auth)
+        Stub.handler = { _ in (200, self.session([self.exercise()])) }
+        await model.load(); model.answer = "My draft"
+        Stub.handler = { _ in Thread.sleep(forTimeInterval: 0.2); throw URLError(.timedOut) }
+        let refresh = Task { await model.refreshQuietly() }
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(model.inputLocked); XCTAssertTrue(model.canContinue)
+        await refresh.value
+        XCTAssertEqual(model.answer, "My draft"); XCTAssertNil(model.error); XCTAssertFalse(model.inputLocked)
+    }
+    func testQuietRefreshNeverOverwritesANewerAnswer() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let model = model(auth)
+        var saved: [String: Any]?, delaysNextRead = false
+        Stub.handler = { request in
+            if request.httpMethod == "POST" { saved = self.attempt(); return (200, self.json(saved!)) }
+            let response = self.session([self.exercise(attempt: saved)])
+            if delaysNextRead { delaysNextRead = false; Thread.sleep(forTimeInterval: 0.3) }
+            return (200, response)
+        }
+        await model.load(); model.answer = "My explanation"
+        delaysNextRead = true
+        let refresh = Task { await model.refreshQuietly() }
+        try await Task.sleep(for: .milliseconds(100))
+        await model.submit(); XCTAssertNotNil(model.feedback)
+        await refresh.value
+        XCTAssertNotNil(model.feedback); XCTAssertTrue(model.inputLocked)
+    }
 }

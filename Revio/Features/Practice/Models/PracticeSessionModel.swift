@@ -16,7 +16,9 @@ final class PracticeSessionModel {
     private(set) var result: SessionResult?
     var answer = ""
     var listAnswer: [String] = []
-    private(set) var isLoading = false
+    private(set) var isLoading = false {
+        didSet { if isLoading { requestCount += 1 } }
+    }
     private(set) var isSkipping = false
     private(set) var error: String?
     private(set) var needsRecovery = false
@@ -25,6 +27,8 @@ final class PracticeSessionModel {
     private var submittedPayload: [String: ExerciseAnswerValue]?
     private let recallRequest = UUID()
     private var revision = 0
+    /// Tells a quiet refresh that another request ran while it was waiting.
+    @ObservationIgnored private var requestCount = 0
     @ObservationIgnored private var logoutObserver: NSObjectProtocol?
     init(service: ExerciseService, target: PracticeTarget) {
         self.service = service; launch = .practice(target)
@@ -196,6 +200,15 @@ final class PracticeSessionModel {
             guard version == revision, service.auth.hasSession else { return }
             apply(fetched, preserveCurrent: true)
         } catch { report(error, version: version) }
+    }
+    /// Catches up after the app was away, without locking the exercise while a slow server answers.
+    func refreshQuietly() async {
+        guard !isLoading, !isCompleted, !isAbandoned, let session, service.auth.hasSession else { return }
+        let version = revision, requests = requestCount
+        guard let fetched = try? await api.session(session.id),
+              version == revision, requests == requestCount, service.auth.hasSession else { return }
+        error = nil
+        apply(fetched, preserveCurrent: true)
     }
     func submit(rating: FlashcardRating? = nil, retryFailed: Bool = false) async {
         guard !isLoading, !needsRecovery, feedback == nil, let session, session.status == "in_progress", let current else { return }

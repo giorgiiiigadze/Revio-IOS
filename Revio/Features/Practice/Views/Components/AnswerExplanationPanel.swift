@@ -21,13 +21,15 @@ struct AnswerExplanationPanel: View {
             FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
                 .accessibilityAddTraits(.isHeader)
 
-            details
+            // As tall as its text, until that would push the button off the screen.
+            ViewThatFits(in: .vertical) {
+                details
+                ScrollView { details }
+            }
 
             Button("Got it", action: continueExercise)
                 .modifier(ExercisePrimaryActionStyle(font: RevioDesign.Typography.authAction))
         }
-        // Always exactly as tall as its text.
-        .fixedSize(horizontal: false, vertical: true)
         .modifier(FeedbackPanel(fill: FeedbackPanel.neutralFill(for: colorScheme)))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)

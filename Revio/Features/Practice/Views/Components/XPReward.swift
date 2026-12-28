@@ -26,7 +26,8 @@ struct XPReward: View {
 
     private func pour() async {
         guard shownTotal == nil, let total = await loadTotal() else { return }
-        guard !reduceMotion else {
+        // Counting up needs a gain; a range that runs backwards would crash.
+        guard !reduceMotion, earned > 0, total > 0 else {
             shownTotal = total
             return
         }

@@ -219,7 +219,7 @@ struct PracticeSessionView: View {
                 await model.recover()
             }
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active && model.session != nil { Task { await model.recover() } } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.refreshQuietly() } } }
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
     }
 
@@ -231,7 +231,7 @@ struct PracticeSessionView: View {
 
     /// Goes by way of the streak page once a day. Without a connection it simply leaves.
     private func leaveCompletedSession() {
-        guard relitWeek != nil else { return dismiss() }
+        guard relitWeek != nil, model.result?.streak != nil else { return dismiss() }
         withAnimation(.easeOut(duration: 0.25)) { showingStreak = true }
     }
 
