@@ -73,6 +73,8 @@ final class PracticeSessionModel {
         XP.earned(correctAnswers: exercises.count { $0.exercise_type != "flashcard" }, sessionType: session?.session_type)
             + (bonusExerciseID == nil ? 0 : BonusXP.amount)
     }
+    /// Started from one exercise's card, so there is nothing to continue to.
+    var isSingleExercise: Bool { session?.scope_type == "exercise" }
     var isBonus: Bool { current != nil && current?.id == bonusExerciseID }
     private var bonusExerciseID: UUID? { session?.bonusExerciseID }
     private var bonusEarned: Bool {
@@ -140,9 +142,18 @@ final class PracticeSessionModel {
                 }
                 defer { service.auth.practiceCreationKeys.remove(key) }
                 let history = try await api.history()
+                var saved: PracticeSession?
                 if let existing = history.first(where: { $0.session_type == "practice" && $0.scope_type == target.scope && $0.scope_id == target.id }) {
-                    fetched = try await api.session(existing.id)
+                    saved = try await api.session(existing.id)
                     service.auth.uncertainPracticeScopes.remove(key)
+                }
+                // An exercise answered earlier but never finished is finished now, and then starts over.
+                if case .exercise = target, let answered = saved, answered.remainingExercises == 0 {
+                    _ = try await api.finalize(answered.id)
+                    saved = nil
+                }
+                if let saved {
+                    fetched = saved
                 } else {
                     guard !service.auth.uncertainPracticeScopes.contains(key) else {
                         throw APIError(status: 0, message: "The previous session request is still uncertain. Check saved sessions again before starting another.")
@@ -291,6 +302,22 @@ final class PracticeSessionModel {
             self.result = result
             NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
         } catch { report(error, version: version) }
+    }
+    /// Saves the only exercise and its XP while its feedback stays on screen. True once it can close.
+    func finishSingleExercise() async -> Bool {
+        guard !isLoading, isSingleExercise, let session, session.remainingExercises == 0 else { return false }
+        isLoading = true; error = nil
+        let version = revision
+        defer { if version == revision { isLoading = false } }
+        do {
+            _ = try await api.finalize(session.id)
+            guard version == revision, service.auth.hasSession else { return false }
+            NotificationCenter.default.post(name: .revioLearningChanged, object: service.auth)
+            return true
+        } catch {
+            report(error, version: version)
+            return false
+        }
     }
     private func report(_ error: Error, version: Int) {
         guard revision == version, service.auth.hasSession, !Task.isCancelled else { return }

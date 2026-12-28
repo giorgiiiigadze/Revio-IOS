@@ -419,4 +419,56 @@ final class PersistentPracticeTests: XCTestCase {
         await refresh.value
         XCTAssertNotNil(model.feedback); XCTAssertTrue(model.inputLocked)
     }
+    /// Serves one exercise-scoped session. `answered` is the state it is found in.
+    private func serveSingleExercise(answered: Bool, log: @escaping (String) -> Void) {
+        var saved: [String: Any]? = answered ? attempt() : nil
+        var exists = answered
+        Stub.handler = { request in
+            let path = request.url!.path
+            let single = { self.session([self.exercise(attempt: saved)]).replacingOccurrences(of: "\"concept\"", with: "\"exercise\"") }
+            if request.httpMethod == "GET", request.url!.query != nil {
+                return (200, self.json(["count": exists ? 1 : 0, "next": NSNull(), "results": exists ? [
+                    ["id": self.sessionID.uuidString, "scope_type": "exercise", "scope_id": self.exerciseID.uuidString,
+                     "session_type": "practice", "status": "in_progress"]] : []]))
+            }
+            if request.httpMethod == "GET" { return (200, single()) }
+            if path.contains("/complete") { log("complete"); exists = false; return (200, self.json(self.result())) }
+            if path.contains("/answer") { log("answer"); saved = self.attempt(); return (200, self.json(saved!)) }
+            XCTAssertEqual(self.body(request)["scope_type"] as? String, "exercise")
+            XCTAssertEqual(self.body(request)["scope_id"] as? String, self.exerciseID.uuidString)
+            log("create"); saved = nil; exists = true
+            return (201, single())
+        }
+    }
+    func testSingleExerciseFinishesWithoutLeavingItsFeedback() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        var calls: [String] = []
+        serveSingleExercise(answered: false) { calls.append($0) }
+        let model = PracticeSessionModel(auth: auth, launch: .practice(.exercise(exerciseID)))
+        await model.load()
+        XCTAssertTrue(model.isSingleExercise)
+        let early = await model.finishSingleExercise(); XCTAssertFalse(early)
+        model.answer = "My explanation"; await model.submit()
+        let finished = await model.finishSingleExercise(); XCTAssertTrue(finished)
+        XCTAssertNotNil(model.feedback); XCTAssertFalse(model.isCompleted)
+        XCTAssertEqual(calls, ["create", "answer", "complete"])
+    }
+    func testSingleExerciseKeepsFeedbackWhenSavingFails() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        serveSingleExercise(answered: false) { _ in }
+        let model = PracticeSessionModel(auth: auth, launch: .practice(.exercise(exerciseID)))
+        await model.load(); model.answer = "My explanation"; await model.submit()
+        Stub.handler = { _ in throw URLError(.notConnectedToInternet) }
+        let finished = await model.finishSingleExercise()
+        XCTAssertFalse(finished); XCTAssertNotNil(model.error); XCTAssertNotNil(model.feedback); XCTAssertFalse(model.isLoading)
+    }
+    func testAnsweredSingleExerciseIsFinishedBeforeStartingOver() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        var calls: [String] = []
+        serveSingleExercise(answered: true) { calls.append($0) }
+        let model = PracticeSessionModel(auth: auth, launch: .practice(.exercise(exerciseID)))
+        await model.load()
+        XCTAssertEqual(calls, ["complete", "create"])
+        XCTAssertNil(model.error); XCTAssertNil(model.feedback); XCTAssertEqual(model.current?.id, exerciseID)
+    }
 }

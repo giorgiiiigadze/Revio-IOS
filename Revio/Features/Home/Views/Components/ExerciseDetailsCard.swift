@@ -29,20 +29,14 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Exercise Steps
 
-            if let savedSession {
-                Text(savedSession.remainingLabel)
-                    .font(RevioDesign.Typography.sectionDescription)
-                    .foregroundStyle(RevioDesign.Colors.textSecondary)
-            } else {
-                VStack(alignment: .leading, spacing: usesCompactSpacing ? 8 : 10) {
-                    step(exercise.firstStepTitle)
+            VStack(alignment: .leading, spacing: usesCompactSpacing ? 8 : 10) {
+                step(exercise.firstStepTitle)
 
-                    step(
-                        exercise.exercise.content == .flashcard
-                            ? "Rate your recall"
-                            : "Review feedback"
-                    )
-                }
+                step(
+                    exercise.exercise.content == .flashcard
+                        ? "Rate your recall"
+                        : "Review feedback"
+                )
             }
 
             // MARK: - Start Button

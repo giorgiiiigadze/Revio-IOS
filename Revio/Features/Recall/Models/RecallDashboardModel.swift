@@ -37,7 +37,9 @@ final class RecallDashboardModel {
             guard version == revision, service.auth.hasSession else { return }
             self.summary = values.0; self.due = values.1
             let dueIDs = Set(values.1.map(\.id))
-            self.upcoming = values.2.filter { !dueIDs.contains($0.id) }; self.sessions = values.3
+            self.upcoming = values.2.filter { !dueIDs.contains($0.id) }
+            // A single exercise continues from its own card.
+            self.sessions = values.3.filter { $0.scope_type != "exercise" }
         } catch {
             guard version == revision, !Task.isCancelled, service.auth.hasSession else { return }
             self.error = learningError(error)

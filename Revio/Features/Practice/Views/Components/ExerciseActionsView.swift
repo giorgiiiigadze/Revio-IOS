@@ -36,18 +36,23 @@ struct ExerciseActionsView: View {
                 Button("Retry saved answer") { Task { await model.submit() } }
                     .modifier(ExercisePrimaryActionStyle())
             }
-            Button("Skip exercise") { Task { await model.skip() } }
-                .disabled(model.inputLocked)
+            if !model.isSingleExercise {
+                Button("Skip exercise") { Task { await model.skip() } }
+                    .disabled(model.inputLocked)
+            }
         } else {
             HStack(spacing: 6) {
-                Button {
-                    Task { await model.skip() }
-                } label: {
-                    BusyLabel(title: "Skip", isBusy: model.isSkipping).frame(minWidth: 46)
+                // A single exercise has nothing to skip to.
+                if !model.isSingleExercise {
+                    Button {
+                        Task { await model.skip() }
+                    } label: {
+                        BusyLabel(title: "Skip", isBusy: model.isSkipping).frame(minWidth: 46)
+                    }
+                    .buttonStyle(ExerciseSkipButtonStyle())
+                    .fixedSize(horizontal: true, vertical: false)
+                    .disabled(model.pending || (model.inputLocked && !model.isLoading))
                 }
-                .buttonStyle(ExerciseSkipButtonStyle())
-                .fixedSize(horizontal: true, vertical: false)
-                .disabled(model.pending || (model.inputLocked && !model.isLoading))
 
                 Button {
                     Task { await model.submit() }

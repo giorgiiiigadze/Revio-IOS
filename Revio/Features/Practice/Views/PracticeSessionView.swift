@@ -23,13 +23,6 @@ struct PracticeSessionView: View {
     init(auth: AuthService, launch: SessionLaunch) {
         _model = State(initialValue: PracticeSessionModel(auth: auth, launch: launch))
     }
-    init(auth: AuthService, exercise: Exercise, conceptExerciseCount: Int) {
-        _model = State(initialValue: PracticeSessionModel(
-            auth: auth,
-            launch: .practice(.concept(exercise.concept_id)),
-            preferredExercise: (exercise.id, min(conceptExerciseCount, 50))
-        ))
-    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -72,6 +65,12 @@ struct PracticeSessionView: View {
                                         ExerciseActionsView(model: model, isFlashcard: true)
                                     }
                                 }
+                            } else if model.readyToComplete, model.isSingleExercise {
+                                Button { closeSingleExercise() } label: {
+                                    BusyLabel(title: "Done", isBusy: model.isLoading,
+                                              tint: colorScheme == .dark ? .black : .white)
+                                }
+                                .modifier(ExercisePrimaryActionStyle())
                             } else if model.readyToComplete {
                                 Text("All exercises are resolved. Finish to save your results and schedule recalls.")
                                 Button { Task { await finish() } } label: {
@@ -119,6 +118,12 @@ struct PracticeSessionView: View {
                         leaveCompletedSession()
                     } else if model.isAbandoned {
                         dismiss()
+                    } else if model.isSingleExercise, model.session?.remainingExercises == 0 {
+                        // Already answered, so closing saves it. Offline it still closes, and is saved next time.
+                        Task {
+                            _ = await model.finishSingleExercise()
+                            dismiss()
+                        }
                     } else {
                         confirmingExit = true
                     }
@@ -132,7 +137,7 @@ struct PracticeSessionView: View {
                     ExerciseFeedbackView(
                         attempt: feedback,
                         explain: { showingExplanation = model.feedback != nil },
-                        continueExercise: { model.continueAfterFeedback() }
+                        continueExercise: continueAfterFeedback
                     )
                     .id(feedback.id)
                     .transition(.move(edge: .bottom))
@@ -181,7 +186,7 @@ struct PracticeSessionView: View {
                             close: { showingExplanation = false },
                             continueExercise: {
                                 showingExplanation = false
-                                model.continueAfterFeedback()
+                                continueAfterFeedback()
                             }
                         )
                         .transition(.move(edge: .bottom))
@@ -221,6 +226,15 @@ struct PracticeSessionView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.refreshQuietly() } } }
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
+    }
+
+    private func continueAfterFeedback() {
+        if model.isSingleExercise { closeSingleExercise() } else { model.continueAfterFeedback() }
+    }
+
+    /// Goes straight back. If saving fails, the feedback stays with the error so it can be tried again.
+    private func closeSingleExercise() {
+        Task { if await model.finishSingleExercise() { dismiss() } }
     }
 
     private func finish() async {

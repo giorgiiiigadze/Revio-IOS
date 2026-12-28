@@ -66,7 +66,7 @@ struct ConceptExercisesView: View {
                                     } else if let auth, exercise.isAvailableNow {
                                         PracticeSessionView(auth: auth, launch: .recall(.concept(concept.id)))
                                     } else if let auth {
-                                        PracticeSessionView(auth: auth, exercise: exercise.exercise, conceptExerciseCount: catalog.count)
+                                        PracticeSessionView(auth: auth, target: .exercise(exercise.id))
                                     } else {
                                         Text(exercise.exercise.question)
                                             .padding()
