@@ -103,6 +103,28 @@ final class DelayedStub: URLProtocol {
         XCTAssertFalse(model.busy)
     }
 
+    func testRefreshOnALockedDeviceKeepsTheSessionAndSavesItLater() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let write = auth.writeItem
+        var refreshes = 0
+        Stub.handler = { request in
+            if request.url!.path.contains("token/refresh") {
+                refreshes += 1
+                return (200, #"{"access":"new-access","refresh":"new-refresh"}"#)
+            }
+            return request.value(forHTTPHeaderField: "Authorization") == "Bearer new-access" ? (200, "{}") : (401, "{}")
+        }
+        auth.writeItem = { _, _ in errSecInteractionNotAllowed }
+        _ = try await auth.authenticatedData("progress/")
+        XCTAssertTrue(auth.hasSession)
+
+        auth.writeItem = write
+        _ = try await auth.authenticatedData("progress/")
+        // A relaunch reads the new tokens, so it does not present the used one.
+        _ = try await AuthService(baseURL: auth.baseURL, session: auth.session).authenticatedData("progress/")
+        XCTAssertEqual(refreshes, 1)
+    }
+
     func testFailedRefreshThenSignoutLeavesNoSession() async throws {
         let (auth, _) = try await WorkflowTests().make()
         Stub.handler = { _ in (401, #"{"detail":"Invalid refresh token."}"#) }

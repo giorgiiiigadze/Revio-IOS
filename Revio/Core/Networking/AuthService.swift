@@ -1,6 +1,9 @@
 import Foundation
 import Security
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 struct AuthUser: Decodable {
     let id: Int
@@ -33,6 +36,8 @@ struct APIError: LocalizedError {
 final class AuthService {
     let baseURL: URL
     private var tokens: AuthTokens?
+    /// The current tokens are only in memory because the Keychain could not store them yet.
+    @ObservationIgnored private var hasUnsavedTokens = false
     private var sessionRevision = 0
     // Shared across all learning screens to serialize session creation per scope.
     var practiceCreationKeys = Set<String>()
@@ -40,7 +45,9 @@ final class AuthService {
     var pendingRecallRequests: [String: UUID] = [:]
     private let account: String
     private var refreshTask: Task<Void, Error>?
-    private let session: URLSession
+    let session: URLSession
+    /// Stores the tokens. Tests replace it to act like a locked device.
+    @ObservationIgnored var writeItem: (Data, String) -> OSStatus = AuthService.write
 
     #if DEBUG
     private var previewResponse: ((String, String, [String: Any]?) throws -> Data)?
@@ -96,7 +103,7 @@ final class AuthService {
     func refresh() async throws {
         if let refreshTask { return try await refreshTask.value }
         let revision = sessionRevision
-        let task = Task { try await self.rotateTokens() }
+        let task = Task { try await self.finishingInBackground { try await self.rotateTokens() } }
         refreshTask = task
         defer { if sessionRevision == revision { refreshTask = nil } }
         try await task.value
@@ -106,11 +113,35 @@ final class AuthService {
         guard let tokens else { throw APIError(status: 401, message: "Please sign in.") }
         do {
             let data = try await request("token/refresh/", body: ["refresh": tokens.refresh])
-            try save(JSONDecoder().decode(AuthTokens.self, from: data))
+            // The previous refresh token no longer works, so keep the new one even if it cannot be stored yet.
+            self.tokens = try JSONDecoder().decode(AuthTokens.self, from: data)
+            hasUnsavedTokens = true
+            saveUnsavedTokens()
         } catch let error as APIError where error.status == 401 || error.status == 400 {
             clear()
             throw error
         }
+    }
+
+    private func saveUnsavedTokens() {
+        guard hasUnsavedTokens, let tokens, let data = try? JSONEncoder().encode(tokens) else { return }
+        if writeItem(data, account) == errSecSuccess { hasUnsavedTokens = false }
+    }
+
+    /// Asks iOS for time to finish when the person leaves the app or locks the phone. The server replaces
+    /// the refresh token as soon as it answers, so a lost answer would sign the person out.
+    private func finishingInBackground(_ operation: () async throws -> Void) async throws {
+        #if os(iOS)
+        var id = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            guard id != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(id)
+            id = .invalid
+        }
+        id = UIApplication.shared.beginBackgroundTask(withName: "Refresh session") { end() }
+        defer { end() }
+        #endif
+        try await operation()
     }
 
     func logout() async throws {
@@ -133,6 +164,7 @@ final class AuthService {
         refreshTask?.cancel()
         refreshTask = nil
         tokens = nil
+        hasUnsavedTokens = false
         practiceCreationKeys = []; uncertainPracticeScopes = []; pendingRecallRequests = [:]
         SecItemDelete(Self.query(account: account) as CFDictionary)
         NotificationCenter.default.post(name: .revioSessionCleared, object: self)
@@ -143,6 +175,7 @@ final class AuthService {
         #if DEBUG
         if let previewResponse { return try previewResponse(path, method, body) }
         #endif
+        saveUnsavedTokens()
         let previousAccess = tokens?.access
         guard previousAccess != nil else { throw APIError(status: 401, message: "Please sign in.") }
         do {
@@ -198,23 +231,27 @@ final class AuthService {
 
     private func save(_ value: AuthTokens) throws {
         let data = try JSONEncoder().encode(value)
-        let query = Self.query(account: account)
-        var status = SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary)
-        if status == errSecItemNotFound {
-            var item = query
-            item[kSecValueData] = data
-            item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            status = SecItemAdd(item as CFDictionary, nil)
-        }
+        let status = writeItem(data, account)
         guard status == errSecSuccess else {
             clear()
             throw APIError(status: 0, message: "Could not securely save the session (\(status)).")
         }
         tokens = value
+        hasUnsavedTokens = false
     }
 
     private static func query(account: String) -> [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: "Revio.Authentication", kSecAttrAccount: account]
+    }
+
+    private static func write(_ data: Data, account: String) -> OSStatus {
+        let query = query(account: account)
+        // A refresh can finish just after the phone locks, so the tokens must be writable then.
+        let values: [CFString: Any] = [kSecValueData: data,
+                                       kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        let status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+        return SecItemAdd(query.merging(values) { _, new in new } as CFDictionary, nil)
     }
 
     private static func read(account: String) -> Data? {
