@@ -39,6 +39,8 @@ struct RecallService {
         case .all: break
         case .subject(let id): body["scope_type"] = "subject"; body["scope_id"] = id.uuidString
         case .concept(let id): body["scope_type"] = "concept"; body["scope_id"] = id.uuidString
+        case .exercise(let id, let concept):
+            body["scope_type"] = "concept"; body["scope_id"] = concept.uuidString; body["exercise_id"] = id.uuidString
         }
         return try await api.post("recalls/sessions/", body)
     }

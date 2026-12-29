@@ -101,6 +101,33 @@ final class RecallTests: XCTestCase {
         await model.load(); XCTAssertNotNil(model.error)
         await model.load(); XCTAssertNil(model.error); XCTAssertEqual(requests.count, 2); XCTAssertEqual(requests[0], requests[1])
     }
+    func testReviewOfOneExerciseAsksForItAndSkipsSavedReviewsOfOthers() async throws {
+        let tapped = UUID()
+        for savedExercise in [fixture.exerciseID, tapped] {
+            let (auth, _) = try await WorkflowTests().make()
+            let model = PracticeSessionModel(auth: auth, launch: .recall(.exercise(tapped, concept: fixture.conceptID)))
+            var posts = 0
+            Stub.handler = { request in
+                if request.httpMethod == "POST" {
+                    posts += 1
+                    let body = self.fixture.body(request)
+                    XCTAssertEqual(body["scope_type"] as? String, "concept")
+                    XCTAssertEqual(body["scope_id"] as? String, self.fixture.conceptID.uuidString)
+                    XCTAssertEqual(body["exercise_id"] as? String, tapped.uuidString)
+                    return (200, self.fixture.session([self.fixture.exercise(id: tapped)]))
+                }
+                if request.url!.query != nil {
+                    return (200, self.page([["id": self.fixture.sessionID.uuidString, "scope_type": "concept",
+                                             "scope_id": self.fixture.conceptID.uuidString, "session_type": "recall", "status": "in_progress"]]))
+                }
+                return (200, self.fixture.session([self.fixture.exercise(id: savedExercise)]))
+            }
+            await model.load()
+            XCTAssertNil(model.error)
+            XCTAssertEqual(model.current?.id, tapped)
+            XCTAssertEqual(posts, savedExercise == tapped ? 0 : 1)
+        }
+    }
     func testCalendarUsesCountsAndActualCompletedSessionSnapshots() async throws {
         let (auth, _) = try await WorkflowTests().make()
         let model = RecallScheduleModel(auth: auth)

@@ -2,9 +2,15 @@ import Foundation
 
 enum RecallScope: Equatable {
     case all, subject(UUID), concept(UUID)
-    var scope: String { switch self { case .all: return "all"; case .subject: return "subject"; case .concept: return "concept" } }
-    var id: UUID? { switch self { case .all: return nil; case .subject(let id), .concept(let id): return id } }
-    var key: String { "recall:\(scope):\(id?.uuidString ?? "all")" }
+    /// A review of the concept that asks this exercise.
+    case exercise(UUID, concept: UUID)
+    var scope: String { switch self { case .all: return "all"; case .subject: return "subject"; case .concept, .exercise: return "concept" } }
+    var id: UUID? { switch self { case .all: return nil; case .subject(let id), .concept(let id), .exercise(_, let id): return id } }
+    var exerciseID: UUID? {
+        if case .exercise(let id, _) = self { return id }
+        return nil
+    }
+    var key: String { "recall:\(scope):\(id?.uuidString ?? "all")" + (exerciseID.map { ":\($0.uuidString)" } ?? "") }
 }
 struct RecallSummary: Decodable {
     let overdue_count: Int

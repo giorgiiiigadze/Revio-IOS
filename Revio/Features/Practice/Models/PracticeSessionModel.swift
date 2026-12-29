@@ -122,10 +122,17 @@ final class PracticeSessionModel {
                 }
                 defer { service.auth.practiceCreationKeys.remove(key) }
                 let history = try await api.history()
-                if let existing = history.first(where: { session in
-                    session.session_type == "recall" && session.scope_type == scope.scope && session.scope_id == scope.id
-                }) {
-                    fetched = try await api.session(existing.id)
+                var saved: PracticeSession?
+                for existing in history where existing.session_type == "recall"
+                    && existing.scope_type == scope.scope && existing.scope_id == scope.id {
+                    let session = try await api.session(existing.id)
+                    // A saved review of the same concept may ask another exercise.
+                    if let exerciseID = scope.exerciseID, !session.exercises.contains(where: { $0.id == exerciseID }) { continue }
+                    saved = session
+                    break
+                }
+                if let saved {
+                    fetched = saved
                     service.auth.pendingRecallRequests.removeValue(forKey: key)
                 } else {
                     let request = service.auth.pendingRecallRequests[key] ?? recallRequest
