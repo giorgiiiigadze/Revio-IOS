@@ -29,12 +29,15 @@ struct PracticeSessionHost: ViewModifier {
 
 struct PracticeSessionButton<Destination: View>: View {
     let title: LocalizedStringKey
+    let rollsTitle: Bool
     @ViewBuilder let destination: () -> Destination
 
     @Environment(\.practiceSessionPresentation) private var presentation
 
-    init(_ title: LocalizedStringKey, @ViewBuilder destination: @escaping () -> Destination) {
+    init(_ title: LocalizedStringKey, rollsTitle: Bool = true,
+         @ViewBuilder destination: @escaping () -> Destination) {
         self.title = title
+        self.rollsTitle = rollsTitle
         self.destination = destination
     }
 
@@ -50,7 +53,11 @@ struct PracticeSessionButton<Destination: View>: View {
         }
     }
 
-    private var label: some View {
-        Text(title).rollingText(value: title)
+    @ViewBuilder private var label: some View {
+        if rollsTitle {
+            Text(title).rollingText(value: title)
+        } else {
+            Text(title)
+        }
     }
 }

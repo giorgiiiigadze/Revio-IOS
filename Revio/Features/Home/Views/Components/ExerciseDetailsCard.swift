@@ -41,7 +41,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Start Button
 
-            PracticeSessionButton(actionTitle, destination: start)
+            PracticeSessionButton(actionTitle, rollsTitle: false, destination: start)
             .buttonStyle(
                 RevioPrimaryButtonStyle(
                     font: RevioDesign.Typography.conceptCardAction,
@@ -80,7 +80,6 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             Text(title)
                 .font(RevioDesign.Typography.authAction)
-                .rollingText(value: title)
         }
     }
 }
