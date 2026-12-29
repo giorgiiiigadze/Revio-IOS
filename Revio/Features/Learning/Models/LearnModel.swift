@@ -52,7 +52,19 @@ final class LearnModel {
             let created = try await service.create(type: type, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
             try check(version); source = created
             try await process(created.id, version)
+        } catch let error as APIError where error.status == 422 && source != nil {
+            fail(error, version)
+            returnToDraft(version)
         } catch { fail(error, version) }
+    }
+    /// The server found nothing to teach, so retrying the same source would not help.
+    /// Lets go of it but keeps the text, ready to be changed and sent again.
+    private func returnToDraft(_ version: Int) {
+        guard operation == version, service.auth.hasSession else { return }
+        source = nil
+        error = type == .prompt
+            ? "Revio couldn’t make a lesson from that. Try a topic, like “How photosynthesis works”."
+            : "There isn’t enough in these notes for a lesson. Add more detail, or ask Revio about the topic instead."
     }
     private func process(_ id: UUID, _ version: Int) async throws {
         phase = .processing

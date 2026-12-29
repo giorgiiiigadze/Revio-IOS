@@ -103,6 +103,40 @@ final class WorkflowTests: XCTestCase {
         XCTAssertEqual(creates, 1)
         XCTAssertEqual(model.phase, .failed)
     }
+    func testUnusableTextReturnsToDraftAndCanBeSentAgain() async throws {
+        let (_, model) = try await make()
+        model.type = .prompt; model.text = "Hello"
+        var creates = 0
+        Stub.handler = { request in
+            let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path
+            if path == "/api/sources/" { creates += 1; return (201, self.source("pending")) }
+            if path.hasSuffix("/process/") { return (422, #"{"detail":"Nothing to learn"}"#) }
+            return (200, self.source("failed"))
+        }
+        await model.submit()
+        XCTAssertNil(model.source)
+        XCTAssertFalse(model.busy)
+        XCTAssertEqual(model.text, "Hello")
+        XCTAssertEqual(model.type, .prompt)
+        XCTAssertTrue(try XCTUnwrap(model.error).contains("Try a topic"))
+        await model.submit()
+        XCTAssertEqual(creates, 2)
+    }
+    func testNoteWithoutEnoughFactsReturnsToDraftAsANote() async throws {
+        let (_, model) = try await make()
+        model.type = .text; model.text = "Short note"
+        Stub.handler = { request in
+            let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path
+            if path == "/api/sources/" { return (201, self.source("pending")) }
+            if path.hasSuffix("/process/") { return (422, #"{"detail":"No evidence"}"#) }
+            return (200, self.source("failed"))
+        }
+        await model.submit()
+        XCTAssertNil(model.source)
+        XCTAssertEqual(model.text, "Short note")
+        XCTAssertEqual(model.type, .text)
+        XCTAssertTrue(try XCTUnwrap(model.error).contains("Add more detail"))
+    }
     func testRetryUsesSavedSourceAndDisplaysItsResolvedType() async throws {
         let (_, model) = try await make()
         model.text = "Teach me how a model learns"

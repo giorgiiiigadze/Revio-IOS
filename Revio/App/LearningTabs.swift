@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LearningTabs<Profile: View>: View {
-    private enum Tab: Hashable { case home, schedule, library, profile }
+    private enum Page: Hashable { case home, schedule, library, profile, addSource }
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -9,15 +9,25 @@ struct LearningTabs<Profile: View>: View {
     let homeModel: ExerciseHomeModel
     let profile: () -> Profile
     @State private var learn: LearnModel
-    @State private var selectedTab: Tab = .home
+    @State private var selectedTab: Page = .home
     @State private var browsingSubjects = false
-    @State private var showingLearn = false
-    @State private var showingSourceSheet = false
+    @State private var showingAddSource = false
     @State private var toasts = ToastCenter()
     private var showsExerciseCatalog: Bool { selectedTab == .home || selectedTab == .library }
     /// Also keeps trying on the other tabs after a failure, so its toast can clear itself.
     private var refreshesHome: Bool { showsExerciseCatalog || homeModel.error != nil }
-    private var isLearnVisible: Bool { showingSourceSheet || (selectedTab == .library && showingLearn) }
+    /// Add source is an action, so choosing it opens a full page and leaves the current tab selected.
+    private var tabSelection: Binding<Page> {
+        Binding {
+            selectedTab
+        } set: { page in
+            if page == .addSource { showingAddSource = true } else { selectedTab = page }
+        }
+    }
+    /// Both roles set the tab apart from the others; the prominent one needs iOS 27.
+    private var addSourceRole: TabRole {
+        if #available(iOS 27.0, *) { .prominent } else { .search }
+    }
     init(auth: AuthService, homeModel: ExerciseHomeModel, @ViewBuilder profile: @escaping () -> Profile) {
         self.auth = auth
         self.homeModel = homeModel
@@ -25,39 +35,45 @@ struct LearningTabs<Profile: View>: View {
         _learn = State(initialValue: LearnModel(service: KnowledgeService(auth: auth)))
     }
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack {
-                HomeView(model: homeModel, showLearn: { showingSourceSheet = true })
+        TabView(selection: tabSelection) {
+            Tab("Home", systemImage: "house", value: Page.home) {
+                NavigationStack {
+                    HomeView(model: homeModel, showLearn: { showingAddSource = true })
+                }
             }
-            .tabItem { Label("Home", systemImage: "house") }.tag(Tab.home)
-            NavigationStack {
-                RecallScheduleView(auth: auth) { showingSourceSheet = true }
+            Tab("Schedule", systemImage: "calendar", value: Page.schedule) {
+                NavigationStack {
+                    RecallScheduleView(auth: auth) { showingAddSource = true }
+                }
             }
-            .tabItem { Label("Schedule", systemImage: "calendar") }.tag(Tab.schedule)
-            NavigationStack {
-                LibraryView(model: homeModel, browseSubjects: { browsingSubjects = true }, showLearn: { showingLearn = true })
-                    .navigationDestination(isPresented: $showingLearn) {
-                        LearnView(model: learn)
-                    }
-                    .navigationDestination(isPresented: $browsingSubjects) {
-                        APIList(service: learn.service, path: "subjects/", title: "Subjects") { (subject: Subject) in
-                            NavigationLink(subject.title) {
-                                SubjectView(model: learn, subject: subject)
-                            }
-                        }.id(learn.revision)
-                    }
-            }.tabItem { Label("Library", systemImage: "books.vertical") }.tag(Tab.library)
-            profile()
-                .tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(Tab.profile)
+            Tab("Library", systemImage: "books.vertical", value: Page.library) {
+                NavigationStack {
+                    LibraryView(model: homeModel, browseSubjects: { browsingSubjects = true },
+                                showLearn: { showingAddSource = true })
+                        .navigationDestination(isPresented: $browsingSubjects) {
+                            APIList(service: learn.service, path: "subjects/", title: "Subjects") { (subject: Subject) in
+                                NavigationLink(subject.title) {
+                                    SubjectView(model: learn, subject: subject)
+                                }
+                            }.id(learn.revision)
+                        }
+                }
+            }
+            Tab("Profile", systemImage: "person.crop.circle", value: Page.profile) {
+                profile()
+            }
+            Tab("Add source", systemImage: "plus", value: Page.addSource, role: addSourceRole) {
+                Color.clear
+            }
         }
-        .modifier(ToastHost(center: toasts, isActive: !showingSourceSheet, bottomPadding: ToastHost.aboveTabBar,
+        .modifier(ToastHost(center: toasts, isActive: !showingAddSource, bottomPadding: ToastHost.aboveTabBar,
                             perform: performToastAction))
-        .sheet(isPresented: $showingSourceSheet) {
+        .fullScreenCover(isPresented: $showingAddSource) {
             NavigationStack {
                 LearnView(model: learn)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Close") { showingSourceSheet = false }
+                            Button("Close") { showingAddSource = false }
                         }
                     }
             }
@@ -65,7 +81,7 @@ struct LearningTabs<Profile: View>: View {
             .modifier(PracticeSessionHost(onDismiss: refreshAfterPractice))
         }
         .modifier(PracticeSessionHost(onDismiss: refreshAfterPractice))
-        .modifier(ToastEvents(toasts: toasts, learn: learn, homeModel: homeModel, isLearnVisible: isLearnVisible))
+        .modifier(ToastEvents(toasts: toasts, learn: learn, homeModel: homeModel, isLearnVisible: showingAddSource))
         .environment(toasts)
         .tint(colorScheme == .dark ? .white : .black)
         .task(id: selectedTab) {
@@ -101,7 +117,7 @@ struct LearningTabs<Profile: View>: View {
     private func performToastAction(_ action: ToastAction, session: Binding<PracticeSessionPresentation?>?) {
         switch action {
         case .openLearn:
-            showingSourceSheet = true
+            showingAddSource = true
         case .review(let scope):
             session?.wrappedValue = PracticeSessionPresentation(destination: AnyView(
                 ExerciseCountdownView { PracticeSessionView(auth: auth, launch: .recall(scope)) }

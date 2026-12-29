@@ -3,19 +3,10 @@ import SwiftUI
 struct LearnView: View {
     @Bindable var model: LearnModel
     @State private var showingSources = false
+    @State private var showsOptions = true
+    private var canAddSource: Bool { !model.busy && model.source == nil }
     var body: some View {
         List {
-            Section("What would you like to learn?") {
-                Picker("Source type", selection: $model.type) {
-                    Text("Study notes").tag(SourceType.text)
-                    Text("Learning prompt").tag(SourceType.prompt)
-                }
-                .pickerStyle(.segmented)
-                TextEditor(text: $model.text).frame(minHeight: 160)
-                    .accessibilityLabel(model.type == .text ? "Study notes" : "Learning prompt")
-                Button("Generate knowledge") { Task { await model.submit() } }
-                    .disabled(!model.valid || model.busy || model.source != nil)
-            }.disabled(model.busy || model.source != nil)
             if model.busy {
                 ProgressView(model.phase == .submitting ? "Submitting your information…" :
                     model.phase == .loading ? "Loading generated knowledge…" : "Generating your knowledge…")
@@ -47,7 +38,22 @@ struct LearnView: View {
         }
         .scrollContentBackground(.hidden)
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
-        .navigationTitle("Learn")
+        .safeAreaInset(edge: .bottom) {
+            if canAddSource {
+                SourceSearchBar(text: $model.text, showsOptions: $showsOptions,
+                                placeholder: model.type == .text ? "Paste your note" : "What do you want to study?",
+                                select: { if $0 == .note { pasteNote() } },
+                                submit: { Task { await model.submit() } })
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+            }
+        }
+        .onAppear { if !model.valid { model.type = .prompt } }
+        .onChange(of: model.text) {
+            // An emptied field starts over as a question.
+            if model.text.isEmpty { model.type = .prompt }
+        }
+        .navigationTitle("Add source")
         .navigationDestination(isPresented: $showingSources) {
             APIList(service: model.service, path: "sources/", title: "Sources") { (source: SourceMaterial) in
                 Button {
@@ -61,6 +67,13 @@ struct LearnView: View {
                 }.disabled(model.busy)
             }
         }
+    }
+
+    /// Fills the field with the copied text, or leaves it ready for a note when nothing is copied.
+    private func pasteNote() {
+        model.type = .text
+        guard UIPasteboard.general.hasStrings, let note = UIPasteboard.general.string, !note.isEmpty else { return }
+        model.text = model.valid ? model.text + "\n\n" + note : note
     }
 }
 

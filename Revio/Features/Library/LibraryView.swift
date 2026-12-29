@@ -157,7 +157,6 @@ struct LibraryView: View {
 
                 Divider()
                 Button("Browse subjects", systemImage: "list.bullet.rectangle", action: browseSubjects)
-                Button("Generate knowledge", systemImage: "pencil", action: showLearn)
             } label: {
                 Label("Library options", systemImage: "ellipsis")
                     .labelStyle(.iconOnly)
