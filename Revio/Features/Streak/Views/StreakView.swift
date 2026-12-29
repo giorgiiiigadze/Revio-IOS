@@ -208,6 +208,10 @@ struct StreakContainer: View {
             VStack(spacing: RevioDesign.Spacing.medium) {
                 StreakNumber(value: (days ?? 0).formatted(), isActive: isActive)
                     .opacity(days == nil ? 0 : 1)
+                    // A 7 or a 1 stands to one side of its own width, so the label centers under its foot.
+                    .alignmentGuide(HorizontalAlignment.center) { number in
+                        number.width * StreakNumberLabel.footCenter(of: (days ?? 0).formatted())
+                    }
 
                 Text("Day streak!")
                     .font(RevioDesign.Typography.authAction)
@@ -251,13 +255,15 @@ private struct StreakNumber: UIViewRepresentable {
 
 private final class StreakNumberLabel: UIView {
     /// Percent of the font size. Half of it falls outside the digits.
-    private let strokePercent: CGFloat = 18
-    private let font: UIFont = {
+    private static let strokePercent: CGFloat = 18
+    private static let font: UIFont = {
         let systemFont = UIFont.systemFont(ofSize: 128, weight: .heavy)
         let descriptor = systemFont.fontDescriptor.withDesign(.rounded) ?? systemFont.fontDescriptor
         return UIFont(descriptor: descriptor, size: systemFont.pointSize)
     }()
 
+    private let strokePercent = StreakNumberLabel.strokePercent
+    private let font = StreakNumberLabel.font
     private var value = ""
     private var fill = UIColor.secondaryLabel
     private var stroke = UIColor.tertiaryLabel
@@ -279,6 +285,32 @@ private final class StreakNumberLabel: UIView {
         self.stroke = stroke
         invalidateIntrinsicContentSize()
         setNeedsDisplay()
+    }
+
+    /// Where the middle of the number's base falls, as a fraction of the view's width.
+    static func footCenter(of value: String) -> CGFloat {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: value, attributes: [.font: font]))
+        let path = CGMutablePath()
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            let count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count)
+            var positions = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(), &glyphs)
+            CTRunGetPositions(run, CFRange(), &positions)
+            for (glyph, position) in zip(glyphs, positions) {
+                guard let shape = CTFontCreatePathForGlyph(font as CTFont, glyph, nil) else { continue }
+                path.addPath(shape, transform: CGAffineTransform(translationX: position.x, y: position.y))
+            }
+        }
+
+        let digits = path.boundingBoxOfPath
+        guard !digits.isNull, digits.width > 0 else { return 0.5 }
+        // Core Text's y axis points up, so the base starts at minY.
+        let base = CGRect(x: digits.minX, y: digits.minY, width: digits.width, height: digits.height / 4)
+        let foot = path.intersection(CGPath(rect: base, transform: nil)).boundingBoxOfPath
+        guard !foot.isNull else { return 0.5 }
+        let outline = font.pointSize * strokePercent / 200
+        return (foot.midX - digits.minX + outline) / (digits.width + outline * 2)
     }
 
     /// The visible digits without the font's own spacing, so the number lines up with what is around it.
