@@ -11,6 +11,7 @@ struct BusyLabel: View {
 
     var body: some View {
         Text(title)
+            .rollingText(value: title)
             .opacity(showsSpinner ? 0 : 1)
             .overlay {
                 if showsSpinner { ProgressView().tint(tint) }

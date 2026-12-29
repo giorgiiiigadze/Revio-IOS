@@ -12,11 +12,13 @@ struct SectionLevelCard<Session: View>: View {
         VStack(spacing: 14) {
             VStack(spacing: 6) {
                 Text(concept.title)
+                    .rollingText(value: concept.title)
                     .font(RevioDesign.Typography.pageTitle)
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
 
                 Text(message)
+                    .rollingText(value: message)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
             }

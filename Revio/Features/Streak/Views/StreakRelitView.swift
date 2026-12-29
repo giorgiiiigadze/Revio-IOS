@@ -31,25 +31,37 @@ struct StreakRelitView: View {
                             .offset(x: overlap - (flameWidth(flameHeight) + flameWidth(revFlameHeight)) / 2)
                     }
 
+                // Rolls up by one as today's circle fills.
+                Text(headline)
+                    .rollingText(value: isTodayFilled)
+                    .font(RevioDesign.Typography.authTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.top, geometry.size.height * 0.05)
+                    .opacity(isLit ? 1 : 0)
+                    .animation(.easeOut(duration: 0.3).delay(reduceMotion ? 0 : 0.35), value: isLit)
+                    .accessibilityLabel("Your streak is now \(streak.current_streak) \(streak.current_streak == 1 ? "day" : "days").")
+                    .accessibilityAddTraits(.isHeader)
+
                 HStack(spacing: 12) {
                     ForEach(week.days) { day in
                         StreakDayCircle(day: day, isFilled: day.kind == .studied && (!day.isToday || isTodayFilled))
                     }
                 }
-                .padding(.top, geometry.size.height * 0.1)
+                .padding(.top, RevioDesign.Spacing.large)
                 .opacity(isLit ? 1 : 0)
                 .animation(.easeOut(duration: 0.3).delay(reduceMotion ? 0 : 0.35), value: isLit)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Your streak is now \(streak.current_streak) \(streak.current_streak == 1 ? "day" : "days"). You studied on \(week.studiedCount) of 7 days this week.")
+                .accessibilityLabel("You studied on \(week.studiedCount) of 7 days this week.")
 
-                if let news = streak.news {
-                    Text(news)
-                        .font(RevioDesign.Typography.authAction)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, RevioDesign.Spacing.large)
-                        .opacity(showsButton ? 1 : 0)
-                        .animation(.easeOut(duration: 0.3), value: showsButton)
-                }
+                Text(message)
+                    .font(RevioDesign.Typography.authPrompt)
+                    .foregroundStyle(RevioDesign.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, RevioDesign.Spacing.large)
+                    .opacity(showsButton ? 1 : 0)
+                    .animation(.easeOut(duration: 0.3), value: showsButton)
 
                 Spacer(minLength: 0)
 
@@ -79,6 +91,18 @@ struct StreakRelitView: View {
                 // Leaving the page cancels the sequence.
             }
         }
+    }
+
+    private var headline: String {
+        isTodayFilled ? "\(streak.current_streak)-day streak!" : "\(max(0, streak.current_streak - 1))-day streak"
+    }
+
+    private var message: String {
+        // The headline already shows the number of days.
+        if streak.milestone_reached != nil {
+            return streak.freeze_earned ? "You hit a milestone and earned a streak freeze." : "You hit a milestone. Keep it going!"
+        }
+        return streak.news ?? "Come back tomorrow to keep it going."
     }
 }
 

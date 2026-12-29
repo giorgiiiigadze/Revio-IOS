@@ -40,11 +40,17 @@ struct PracticeSessionButton<Destination: View>: View {
 
     var body: some View {
         if let presentation {
-            Button(title) {
+            Button {
                 presentation.wrappedValue = PracticeSessionPresentation(destination: AnyView(destination()))
+            } label: {
+                label
             }
         } else {
-            NavigationLink(title, destination: destination)
+            NavigationLink(destination: destination) { label }
         }
+    }
+
+    private var label: some View {
+        Text(title).rollingText(value: title)
     }
 }

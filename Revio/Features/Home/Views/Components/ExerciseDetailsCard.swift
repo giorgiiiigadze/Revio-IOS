@@ -80,6 +80,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             Text(title)
                 .font(RevioDesign.Typography.authAction)
+                .rollingText(value: title)
         }
     }
 }

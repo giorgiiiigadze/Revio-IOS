@@ -92,6 +92,7 @@ struct ProfileView<Account: View>: View {
                     .foregroundStyle(RevioDesign.Colors.xpText)
                 Text(remaining == 0 ? "Your brain is full!" : "\(remaining) XP to fill your brain")
                     .font(.subheadline)
+                    .rollingText(value: remaining)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,6 +118,7 @@ struct ProfileView<Account: View>: View {
                     let count = completedDates.count { $0 >= start && $0 <= now }
                     Text(count, format: .number)
                         .font(RevioDesign.Typography.authTitle)
+                        .rollingText(value: count)
                     if activityLoadFailed {
                         Text("Couldn’t refresh practice activity.")
                             .font(.subheadline)

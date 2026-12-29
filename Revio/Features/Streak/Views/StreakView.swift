@@ -145,6 +145,7 @@ struct StreakView: View {
     private var monthHeader: some View {
         HStack(spacing: 0) {
             Text(selectedMonth, format: .dateTime.month(.wide).year())
+                .rollingText(value: selectedMonth)
                 .font(.custom("Sansation-Bold", size: 18, relativeTo: .headline))
                 .accessibilityAddTraits(.isHeader)
 

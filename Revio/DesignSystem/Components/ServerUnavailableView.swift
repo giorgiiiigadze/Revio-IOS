@@ -39,7 +39,10 @@ struct ServerUnavailableView: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(isRetrying ? "Trying again…" : "Try again", action: retry)
+            Button(action: retry) {
+                Text(isRetrying ? "Trying again…" : "Try again")
+                    .rollingText(value: isRetrying)
+            }
                 .buttonStyle(RevioPrimaryButtonStyle(
                     font: RevioDesign.Typography.authAction,
                     face: colorScheme == .dark ? .white : Color(white: 0.12),
