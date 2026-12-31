@@ -46,7 +46,7 @@ final class PersistentPracticeTests: XCTestCase {
     func model(_ auth: AuthService) -> PracticeSessionModel { PracticeSessionModel(auth: auth, launch: .resume(sessionID)) }
     #if DEBUG
     func testPracticePreviewRunsThroughFeedbackResumeAndCompletion() async {
-        let preview = PracticeSessionPreview()
+        let preview = PracticeSessionPreview(isShuffled: false)
         let target = SessionLaunch.practice(.concept(preview.conceptID))
         let model = PracticeSessionModel(auth: preview.makeAuth(), launch: target)
         await model.load()

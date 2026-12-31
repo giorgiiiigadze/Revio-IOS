@@ -13,7 +13,7 @@ final class PracticeSessionPreview {
         let explanation: String
     }
 
-    private let samples = [
+    private var samples = [
         Sample(
             type: "multiple_choice",
             question: "Which gas do plants take in for photosynthesis?",
@@ -47,7 +47,9 @@ final class PracticeSessionPreview {
             explanation: "Stomata let carbon dioxide enter while oxygen and water vapor can leave."
         )
     ]
-    private let bonusPosition = 1
+    /// The word pieces question, wherever it ends up.
+    private var bonusPosition: Int { samples.firstIndex { $0.type == "fill_in_blank" }! }
+    private let isShuffled: Bool
     private var sessionID = UUID()
     private var status = "in_progress"
     private var rows: [[String: Any]] = []
@@ -56,6 +58,11 @@ final class PracticeSessionPreview {
     private var started = Date()
     private var completed: Date?
     private let dates = ISO8601DateFormatter()
+
+    /// Every session gets a new order, like on the server. Tests need the same order each time.
+    init(isShuffled: Bool = true) {
+        self.isShuffled = isShuffled
+    }
 
     func makeAuth() -> AuthService {
         AuthService(previewResponse: response)
@@ -108,6 +115,7 @@ final class PracticeSessionPreview {
         status = "in_progress"
         started = .now
         completed = nil
+        if isShuffled { samples.shuffle() }
         rows = samples.enumerated().map { position, sample in
             ["id": UUID().uuidString, "concept_id": conceptID.uuidString, "position": position,
              "exercise_type": sample.type, "question": sample.question,

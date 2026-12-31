@@ -40,7 +40,7 @@ final class XPTests: XCTestCase {
     /// Answers the first two sample questions, skips the rest, and finishes.
     /// The sample server makes the second question the bonus.
     private func practice(secondAnswer: [String]) async throws -> (model: PracticeSessionModel, total: Int) {
-        let sample = PracticeSessionPreview()
+        let sample = PracticeSessionPreview(isShuffled: false)
         let auth = sample.makeAuth()
         let model = PracticeSessionModel(auth: auth, launch: .practice(.concept(sample.conceptID)))
         await model.load()
