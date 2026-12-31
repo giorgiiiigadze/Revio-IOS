@@ -6,10 +6,12 @@ struct RevIdleMascot: View {
     let size: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Nobody sees the animation under a full-screen session, so it stops drawing there.
+    @Environment(\.coversPracticeProgress) private var isCovered
     @State private var start = Date.now
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: reduceMotion || isCovered)) { context in
             RevFigure(size: size, pose: reduceMotion ? RevPose() : .at(context.date.timeIntervalSince(start)))
         }
     }

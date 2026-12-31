@@ -126,6 +126,8 @@ private struct SectionLevelHalo: View {
     let lineWidth: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Nobody sees the animation under a full-screen session, so it stops drawing there.
+    @Environment(\.coversPracticeProgress) private var isCovered
     @Environment(\.colorScheme) private var colorScheme
 
     private let secondsPerLap = 2.4
@@ -137,7 +139,7 @@ private struct SectionLevelHalo: View {
         GeometryReader { geometry in
             let size = geometry.size
 
-            TimelineView(.animation(paused: reduceMotion)) { context in
+            TimelineView(.animation(paused: reduceMotion || isCovered)) { context in
                 let lap = context.date.timeIntervalSinceReferenceDate / secondsPerLap
 
                 // Rotate the shine on a circle, then flatten it to follow the ellipse.

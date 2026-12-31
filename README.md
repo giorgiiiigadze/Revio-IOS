@@ -298,9 +298,8 @@ skipped in ordinary unit runs and enabled by this harness.
 ### Contract limitations
 
 - Practice creation has no idempotency key. An uncertain POST is followed by history
-  lookup; the app refuses to blindly create another session for that scope during
-  the current login. If no session appears, check server/history before restarting
-  the login/app and trying again. Exact cross-device or crash-time creation
+  lookup; the app refuses to create another session for that scope for one minute.
+  After that, if history still shows no session, trying again creates one. Exact cross-device or crash-time creation
   deduplication requires a backend contract change, which was not made here.
 - The calendar endpoint contains current scheduled counts only, with no historical
   completed entries or per-day concept list. Selected-date concepts come from

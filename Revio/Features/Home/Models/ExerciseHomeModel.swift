@@ -35,6 +35,7 @@ final class ExerciseHomeModel {
     /// Lights the flame in the header. A failed update keeps the last value.
     private(set) var hasStudiedToday = false
     private(set) var loading = false
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     private var catalogReady = false
     private var recallsReady = false
     private var progressReady = false
@@ -148,15 +149,19 @@ final class ExerciseHomeModel {
         guard let auth, auth.hasSession else { return }
         if restartCatalog { invalidateCatalog() }
         if force { invalidateLiveData() }
-        guard !loading else { return }
+        if loading {
+            // The running refresh starts over for the new request, so pulling to refresh waits for it.
+            if force || restartCatalog { await refreshTask?.value }
+            return
+        }
 
         let now = Date()
         guard needsLiveRefresh(at: now) || needsCatalogRefresh(at: now) else { return }
         loading = true
         // Home and Library share this refresh. Switching tabs cancels the caller, so the work
         // runs in its own task; otherwise the next tab would skip it and keep stale data.
-        await Task {
-            defer { loading = false }
+        let refresh = Task {
+            defer { loading = false; refreshTask = nil }
             repeat {
                 let fetchCatalog = needsCatalogRefresh(at: .now)
                 let refreshLive = needsLiveRefresh(at: .now)
@@ -166,7 +171,29 @@ final class ExerciseHomeModel {
                 async let live: Void = refreshLive ? refreshLiveData(auth: auth) : ()
                 _ = await (catalog, live)
             } while (catalogInvalidated || liveInvalidated) && auth.hasSession
-        }.value
+        }
+        refreshTask = refresh
+        await refresh.value
+    }
+
+    /// Loads Home for launch. XP and the streak only get a moment longer than the rest, so a slow
+    /// answer to either never holds the launch screen; they fill in once they arrive.
+    func loadForLaunch(grace: Duration = .seconds(1)) async {
+        let clock = ContinuousClock()
+        var finished = false
+        var deadline: ContinuousClock.Instant?
+        Task {
+            await refreshAll()
+            finished = true
+        }
+        while !finished, error == nil, !Task.isCancelled {
+            if loaded {
+                let limit = deadline ?? clock.now + grace
+                if clock.now >= limit { return }
+                deadline = limit
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
     }
 
     private func needsCatalogRefresh(at date: Date) -> Bool {

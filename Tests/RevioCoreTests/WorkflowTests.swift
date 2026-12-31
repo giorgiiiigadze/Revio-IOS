@@ -4,9 +4,15 @@ import Foundation
 
 final class Stub: URLProtocol {
     static var handler: ((URLRequest) throws -> (Int, String))!
+    /// Holds back single responses without blocking the thread that all requests share.
+    static var delay: ((URLRequest) -> TimeInterval)?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        guard let delay = Self.delay?(request), delay > 0 else { return respond() }
+        Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { _ in self.respond() }
+    }
+    private func respond() {
         do {
             let (status, json) = try Self.handler(request)
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
@@ -41,6 +47,22 @@ final class WorkflowTests: XCTestCase {
         XCTAssertEqual(calls, 0)
         XCTAssertEqual(model.phase, .idle)
         XCTAssertEqual(SourceType.allCases.map(\.rawValue), ["text", "prompt"])
+    }
+    func testCopiedNotesJoinTheDraftUnlessTooLong() async throws {
+        let (_, model) = try await make()
+        model.type = .prompt
+        model.addCopiedNote("First"); model.addCopiedNote("Second")
+        XCTAssertEqual(model.text, "First\n\nSecond"); XCTAssertEqual(model.type, .text)
+        model.addCopiedNote(String(repeating: "a", count: LearnModel.maximumTextLength))
+        XCTAssertEqual(model.text, "First\n\nSecond"); XCTAssertNotNil(model.error)
+        model.addCopiedNote("Third")
+        XCTAssertNil(model.error)
+    }
+    func testTimestampsWithAndWithoutFractions() throws {
+        let dates = try LearningJSON.decoder().decode([Date].self, from: Data(#"["2026-03-07T10:00:00Z","2026-03-07T10:00:00.500000Z","2026-03-07T14:00:00+04:00"]"#.utf8))
+        XCTAssertEqual(dates[1].timeIntervalSince(dates[0]), 0.5, accuracy: 0.001)
+        XCTAssertEqual(dates[2], dates[0])
+        XCTAssertThrowsError(try LearningJSON.decoder().decode([Date].self, from: Data(#"["nope"]"#.utf8)))
     }
     func testSubmissionProcessingAndDuplicateGuard() async throws {
         for type in SourceType.allCases {

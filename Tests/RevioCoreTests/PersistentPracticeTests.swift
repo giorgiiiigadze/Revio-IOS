@@ -373,6 +373,24 @@ final class PersistentPracticeTests: XCTestCase {
         await model.load(); await model.load(); XCTAssertEqual(posts, 1); XCTAssertNotNil(model.error)
         found = true; await model.load(); XCTAssertEqual(model.session?.id, sessionID); XCTAssertNil(model.error)
     }
+    func testUncertainCreationCanBeRetriedOnceTheServerHadTimeToFinish() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        var posts = 0
+        Stub.handler = { request in
+            if request.httpMethod == "POST" {
+                posts += 1
+                if posts == 1 { throw URLError(.timedOut) }
+                return (201, self.session([self.exercise()]))
+            }
+            return (200, self.json(["count": 0, "next": NSNull(), "results": []]))
+        }
+        let model = PracticeSessionModel(auth: auth, launch: .practice(.concept(scopeID)))
+        await model.load(); await model.load(); XCTAssertEqual(posts, 1); XCTAssertNotNil(model.error)
+        auth.uncertainPracticeScopes = auth.uncertainPracticeScopes.mapValues { $0.addingTimeInterval(-61) }
+        await model.load()
+        XCTAssertEqual(posts, 2); XCTAssertEqual(model.session?.id, sessionID); XCTAssertNil(model.error)
+        XCTAssertTrue(auth.uncertainPracticeScopes.isEmpty)
+    }
     func testUndeliveredCreationCanBeRetried() async throws {
         let (auth, _) = try await WorkflowTests().make()
         var posts = 0

@@ -157,7 +157,7 @@ final class PracticeSessionModel {
                 var saved: PracticeSession?
                 if let existing = history.first(where: { $0.session_type == "practice" && $0.scope_type == target.scope && $0.scope_id == target.id }) {
                     saved = try await api.session(existing.id)
-                    service.auth.uncertainPracticeScopes.remove(key)
+                    service.auth.uncertainPracticeScopes.removeValue(forKey: key)
                 }
                 // An exercise answered earlier but never finished is finished now, and then starts over.
                 if case .exercise = target, let answered = saved, answered.remainingExercises == 0 {
@@ -167,16 +167,18 @@ final class PracticeSessionModel {
                 if let saved {
                     fetched = saved
                 } else {
-                    guard !service.auth.uncertainPracticeScopes.contains(key) else {
-                        throw APIError(status: 0, message: "The previous session request is still uncertain. Check saved sessions again before starting another.")
+                    // Practice creation has no backend idempotency key, so an uncertain POST is not repeated right away.
+                    // If the history still shows no session after this long, the request never created one.
+                    if let sent = service.auth.uncertainPracticeScopes[key],
+                       abs(sent.timeIntervalSinceNow) < Self.uncertainRequestLifetime {
+                        throw APIError(status: 0, message: "Revio is still checking whether your last session started. Please try again in a minute.")
                     }
-                    // Practice creation has no backend idempotency key. Never automatically repeat an uncertain POST.
-                    service.auth.uncertainPracticeScopes.insert(key)
+                    service.auth.uncertainPracticeScopes[key] = .now
                     do {
                         fetched = try await api.create(target, size: preferredExercise?.sessionSize)
-                        service.auth.uncertainPracticeScopes.remove(key)
+                        service.auth.uncertainPracticeScopes.removeValue(forKey: key)
                     } catch {
-                        if Self.createdNothing(error) { service.auth.uncertainPracticeScopes.remove(key) }
+                        if Self.createdNothing(error) { service.auth.uncertainPracticeScopes.removeValue(forKey: key) }
                         throw error
                     }
                 }
@@ -187,6 +189,8 @@ final class PracticeSessionModel {
             apply(fetched, preserveCurrent: false, startingAt: start)
         } catch { report(error, version: version) }
     }
+    /// Long enough for the server to finish or drop a request whose response never arrived.
+    private static let uncertainRequestLifetime: TimeInterval = 60
     /// Rejected or never delivered, so trying again cannot create a second session.
     private static func createdNothing(_ error: Error) -> Bool {
         if let api = error as? APIError { return (400..<500).contains(api.status) }

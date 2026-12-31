@@ -161,7 +161,7 @@ struct ContentView: View {
 
     private func prepareHome(for user: AuthUser, using service: AuthService) async throws {
         let model = ExerciseHomeModel(auth: service)
-        await model.refreshAll()
+        await model.loadForLaunch()
         try Task.checkCancellation()
         guard service.hasSession else {
             launchState = .ready

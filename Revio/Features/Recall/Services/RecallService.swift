@@ -5,11 +5,11 @@ struct RecallService {
     let auth: AuthService
     private var api: PracticeService { PracticeService(auth: auth) }
     nonisolated static func day(_ date: Date, timezone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timezone; formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        // Called for every history row and calendar cell, so it avoids creating a formatter.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
     func query(subject: UUID? = nil, start: Date? = nil, end: Date? = nil, timezone: TimeZone = .current) -> String {
         var c = URLComponents()
@@ -22,7 +22,7 @@ struct RecallService {
         return "?" + (c.percentEncodedQuery ?? "")
     }
     func subjects() async throws -> [Subject] { try await api.pages("subjects/") }
-    func completedSessions() async throws -> [CompletedSession] { try await api.pages("practice/sessions/?status=completed") }
+    func completedSessions() async throws -> [CompletedSession] { try await api.pages("practice/sessions/?status=completed", maxPages: nil) }
     func summary(subject: UUID? = nil) async throws -> RecallSummary { try await api.read("recalls/summary/" + query(subject: subject)) }
     func due(subject: UUID? = nil) async throws -> [RecallState] { try await api.pages("recalls/due/" + query(subject: subject)) }
     func upcoming(subject: UUID? = nil, start: Date? = nil, end: Date? = nil) async throws -> [RecallState] {

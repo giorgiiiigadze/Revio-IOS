@@ -41,7 +41,8 @@ final class AuthService {
     private var sessionRevision = 0
     // Shared across all learning screens to serialize session creation per scope.
     var practiceCreationKeys = Set<String>()
-    var uncertainPracticeScopes = Set<String>()
+    /// When each session request went out whose outcome is still unknown.
+    var uncertainPracticeScopes: [String: Date] = [:]
     var pendingRecallRequests: [String: UUID] = [:]
     private let account: String
     private var refreshTask: Task<Void, Error>?
@@ -165,7 +166,7 @@ final class AuthService {
         refreshTask = nil
         tokens = nil
         hasUnsavedTokens = false
-        practiceCreationKeys = []; uncertainPracticeScopes = []; pendingRecallRequests = [:]
+        practiceCreationKeys = []; uncertainPracticeScopes = [:]; pendingRecallRequests = [:]
         SecItemDelete(Self.query(account: account) as CFDictionary)
         NotificationCenter.default.post(name: .revioSessionCleared, object: self)
     }

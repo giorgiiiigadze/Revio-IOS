@@ -52,6 +52,7 @@ struct MascotSplashScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var destination: CGRect?
     @State private var revealing = false
+    @State private var isSlow = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -70,10 +71,24 @@ struct MascotSplashScreen: View {
                         y: (destination?.midY ?? bounds.midY) - bounds.minY
                     )
                     .opacity(revealing && destination == nil ? 0 : 1)
+
+                // Shows that a slow launch is still working, so the still mascot doesn't look frozen.
+                if isSlow && !ready {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.white)
+                        .position(x: proxy.size.width / 2, y: proxy.size.height * 0.85)
+                        .transition(.opacity)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading Revio")
+        .task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation { isSlow = true }
+        }
         .task(id: ready) {
             guard ready else { return }
             // The navigation bar can finish laying out after the tabs appear.

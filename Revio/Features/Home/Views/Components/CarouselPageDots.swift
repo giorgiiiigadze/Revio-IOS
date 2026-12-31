@@ -18,10 +18,12 @@ struct CarouselPageDots: View {
         // Keeps the current dot in the middle, except near either end.
         let first = min(max(0, current - maxVisible / 2), count - visible)
         let step = dotSize + spacing
+        // Dots just outside are kept so they can slide in; the rest would only slow down long lists.
+        let nearby = max(0, first - maxVisible)..<min(count, first + visible + maxVisible)
         let middle = CGFloat(first) + CGFloat(visible - 1) / 2
 
         ZStack {
-            ForEach(0..<count, id: \.self) { index in
+            ForEach(nearby, id: \.self) { index in
                 Circle()
                     .fill(index == current ? AnyShapeStyle(color) : AnyShapeStyle(.primary.opacity(0.14)))
                     .frame(width: dotSize, height: dotSize)

@@ -41,6 +41,29 @@ final class HomeModelTests: XCTestCase {
         XCTAssertTrue(model.loaded); XCTAssertNil(model.error); XCTAssertFalse(model.loading)
     }
 
+    func testSlowXPDoesNotHoldTheLaunchScreen() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let model = ExerciseHomeModel(auth: auth)
+        respond()
+        Stub.delay = { $0.url!.absoluteString.hasSuffix("/api/progress/") ? 1 : 0 }
+        defer { Stub.delay = nil }
+        await model.loadForLaunch(grace: .zero)
+        XCTAssertTrue(model.loaded); XCTAssertTrue(model.loading, "XP is still on its way")
+        await model.refreshAll()
+        XCTAssertFalse(model.loading)
+    }
+
+    func testRefreshingDuringARefreshWaitsForNewData() async throws {
+        let (auth, _) = try await WorkflowTests().make()
+        let model = ExerciseHomeModel(auth: auth)
+        respond(delay: 0.05)
+        let first = Task { await model.refreshAll() }
+        while !model.loading { await Task.yield() }
+        await model.refreshAll()
+        XCTAssertTrue(model.loaded); XCTAssertFalse(model.loading)
+        await first.value
+    }
+
     // MARK: - Sections
 
     private func exercise(_ id: UUID = UUID(), concept: UUID, subject: String, due: Bool = false) throws -> HomeExercise {

@@ -38,6 +38,23 @@ final class LearnModel {
     }
     deinit { if let logoutObserver { NotificationCenter.default.removeObserver(logoutObserver) } }
     var valid: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// The most characters the server accepts for one source.
+    static let maximumTextLength = 30_000
+
+    /// Adds a copied note to the draft. A note too long to send stays out of the field, where
+    /// laying it out could freeze the screen.
+    func addCopiedNote(_ note: String) {
+        guard !busy, source == nil, !note.isEmpty else { return }
+        let combined = valid ? text + "\n\n" + note : note
+        // The server counts Unicode scalars, not visible characters.
+        guard combined.unicodeScalars.count <= Self.maximumTextLength else {
+            error = "That note is too long. Revio can read up to \(Self.maximumTextLength.formatted()) characters at a time, so copy a shorter part."
+            return
+        }
+        error = nil
+        type = .text
+        text = combined
+    }
     private func check(_ version: Int) throws {
         try Task.checkCancellation()
         guard operation == version, service.auth.hasSession else { throw CancellationError() }

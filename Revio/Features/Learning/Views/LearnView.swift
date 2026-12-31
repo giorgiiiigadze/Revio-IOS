@@ -72,8 +72,12 @@ struct LearnView: View {
     /// Fills the field with the copied text, or leaves it ready for a note when nothing is copied.
     private func pasteNote() {
         model.type = .text
-        guard UIPasteboard.general.hasStrings, let note = UIPasteboard.general.string, !note.isEmpty else { return }
-        model.text = model.valid ? model.text + "\n\n" + note : note
+        Task {
+            // Reading waits for the paste permission, and for the other device when the text was copied there.
+            // On the main thread that would freeze the screen.
+            let note = await Task.detached { UIPasteboard.general.hasStrings ? UIPasteboard.general.string : nil }.value
+            if let note { model.addCopiedNote(note) }
+        }
     }
 }
 
