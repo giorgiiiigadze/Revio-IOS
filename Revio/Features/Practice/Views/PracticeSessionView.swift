@@ -69,6 +69,11 @@ struct PracticeSessionView: View {
                                         ExerciseActionsView(model: model, isFlashcard: true)
                                     }
                                 }
+                                if let strike {
+                                    ComboStrikeTitle(strike: strike)
+                                        .id(strike.id)
+                                        .transition(.opacity)
+                                }
                             } else if model.readyToComplete, model.isSingleExercise {
                                 Button { closeSingleExercise() } label: {
                                     BusyLabel(title: "Done", isBusy: model.isClosing,
@@ -223,7 +228,7 @@ struct PracticeSessionView: View {
         }
         .task(id: strike) {
             guard let current = strike else { return }
-            try? await Task.sleep(for: .seconds(ComboStrikeView.duration))
+            try? await Task.sleep(for: .seconds(ComboStrike.duration))
             if strike == current { withAnimation { strike = nil } }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: strike) { _, new in new != nil }

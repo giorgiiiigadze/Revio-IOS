@@ -2,7 +2,7 @@ import XCTest
 @testable import RevioCore
 
 final class ComboTests: XCTestCase {
-    private enum Answer { case right, wrong, partial, flashcard, skipped, pending, open }
+    private enum Answer { case right, wrong, partial, flashcard, skipped, pending, failed, open }
 
     private func rows(_ answers: [Answer]) throws -> [PracticeSessionExercise] {
         let payload: [[String: Any]] = answers.enumerated().map { position, answer in
@@ -11,10 +11,16 @@ final class ComboTests: XCTestCase {
                                       "exercise_type": "active_recall", "question": "Q", "difficulty": "easy", "content": [:]]
             if answer == .skipped { row["skipped_at"] = position }
             guard answer != .skipped, answer != .open else { return row }
+            let status: String
+            switch answer {
+            case .pending: status = "pending"
+            case .failed: status = "failed"
+            default: status = "completed"
+            }
             var attempt: [String: Any] = [
                 "attempt_id": UUID().uuidString, "submission_id": UUID().uuidString, "exercise_id": id,
                 "submitted_answer": ["text": "A"], "feedback": "", "created_at": position,
-                "evaluation_status": answer == .pending ? "pending" : "completed",
+                "evaluation_status": status,
                 "evaluation_method": answer == .flashcard ? "self_assessment" : "ai"
             ]
             if answer == .right || answer == .wrong { attempt["is_correct"] = answer == .right }
@@ -36,6 +42,14 @@ final class ComboTests: XCTestCase {
         XCTAssertEqual(try combo(.right, .right, .wrong), 0)
         XCTAssertEqual(try combo(.right, .wrong, .right, .right), 2)
         XCTAssertEqual(try combo(.right, .skipped, .right), 1)
+    }
+
+    func testSkippingAfterAnEvaluationFailsEndsTheCombo() throws {
+        var exercises = try rows([.right, .right, .failed])
+        XCTAssertEqual(Combo.count(in: exercises), 2)
+
+        exercises[2].skipped_at = Date(timeIntervalSinceReferenceDate: 3)
+        XCTAssertEqual(Combo.count(in: exercises), 0)
     }
 
     func testFlashcardsPartialAndPendingAnswersKeepTheCombo() throws {

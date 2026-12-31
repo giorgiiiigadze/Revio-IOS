@@ -1,34 +1,32 @@
 import SwiftUI
 
 struct ComboStrike: Equatable {
+    static let duration = 1.9
+
     /// The attempt that completed the combo.
     let id: UUID
     let count: Int
+    let startedAt = Date.now
 }
 
-/// Lightning that shoots up into the progress bar behind a big "COMBO x5".
+/// Lightning that shoots up into the progress bar.
 struct ComboStrikeView: View {
-    /// Seconds until the celebration is over, so it does not keep covering the answers.
-    static let duration = 1.9
-
     let strike: ComboStrike
     /// Where the lightning ends, in global coordinates.
     let target: CGPoint
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var start = Date.now
-
     var body: some View {
         GeometryReader { geometry in
             let origin = geometry.frame(in: .global).origin
 
-            TimelineView(.animation(paused: reduceMotion)) { timeline in
-                ComboStrikeFrame(
-                    // Without motion, the finished text simply appears.
-                    time: reduceMotion ? 1 : timeline.date.timeIntervalSince(start),
-                    count: strike.count,
-                    target: CGPoint(x: target.x - origin.x, y: target.y - origin.y)
-                )
+            if !reduceMotion {
+                TimelineView(.animation) { timeline in
+                    ComboLightningFrame(
+                        time: timeline.date.timeIntervalSince(strike.startedAt),
+                        target: CGPoint(x: target.x - origin.x, y: target.y - origin.y)
+                    )
+                }
             }
         }
         .allowsHitTesting(false)
@@ -36,16 +34,13 @@ struct ComboStrikeView: View {
     }
 }
 
-/// One moment of the celebration.
-struct ComboStrikeFrame: View {
+private struct ComboLightningFrame: View {
     let time: Double
-    let count: Int
     let target: CGPoint
 
     var body: some View {
         Canvas { context, size in
             drawLightning(in: context, size: size)
-            drawText(in: context, size: size)
         }
     }
 
@@ -86,11 +81,28 @@ struct ComboStrikeFrame: View {
         clipped.clip(to: Path(CGRect(x: 0, y: target.y + top * height, width: size.width, height: (bottom - top) * height)))
         clipped.fill(bolt, with: .color(RevioDesign.Colors.comboLightning))
     }
+}
 
-    // MARK: - Text
+/// The milestone announcement, displayed in the exercise below its answers.
+struct ComboStrikeTitle: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private func drawText(in context: GraphicsContext, size: CGSize) {
-        let characters = Array("COMBO x\(count)")
+    let strike: ComboStrike
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? 1 : timeline.date.timeIntervalSince(strike.startedAt)
+            Canvas { context, size in
+                drawText(in: context, size: size, time: time)
+            }
+        }
+        .frame(height: 76)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func drawText(in context: GraphicsContext, size: CGSize, time: Double) {
+        let characters = Array("COMBO x\(strike.count)")
         let font = Font.system(size: 44, weight: .black, design: .rounded)
         let faces = characters.map { context.resolve(Text(String($0)).font(font).foregroundStyle(.white)) }
         let outlines = characters.map {
@@ -109,7 +121,7 @@ struct ComboStrikeFrame: View {
         for (index, width) in widths.enumerated() {
             let age = time - Double(index) * 0.014
             var letter = context
-            letter.translateBy(x: size.width / 2, y: target.y + (size.height - target.y) * 0.5)
+            letter.translateBy(x: size.width / 2, y: size.height / 2)
             letter.scaleBy(x: fit, y: fit)
             // The letters stand on a wave that settles.
             let wave = sin(Double(index) * 0.9 + 0.4)
@@ -218,6 +230,10 @@ private struct ComboPreview: View {
                 .padding(.top, 30)
             Text("Which gas do plants take in for photosynthesis?")
                 .font(RevioDesign.Typography.authTitle)
+            if let strike {
+                ComboStrikeTitle(strike: strike)
+                    .id(strike.id)
+            }
             Spacer()
         }
         .padding()
@@ -237,6 +253,11 @@ private struct ComboPreview: View {
             .padding()
         }
         .background(RevioDesign.Colors.exerciseSessionBackground)
+        .task(id: strike) {
+            guard let current = strike else { return }
+            try? await Task.sleep(for: .seconds(ComboStrike.duration))
+            if strike == current { withAnimation { strike = nil } }
+        }
     }
 
     private func answer(isCorrect: Bool) {

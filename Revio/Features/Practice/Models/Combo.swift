@@ -13,8 +13,8 @@ enum Combo {
     /// Self-graded flashcards and partly correct answers neither add to it nor end it.
     static func count(in rows: [PracticeSessionExercise]) -> Int {
         inAnswerOrder(rows).reduce(0) { count, row in
-            guard let attempt = row.attempt else { return row.skipped_at == nil ? count : 0 }
-            guard attempt.completed, let isCorrect = attempt.is_correct,
+            if row.skipped_at != nil { return 0 }
+            guard let attempt = row.attempt, attempt.completed, let isCorrect = attempt.is_correct,
                   attempt.evaluation_method != "self_assessment",
                   attempt.assessment != "partially_correct" else { return count }
             return isCorrect ? count + 1 : 0
