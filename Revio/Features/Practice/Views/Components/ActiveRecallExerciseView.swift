@@ -68,7 +68,7 @@ struct ActiveRecallExerciseView: View {
                 .accessibilityHidden(true)
             }
         }
-        .modifier(ExerciseAnswerBox(border: border, fill: fill))
+        .modifier(ExerciseAnswerBox(border: border, fill: fill, isRight: attempt?.isFullyCorrect == true))
         .onTapGesture { isFocused = true }
         .allowsHitTesting(!isLocked)
         .accessibilityHint(resultHint)

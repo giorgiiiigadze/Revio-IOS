@@ -28,7 +28,7 @@ struct FillInBlankExerciseView: View {
                 axis: .vertical
             )
             .focused($isFocused)
-            .modifier(ExerciseAnswerBox(border: border, fill: fill))
+            .modifier(ExerciseAnswerBox(border: border, fill: fill, isRight: isCorrect == true))
             .onTapGesture { isFocused = true }
             .accessibilityHint(isCorrect.map { $0 ? "Correct answer" : "Incorrect answer" } ?? "")
         }

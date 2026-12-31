@@ -24,6 +24,10 @@ enum RevioDesign {
         static let lightProgressTrack = Color(white: 0.90)
         static let exerciseProgressFill = Color(red: 42.0 / 255, green: 230.0 / 255, blue: 107.0 / 255)
         static let exerciseProgressEdge = Color(red: 8.0 / 255, green: 127.0 / 255, blue: 109.0 / 255)
+        static let comboFill = Color(red: 1, green: 204.0 / 255, blue: 10.0 / 255)
+        static let comboEdge = Color(red: 214.0 / 255, green: 146.0 / 255, blue: 0)
+        /// The pale yellow of the combo's lightning.
+        static let comboLightning = Color(red: 1, green: 234.0 / 255, blue: 102.0 / 255)
         static let exerciseSessionBackground = tabPageBackground
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary

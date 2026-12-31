@@ -71,6 +71,8 @@ final class PracticeSessionModel {
         let correct = session?.exercises.count(where: Self.earnsXP) ?? 0
         return XP.earned(correctAnswers: correct, sessionType: session?.session_type) + (bonusEarned ? BonusXP.amount : 0)
     }
+    /// Correct answers in a row, up to the last answer.
+    var combo: Int { Combo.count(in: session?.exercises ?? []) }
     /// Flashcards are self-graded, so they earn no XP.
     var xpAvailable: Int {
         XP.earned(correctAnswers: exercises.count { $0.exercise_type != "flashcard" }, sessionType: session?.session_type)

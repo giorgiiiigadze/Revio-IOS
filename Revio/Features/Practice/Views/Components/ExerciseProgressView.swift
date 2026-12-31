@@ -6,17 +6,45 @@ struct ExerciseProgressView: View {
     let progress: Double
     let currentNumber: Int
     let totalCount: Int
+    var combo = 0
+    /// The attempt that was just answered correctly, while its feedback is on screen.
+    var correctAttempt: UUID?
 
     var body: some View {
+        let isOnFire = combo >= Combo.strikeEvery
+
         ExerciseProgressTrack(
             progress: progress,
-            fillColor: RevioDesign.Colors.exerciseProgressFill,
-            fillEdgeColor: RevioDesign.Colors.exerciseProgressEdge
+            fillColor: isOnFire ? RevioDesign.Colors.comboFill : RevioDesign.Colors.exerciseProgressFill,
+            fillEdgeColor: isOnFire ? RevioDesign.Colors.comboEdge : RevioDesign.Colors.exerciseProgressEdge
         )
-            .animation(reduceMotion ? nil : ExerciseProgressTrack.fillAnimation, value: progress)
+            // The sparkles start just before the bar grows into them.
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3).delay(0.1), value: progress)
+            .modifier(ComboBarEffects(progress: progress, step: 1 / Double(max(totalCount, 1)),
+                                      isOnFire: isOnFire, correctAttempt: correctAttempt))
+            .overlay(alignment: .topLeading) {
+                ZStack {
+                    if correctAttempt != nil, combo >= Combo.shownFrom {
+                        Text("Combo x\(combo)")
+                            .font(.system(size: 11, weight: .heavy, design: .rounded))
+                            .textCase(.uppercase)
+                            .tracking(0.4)
+                            .foregroundStyle(isOnFire ? RevioDesign.Colors.comboFill : RevioDesign.Colors.correctAnswer)
+                            .transition(.opacity)
+                    }
+                }
+                .fixedSize()
+                .offset(x: 14, y: -16)
+                .animation(.easeOut(duration: 0.12), value: correctAttempt)
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Exercise \(currentNumber) of \(totalCount)")
-            .accessibilityValue(Text(min(max(progress, 0), 1), format: .percent.precision(.fractionLength(0))))
+            .accessibilityValue(accessibilityValue)
+    }
+
+    private var accessibilityValue: Text {
+        let percent = min(max(progress, 0), 1).formatted(.percent.precision(.fractionLength(0)))
+        return combo >= Combo.shownFrom ? Text("\(percent), \(combo) correct in a row") : Text(percent)
     }
 }
 

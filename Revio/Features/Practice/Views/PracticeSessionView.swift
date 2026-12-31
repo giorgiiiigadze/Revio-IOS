@@ -13,6 +13,10 @@ struct PracticeSessionView: View {
     /// Set when this session is the first one finished today.
     @State private var relitWeek: StreakWeek?
     @State private var showingStreak = false
+    /// Set for a moment after every fifth correct answer in a row.
+    @State private var strike: ComboStrike?
+    /// The progress bar in global coordinates, which the combo's lightning hits.
+    @State private var progressBar = CGRect.zero
     private var isCovered: Bool { confirmingExit || showingExplanation }
     private var restartPreview: (() -> Void)?
 
@@ -110,6 +114,7 @@ struct PracticeSessionView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             ExerciseSessionHeader(
                 progress: headerProgress,
+                progressBar: $progressBar,
                 xpEarned: model.xpEarned,
                 xpAvailable: model.xpAvailable,
                 closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
@@ -128,6 +133,16 @@ struct PracticeSessionView: View {
                 }
             )
         }
+        // Added before the feedback, so the lightning comes out from behind it.
+        .overlay {
+            if let strike {
+                ComboStrikeView(strike: strike, target: CGPoint(
+                    x: progressBar.minX + progressBar.width * model.progress, y: progressBar.midY
+                ))
+                .id(strike.id)
+                .transition(.opacity.animation(.easeOut(duration: 0.15)))
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Stacked in depth, so the feedback drops away in front of the next exercise's buttons.
             ZStack(alignment: .bottom) {
@@ -138,6 +153,9 @@ struct PracticeSessionView: View {
                         explain: { showingExplanation = model.feedback != nil },
                         continueExercise: continueAfterFeedback
                     )
+                    .overlay(alignment: .bottom) {
+                        if let strike { ComboButtonSparks().id(strike.id) }
+                    }
                     .id(feedback.id)
                     .transition(.move(edge: .bottom))
                     .zIndex(1)
@@ -201,7 +219,14 @@ struct PracticeSessionView: View {
         .onChange(of: model.feedback?.id) {
             showingExplanation = false
             if model.feedback != nil { model.startSavingSingleExercise() }
+            strike = correctAttempt.flatMap { Combo.isStrike(model.combo) ? ComboStrike(id: $0, count: model.combo) : nil }
         }
+        .task(id: strike) {
+            guard let current = strike else { return }
+            try? await Task.sleep(for: .seconds(ComboStrikeView.duration))
+            if strike == current { withAnimation { strike = nil } }
+        }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: strike) { _, new in new != nil }
         .overlay {
             if showingStreak, let relitWeek, let streak = model.result?.streak {
                 StreakRelitView(week: relitWeek, streak: streak) { dismiss() }
@@ -299,12 +324,18 @@ struct PracticeSessionView: View {
         model.current?.exercise_type == "flashcard"
     }
 
+    private var correctAttempt: UUID? {
+        model.feedback.flatMap { $0.isFullyCorrect ? $0.id : nil }
+    }
+
     private var headerProgress: ExerciseProgressView? {
         guard model.current != nil, !model.isCompleted, !model.isAbandoned else { return nil }
         return ExerciseProgressView(
             progress: model.progress,
             currentNumber: model.index + 1,
-            totalCount: model.exercises.count
+            totalCount: model.exercises.count,
+            combo: model.combo,
+            correctAttempt: correctAttempt
         )
     }
 
@@ -354,6 +385,7 @@ struct PracticeSessionView: View {
 
 private struct ExerciseSessionHeader: View {
     let progress: ExerciseProgressView?
+    @Binding var progressBar: CGRect
     let xpEarned: Int
     let xpAvailable: Int
     let closeLabel: LocalizedStringKey
@@ -366,6 +398,7 @@ private struct ExerciseSessionHeader: View {
         HStack(spacing: RevioDesign.Spacing.medium) {
             if let progress {
                 progress
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { progressBar = $0 }
                     .frame(minWidth: 0, maxWidth: .infinity)
                     .padding(.leading, closeIconSize + RevioDesign.Spacing.medium)
 

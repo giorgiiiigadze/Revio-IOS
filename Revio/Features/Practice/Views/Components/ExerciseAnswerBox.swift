@@ -4,12 +4,16 @@ import SwiftUI
 struct ExerciseAnswerBox: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
+    static let cornerRadius: CGFloat = 16
+
     /// Nil keeps the neutral gray outline.
     var border: Color?
     var fill: Color?
+    /// Turns true when the answer in this box is graded as right.
+    var isRight = false
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16)
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius)
 
         content
             .font(RevioDesign.Typography.answer)
@@ -22,6 +26,7 @@ struct ExerciseAnswerBox: ViewModifier {
                 shape.strokeBorder(border ?? Self.neutralBorder(for: colorScheme), lineWidth: 2)
             }
             .contentShape(shape)
+            .modifier(AnswerReaction(isCorrect: isRight ? true : nil, style: .box, cornerRadius: Self.cornerRadius))
     }
 
     static func neutralBorder(for colorScheme: ColorScheme) -> Color {
