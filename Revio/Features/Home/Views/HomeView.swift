@@ -5,6 +5,7 @@ struct HomeView: View {
     let showLearn: () -> Void
 
     @Environment(ToastCenter.self) private var toasts: ToastCenter?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleConceptID: UUID?
     @State private var presentedSection: PresentedSection?
 
@@ -61,8 +62,12 @@ struct HomeView: View {
     }
 
     private var homeContent: some View {
-        let concepts = model.concepts
+        let sections = model.sections
+        let concepts = sections.flatMap(\.concepts)
         let visibleConcept = concepts.first { $0.id == visibleConceptID } ?? concepts.first
+        let visibleSection = visibleConcept.flatMap { concept in
+            sections.first { $0.id == concept.subjectKey }
+        }
         let showsFirstRecallCard = model.loaded && model.error == nil && !model.hasScheduledRecalls
         return ScrollView {
             VStack(spacing: 16) {
@@ -99,9 +104,13 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
         }
         .refreshable { await model.refreshAll(restartCatalog: true) }
+        .background {
+            if model.loaded, let visibleConcept {
+                bottomGlow(palette: visibleConcept.palette, isDue: visibleConcept.dueCount > 0)
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let visibleConcept,
-               let section = model.sections.first(where: { $0.id == visibleConcept.subjectKey }) {
+            if let section = visibleSection, let visibleConcept {
                 HomeSectionContainer(
                     title: "Section \(section.number), \(section.title)",
                     subtitle: section.tagline,
@@ -115,6 +124,19 @@ struct HomeView: View {
                 .padding(.top, 16)
             }
         }
+    }
+
+    private func bottomGlow(palette: RevioBadgePalette, isDue: Bool) -> some View {
+        let colors = isDue ? RevioDesign.Colors.premiumReviewPalette : [palette.dark, palette.dark]
+        let opacity = isDue ? 0.10 : 0.14
+        let glowID = isDue ? "review" : palette.rawValue
+
+        return ZStack {
+            BottomGlow(colors: colors, height: 220, opacity: opacity)
+                .id(glowID)
+                .transition(.opacity)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: glowID)
     }
 }
 

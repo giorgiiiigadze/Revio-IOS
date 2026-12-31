@@ -1,20 +1,30 @@
 import SwiftUI
 
-/// A soft color rising from the bottom of the screen. Use it as an overlay on a page's content.
+/// A soft glow rising from the bottom of the screen.
 struct BottomGlow: View {
-    var color = Color("LaunchBlue")
-    var height: CGFloat = 200
+    private let colors: [Color]
+    private let height: CGFloat
+    private let opacity: Double
+
+    init(color: Color = Color("LaunchBlue"), height: CGFloat = 200) {
+        self.init(colors: [color, color], height: height)
+    }
+
+    init(colors: [Color], height: CGFloat = 200, opacity: Double = 0.25) {
+        self.colors = colors
+        self.height = height
+        self.opacity = opacity
+    }
 
     var body: some View {
         Color.clear
             .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [color.opacity(0), color],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: height)
-                .opacity(0.25)
+                LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
+                    .frame(height: height)
+                    .mask {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    }
+                    .opacity(opacity)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)

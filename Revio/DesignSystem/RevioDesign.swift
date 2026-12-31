@@ -5,6 +5,13 @@ enum RevioDesign {
     enum Colors {
         static let brand = Color("BlueBase")
         static let brandEdge = Color("BlueDark")
+        static let premiumReviewPalette = [
+            Color(red: 116 / 255, green: 146 / 255, blue: 248 / 255),
+            Color(red: 192 / 255, green: 142 / 255, blue: 245 / 255),
+            Color(red: 239 / 255, green: 138 / 255, blue: 235 / 255),
+            Color(red: 241 / 255, green: 160 / 255, blue: 182 / 255),
+            Color(red: 247 / 255, green: 203 / 255, blue: 70 / 255)
+        ]
         static let incorrectAnswerFill = Color(red: 191.0 / 255, green: 36.0 / 255, blue: 29.0 / 255)
         static let incorrectAnswerBorder = Color(red: 1, green: 98.0 / 255, blue: 89.0 / 255)
         static let correctAnswer = Color("CorrectAnswer")

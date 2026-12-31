@@ -77,13 +77,14 @@ final class HomeModelTests: XCTestCase {
         let (first, second, third) = (UUID(), UUID(), UUID())
         let model = ExerciseHomeModel(samples: [
             try exercise(concept: first, subject: "Biology"),
-            try exercise(concept: second, subject: "Physics"),
+            try exercise(concept: second, subject: "Physics", due: true),
             try exercise(concept: third, subject: "Biology")
         ])
         let sections = model.sections
         XCTAssertEqual(sections.map(\.title), ["Biology", "Physics"])
         XCTAssertEqual(sections.map(\.number), [1, 2])
         XCTAssertEqual(sections.map { $0.concepts.map(\.id) }, [[first, third], [second]])
+        XCTAssertEqual(sections.flatMap(\.concepts).map(\.palette), [.blue, .coral, .purple])
     }
 
     func testTaglinesStayPutAndDifferBetweenSections() {
