@@ -5,7 +5,6 @@ struct ExerciseCoverCarousel: View {
     let exercises: [HomeExercise]
     let palette: RevioBadgePalette
     @Binding var selectedID: UUID?
-    var sessionProgress: [UUID: CoverSessionProgress] = [:]
 
     var showsSkeleton = false
 
@@ -54,8 +53,7 @@ struct ExerciseCoverCarousel: View {
                             subject: exercise.sourceTitle,
                             palette: palette,
                             position: index + 1,
-                            count: exercises.count,
-                            sessionProgress: sessionProgress[exercise.id]
+                            count: exercises.count
                         )
                         .accessibilityLabel(exercise.exercise.question)
                         .accessibilityAddTraits(exercise.id == selectedID ? .isSelected : [])

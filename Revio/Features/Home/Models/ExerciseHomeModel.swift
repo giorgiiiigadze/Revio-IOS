@@ -310,7 +310,7 @@ final class ExerciseHomeModel {
                           (0...session.total_exercises).contains(session.remaining_exercises) else {
                         throw URLError(.badServerResponse)
                     }
-                    let cover = CoverSessionProgress(sessionID: session.session_id, totalExercises: session.total_exercises,
+                    let cover = CoverSessionProgress(sessionID: session.session_id,
                                                      remainingExercises: session.remaining_exercises,
                                                      lastActivityAt: session.last_activity_at)
                     insertProgress(cover, for: session.exercise_id, into: &progress)

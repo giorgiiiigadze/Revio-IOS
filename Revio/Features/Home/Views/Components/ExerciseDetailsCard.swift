@@ -119,7 +119,7 @@ private enum HomePalette {
         if let sample = homePreviewExercises.first {
             ExerciseDetailsCard(
                 exercise: sample, palette: .blue,
-                savedSession: CoverSessionProgress(sessionID: UUID(), totalExercises: 7, remainingExercises: 2, lastActivityAt: nil)
+                savedSession: CoverSessionProgress(sessionID: UUID(), remainingExercises: 2, lastActivityAt: nil)
             ) {
                 Text(sample.exercise.question)
             }

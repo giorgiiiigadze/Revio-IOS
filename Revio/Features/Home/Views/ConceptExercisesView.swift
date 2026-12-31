@@ -40,7 +40,6 @@ struct ConceptExercisesView: View {
                                 exercises: exercises,
                                 palette: palette,
                                 selectedID: $selectedID,
-                                sessionProgress: resumableProgress,
                                 showsSkeleton: exercises.isEmpty
                             )
                         } else {

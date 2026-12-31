@@ -2,20 +2,18 @@ import Foundation
 
 struct CoverSessionProgress {
     let sessionID: UUID
-    let fraction: Double
     let remainingExercises: Int
     let lastActivityAt: Date?
 
     init(session: PracticeSession) {
-        self.init(sessionID: session.id, totalExercises: session.total_exercises,
-                  remainingExercises: session.remainingExercises, lastActivityAt: session.lastActivityAt)
+        self.init(sessionID: session.id, remainingExercises: session.remainingExercises,
+                  lastActivityAt: session.lastActivityAt)
     }
 
-    init(sessionID: UUID, totalExercises: Int, remainingExercises: Int, lastActivityAt: Date?) {
+    init(sessionID: UUID, remainingExercises: Int, lastActivityAt: Date?) {
         self.sessionID = sessionID
         self.remainingExercises = remainingExercises
         self.lastActivityAt = lastActivityAt
-        fraction = totalExercises > 0 ? Double(totalExercises - remainingExercises) / Double(totalExercises) : 0
     }
 }
 
