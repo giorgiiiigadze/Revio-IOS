@@ -24,9 +24,9 @@ struct PracticeService {
         return result
     }
     func xpTotal() async throws -> Int {
-        let progress: LearnerProgress = try await read("progress/")
-        return progress.xp_total
+        try await progress().xp_total
     }
+    func progress() async throws -> LearnerProgress { try await read("progress/") }
     func session(_ id: UUID) async throws -> PracticeSession { try await read("practice/sessions/\(id)/") }
     func create(_ target: PracticeTarget, size: Int? = nil) async throws -> PracticeSession {
         var body: [String: Any] = ["scope_type": target.scope, "scope_id": target.id.uuidString]

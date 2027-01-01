@@ -17,6 +17,11 @@ struct PracticeSessionView: View {
     @State private var strike: ComboStrike?
     /// The progress bar in global coordinates, which the combo's lightning hits.
     @State private var progressBar = CGRect.zero
+    /// The brain and count in the header, in global coordinates.
+    @State private var xpCount = CGRect.zero
+    @State private var coinFlight: BonusCoinFlight?
+    /// Outlives the feedback, so the coin can land after the next question has opened.
+    @State private var bonusReward: BonusReward?
     private var isCovered: Bool { confirmingExit || showingExplanation }
     private var restartPreview: (() -> Void)?
 
@@ -48,7 +53,9 @@ struct PracticeSessionView: View {
                         } else {
                             if let exercise = model.current {
                                 if model.isBonus { BonusXPBadge() }
-                                if usesAnswerBoxes {
+                                if hasOwnTitle {
+                                    exerciseContent(exercise)
+                                } else if usesAnswerBoxes {
                                     Text(exercise.question)
                                         .font(RevioDesign.Typography.authTitle)
                                         .accessibilityAddTraits(.isHeader)
@@ -120,7 +127,8 @@ struct PracticeSessionView: View {
             ExerciseSessionHeader(
                 progress: headerProgress,
                 progressBar: $progressBar,
-                xpEarned: model.xpEarned,
+                xpCount: $xpCount,
+                xpEarned: model.xpEarned - pointsInFlight,
                 xpAvailable: model.xpAvailable,
                 closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
                 close: {
@@ -155,6 +163,9 @@ struct PracticeSessionView: View {
                     ExerciseFeedbackView(
                         attempt: feedback,
                         isContinuing: model.isClosing,
+                        bonusXP: model.bonusAnswerXP,
+                        bonusCoinHasLeft: bonusReward?.id == feedback.id && bonusReward?.hasDeparted == true,
+                        bonusCoinLeft: { coinFlight = BonusCoinFlight(start: $0) },
                         explain: { showingExplanation = model.feedback != nil },
                         continueExercise: continueAfterFeedback
                     )
@@ -178,6 +189,24 @@ struct PracticeSessionView: View {
             .allowsHitTesting(!model.isLoading)
             .animation(panelAnimation(isAppearing: model.feedback != nil), value: model.feedback?.id)
         }
+        // Added after the feedback, so the coin flies in front of everything.
+        .overlay {
+            if let coinFlight {
+                // The brain is at the leading end of the count.
+                BonusCoinFlightView(flight: coinFlight, target: CGPoint(x: xpCount.minX + 15, y: xpCount.midY))
+            }
+        }
+        .onChange(of: bonusAnswer) { _, answer in
+            guard !reduceMotion, let answer, answer != bonusReward?.id, let points = model.bonusAnswerXP else { return }
+            bonusReward = BonusReward(id: answer, points: points)
+        }
+        .task(id: bonusReward?.id) {
+            guard bonusReward != nil else { return }
+            try? await Task.sleep(for: .seconds(BonusCoinFlight.wait))
+            if !Task.isCancelled { bonusReward?.hasDeparted = true }
+        }
+        .task(id: bonusReward?.hasDeparted) { await landBonusCoin() }
+        .sensoryFeedback(.impact(weight: .light), trigger: bonusReward?.landed) { _, new in (new ?? 0) > 0 }
         .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
         // Plain buttons would otherwise fall back to the app's blue accent.
         .tint(.primary)
@@ -262,8 +291,44 @@ struct PracticeSessionView: View {
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
     }
 
+    private var bonusAnswer: UUID? { model.bonusAnswerXP == nil ? nil : model.feedback?.id }
+
+    /// Points the header leaves out until the coin brings them.
+    private var pointsInFlight: Int {
+        guard !reduceMotion else { return 0 }
+        // Just graded, and the reward has not been set up yet.
+        if let bonusAnswer, bonusAnswer != bonusReward?.id { return model.bonusAnswerXP ?? 0 }
+        return bonusReward.map { $0.points - $0.landed } ?? 0
+    }
+
+    private func landBonusCoin() async {
+        guard let reward = bonusReward, reward.hasDeparted, reward.landed == 0 else { return }
+        try? await Task.sleep(for: .seconds(BonusCoinFlight.duration))
+        guard !Task.isCancelled else { return }
+        coinFlight = nil
+        while let reward = bonusReward, reward.landed < reward.points {
+            bonusReward?.landed += 1
+            try? await Task.sleep(for: .seconds(BonusCoinFlight.pointInterval))
+            guard !Task.isCancelled else { return }
+        }
+    }
+
     private func continueAfterFeedback() {
-        if model.isSingleExercise { closeSingleExercise() } else { model.continueAfterFeedback() }
+        if model.isSingleExercise { return closeSingleExercise() }
+        if model.session?.remainingExercises == 0 {
+            // The brain leaves with the last question, so there is nowhere to land.
+            bonusReward = nil
+            coinFlight = nil
+        } else if bonusReward?.hasDeparted == false {
+            bonusReward?.hasDeparted = true
+            // Gives the coin a moment to leave the panel before the panel goes.
+            Task {
+                try? await Task.sleep(for: .milliseconds(30))
+                model.continueAfterFeedback()
+            }
+            return
+        }
+        model.continueAfterFeedback()
     }
 
     /// Goes straight back. If saving fails, the feedback stays with the error so it can be tried again.
@@ -310,7 +375,15 @@ struct PracticeSessionView: View {
 
     private var usesAnswerBoxes: Bool {
         switch model.current?.content {
-        case .multipleChoice, .fillInBlank, .wordPieces, .activeRecall: true
+        case .multipleChoice, .activeRecall: true
+        default: false
+        }
+    }
+
+    /// Blank exercises show one title of their own: the sentence, or the question above word pieces.
+    private var hasOwnTitle: Bool {
+        switch model.current?.content {
+        case .fillInBlank, .wordPieces: true
         default: false
         }
     }
@@ -370,6 +443,7 @@ struct PracticeSessionView: View {
             )
         case .wordPieces(let sentence, let pieces, let separator):
             WordPiecesExerciseView(
+                question: exercise.asksQuestion ? exercise.question : nil,
                 sentence: sentence,
                 pieces: pieces,
                 separator: separator,
@@ -391,6 +465,7 @@ struct PracticeSessionView: View {
 private struct ExerciseSessionHeader: View {
     let progress: ExerciseProgressView?
     @Binding var progressBar: CGRect
+    @Binding var xpCount: CGRect
     let xpEarned: Int
     let xpAvailable: Int
     let closeLabel: LocalizedStringKey
@@ -409,6 +484,7 @@ private struct ExerciseSessionHeader: View {
 
                 if xpAvailable > 0 {
                     XPCount(count: xpEarned, fill: Double(xpEarned) / Double(xpAvailable), brainHeight: 26)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { xpCount = $0 }
                 }
             } else {
                 Spacer(minLength: 0)

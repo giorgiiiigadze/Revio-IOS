@@ -5,16 +5,25 @@ import Foundation
 final class PracticeSessionPreview {
     let conceptID = UUID()
 
+    /// Every way an exercise can look. Fill in the blank has two.
+    enum Kind: CaseIterable {
+        case multipleChoice, selectAll, typedBlank, wordPieces, multiBlank, matching, ordering, flashcard, activeRecall
+    }
+
     private struct Sample {
+        let kind: Kind
         let type: String
         let question: String
         var content: [String: Any] = [:]
-        let reference: [String: String]
+        /// Also holds the answer that list exercises are graded against.
+        let reference: [String: Any]
         let explanation: String
     }
 
-    private var samples = [
+    private var samples: [Sample]
+    private static let allSamples = [
         Sample(
+            kind: .multipleChoice,
             type: "multiple_choice",
             question: "Which gas do plants take in for photosynthesis?",
             content: ["options": [
@@ -27,28 +36,90 @@ final class PracticeSessionPreview {
             explanation: "Plants use carbon dioxide to make sugars during photosynthesis."
         ),
         Sample(
+            kind: .wordPieces,
             type: "fill_in_blank",
-            question: "Build the missing word.",
+            question: "What is the green pigment that captures light?",
             content: ["sentence": "The green pigment that captures light is {{blank}}.",
                       "pieces": ["phyll", "gen", "chlo", "plast", "ro"], "piece_separator": ""],
             reference: ["text": "chlorophyll"],
             explanation: "Chlorophyll absorbs light energy, which the plant uses for photosynthesis."
         ),
         Sample(
+            kind: .activeRecall,
             type: "active_recall",
             question: "What are the two main products of photosynthesis?",
             reference: ["text": "Glucose and oxygen"],
             explanation: "Photosynthesis produces glucose and releases oxygen."
         ),
         Sample(
+            kind: .flashcard,
             type: "flashcard",
             question: "What are stomata?",
             reference: ["text": "Tiny pores on leaves that regulate gas exchange."],
             explanation: "Stomata let carbon dioxide enter while oxygen and water vapor can leave."
+        ),
+        Sample(
+            kind: .selectAll,
+            type: "select_all",
+            question: "Which of these does a plant need for photosynthesis?",
+            content: ["options": [
+                ["id": "a", "text": "Sunlight"],
+                ["id": "b", "text": "Glucose"],
+                ["id": "c", "text": "Water"],
+                ["id": "d", "text": "Carbon dioxide"]
+            ]],
+            reference: ["text": "Sunlight, Water, Carbon dioxide", "option_ids": ["a", "c", "d"]],
+            explanation: "Plants turn light, water and carbon dioxide into glucose, so glucose is a product."
+        ),
+        Sample(
+            kind: .typedBlank,
+            type: "fill_in_blank",
+            question: "Complete the sentence.",
+            content: ["sentence": "Photosynthesis takes place inside the {{blank}}."],
+            reference: ["text": "chloroplast"],
+            explanation: "Chloroplasts hold the chlorophyll that captures light."
+        ),
+        Sample(
+            kind: .multiBlank,
+            type: "multi_blank",
+            question: "Fill in every blank.",
+            content: ["segments": ["Plants take in", "through their leaves and", "through their roots."]],
+            reference: ["text": "carbon dioxide, water", "texts": ["carbon dioxide", "water"]],
+            explanation: "Carbon dioxide enters through the stomata, and roots absorb water from the soil."
+        ),
+        Sample(
+            kind: .matching,
+            type: "matching",
+            question: "Match each part of the plant with its job.",
+            content: ["left": [
+                ["id": "l1", "text": "Roots"],
+                ["id": "l2", "text": "Stem"],
+                ["id": "l3", "text": "Leaves"]
+            ], "right": [
+                ["id": "r1", "text": "Capture light"],
+                ["id": "r2", "text": "Absorb water"],
+                ["id": "r3", "text": "Carry water upward"]
+            ]],
+            reference: ["text": "Roots → Absorb water\nStem → Carry water upward\nLeaves → Capture light",
+                        "right_ids": ["r2", "r3", "r1"]],
+            explanation: "Water goes in at the roots, up the stem, and is used in the leaves."
+        ),
+        Sample(
+            kind: .ordering,
+            type: "ordering",
+            question: "Put the steps of photosynthesis in order.",
+            content: ["items": [
+                ["id": "a", "text": "Glucose is made"],
+                ["id": "b", "text": "Chlorophyll absorbs light"],
+                ["id": "c", "text": "Water is split and oxygen is released"]
+            ]],
+            reference: ["text": "Chlorophyll absorbs light\nWater is split and oxygen is released\nGlucose is made",
+                        "item_ids": ["b", "c", "a"]],
+            explanation: "Light energy splits water first, and that energy is then used to make glucose."
         )
     ]
-    /// The word pieces question, wherever it ends up.
-    private var bonusPosition: Int { samples.firstIndex { $0.type == "fill_in_blank" }! }
+    /// The word pieces question, wherever it ends up. A single exercise has no bonus.
+    private var bonusPosition: Int? { samples.count > 1 ? samples.firstIndex { $0.kind == .wordPieces } : nil }
     private let isShuffled: Bool
     private var sessionID = UUID()
     private var status = "in_progress"
@@ -60,8 +131,11 @@ final class PracticeSessionPreview {
     private let dates = ISO8601DateFormatter()
 
     /// Every session gets a new order, like on the server. Tests need the same order each time.
-    init(isShuffled: Bool = true) {
+    /// Pass a kind for a session with only that exercise.
+    init(isShuffled: Bool = true, only kind: Kind? = nil) {
         self.isShuffled = isShuffled
+        let kinds: [Kind] = kind.map { [$0] } ?? [.multipleChoice, .wordPieces, .activeRecall, .flashcard]
+        samples = Self.allSamples.filter { kinds.contains($0.kind) }
     }
 
     func makeAuth() -> AuthService {
@@ -87,7 +161,7 @@ final class PracticeSessionPreview {
             payload = session
         case ("POST", sessionPath + "answer/"):
             let position = try exercisePosition(body)
-            guard let answer = body?["answer"] as? [String: String],
+            guard let answer = body?["answer"] as? [String: Any],
                   let submissionID = body?["submission_id"] as? String else { throw URLError(.badServerResponse) }
             payload = evaluate(answer, submissionID: submissionID, position: position)
             rows[position]["attempt"] = payload
@@ -131,7 +205,7 @@ final class PracticeSessionPreview {
         return position
     }
 
-    private func evaluate(_ answer: [String: String], submissionID: String, position: Int) -> [String: Any] {
+    private func evaluate(_ answer: [String: Any], submissionID: String, position: Int) -> [String: Any] {
         let sample = samples[position]
         var attempt: [String: Any] = [
             "attempt_id": UUID().uuidString, "submission_id": submissionID, "exercise_id": rows[position]["id"]!,
@@ -142,12 +216,16 @@ final class PracticeSessionPreview {
             attempt["evaluation_method"] = "self_assessment"
             attempt["feedback"] = "Self-assessment saved."
         } else {
-            let text = (answer["text"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let text = (answer["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let correct: Bool
             switch sample.type {
-            case "multiple_choice": correct = answer["option_id"] == sample.reference["option_id"]
+            case "multiple_choice": correct = answer["option_id"] as? String == sample.reference["option_id"] as? String
+            case "select_all": correct = Set(list("option_ids", in: answer)) == Set(list("option_ids", in: sample.reference))
+            case "matching": correct = list("right_ids", in: answer) == list("right_ids", in: sample.reference)
+            case "ordering": correct = list("item_ids", in: answer) == list("item_ids", in: sample.reference)
+            case "multi_blank": correct = list("texts", in: answer) == list("texts", in: sample.reference)
             case "active_recall": correct = text.contains("glucose") && text.contains("oxygen")
-            default: correct = text == sample.reference["text"]
+            default: correct = text == sample.reference["text"] as? String
             }
             attempt["evaluation_method"] = sample.type == "active_recall" ? "ai" : "exact_match"
             attempt["is_correct"] = correct
@@ -156,6 +234,10 @@ final class PracticeSessionPreview {
             attempt["feedback"] = sample.explanation
         }
         return attempt
+    }
+
+    private func list(_ key: String, in answer: [String: Any]) -> [String] {
+        (answer[key] as? [String] ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     }
 
     private var sessionHeader: [String: Any] {
@@ -169,14 +251,14 @@ final class PracticeSessionPreview {
         payload["answered_exercises"] = attempts.count
         payload["skipped_exercises"] = skippedCount
         payload["exercises"] = rows
-        payload["bonus_exercise_id"] = rows[bonusPosition]["id"]
+        payload["bonus_exercise_id"] = bonusPosition.flatMap { rows[$0]["id"] }
         if completed != nil { payload["results"] = result }
         return payload
     }
 
     private var earnedXP: Int {
         let isCorrect = rows.map { ($0["attempt"] as? [String: Any])?["is_correct"] as? Bool == true }
-        return isCorrect.count { $0 } + (isCorrect[bonusPosition] ? BonusXP.amount : 0)
+        return isCorrect.count { $0 } + (bonusPosition.map { isCorrect[$0] } == true ? BonusXP.amount : 0)
     }
 
     private var result: [String: Any] {
@@ -186,7 +268,7 @@ final class PracticeSessionPreview {
         let objectiveCount = correct + incorrect
         var ratings: [String: Int] = [:]
         for attempt in attempts {
-            if let rating = (attempt["submitted_answer"] as? [String: String])?["rating"] {
+            if let rating = (attempt["submitted_answer"] as? [String: Any])?["rating"] as? String {
                 ratings[rating, default: 0] += 1
             }
         }

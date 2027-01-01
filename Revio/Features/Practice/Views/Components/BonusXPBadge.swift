@@ -16,10 +16,8 @@ struct BonusXPBadge: View {
                 .scaleEffect(settled ? 1 : 0.4)
                 .rotationEffect(.degrees(settled ? 0 : -25))
 
-            Text("Bonus")
+            Text("Bonus Question")
                 .font(.custom("Sansation-Bold", size: 15, relativeTo: .subheadline))
-                .tracking(0.8)
-                .textCase(.uppercase)
                 .foregroundStyle(RevioDesign.Colors.xpText)
         }
         .accessibilityElement(children: .ignore)

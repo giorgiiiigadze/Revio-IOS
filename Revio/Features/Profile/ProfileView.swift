@@ -10,7 +10,7 @@ struct ProfileView<Account: View>: View {
     @State private var activityPeriod: FilterPeriod = .week
     @State private var completedDates: [Date]?
     @State private var activityLoadFailed = false
-    @State private var xpTotal: Int?
+    @State private var progress: LearnerProgress?
 
     var body: some View {
         GeometryReader { geometry in
@@ -27,8 +27,8 @@ struct ProfileView<Account: View>: View {
                             .padding(.horizontal, 16)
                     }
 
-                    if let xpTotal {
-                        xpSection(total: xpTotal)
+                    if let progress {
+                        levelSection(progress)
                             .padding(.horizontal, 21)
                     }
 
@@ -79,20 +79,19 @@ struct ProfileView<Account: View>: View {
         .toolbarBackgroundVisibility(.hidden, for: .tabBar)
     }
 
-    private func xpSection(total: Int) -> some View {
-        let points = XP.inCurrentBrain(total: total)
-        let remaining = XP.perBrain - points
+    private func levelSection(_ progress: LearnerProgress) -> some View {
+        let level = progress.level
 
         return HStack(spacing: 18) {
-            BrainMeter(fill: Double(points) / Double(XP.perBrain), height: 72)
+            BrainMeter(fill: level.fraction, height: 72)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(total) XP")
+                Text("Level \(level.number)")
                     .font(RevioDesign.Typography.authTitle)
                     .foregroundStyle(RevioDesign.Colors.xpText)
-                Text(remaining == 0 ? "Your brain is full!" : "\(remaining) XP to fill your brain")
+                Text("\(progress.xp_total) XP · \(level.remaining) more to level \(level.number + 1)")
                     .font(.subheadline)
-                    .rollingText(value: remaining)
+                    .rollingText(value: progress.xp_total)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,8 +153,8 @@ struct ProfileView<Account: View>: View {
             activityLoadFailed = true
         }
         // XP is extra here: a failure leaves the last total, or no card.
-        if let total = try? await PracticeService(auth: auth).xpTotal(), !Task.isCancelled {
-            xpTotal = total
+        if let latest = try? await PracticeService(auth: auth).progress(), !Task.isCancelled {
+            progress = latest
         }
     }
 

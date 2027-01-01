@@ -58,6 +58,8 @@ struct Exercise: Decodable, Identifiable {
     let question: String
     let difficulty: String
     let content: ExerciseContent
+    /// False for an instruction such as "Complete the sentence.", which cannot be answered without the sentence.
+    var asksQuestion: Bool { question.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") }
     enum CodingKeys: String, CodingKey { case id, concept_id, exercise_type, question, difficulty, content }
     private struct Choice: Decodable { let options: [ExerciseOption] }
     private struct Blank: Decodable { let sentence: String }

@@ -117,4 +117,40 @@ final class PracticeTests: XCTestCase {
         _ = try await ExerciseService(auth: auth).exercise(id)
     }
 
+    /// Keeps every exercise preview working: each sample must be displayable and accept its right answer.
+    func testEveryExercisePreviewAcceptsItsCorrectAnswer() async throws {
+        for kind in PracticeSessionPreview.Kind.allCases {
+            let sample = PracticeSessionPreview(only: kind)
+            let model = PracticeSessionModel(auth: sample.makeAuth(), launch: .practice(.concept(sample.conceptID)))
+            await model.load()
+            XCTAssertEqual(model.exercises.count, 1, "\(kind)")
+            XCTAssertFalse(model.isBonus)
+            switch kind {
+            case .multipleChoice: model.answer = "b"
+            case .selectAll: model.listAnswer = ["d", "a", "c"]
+            case .typedBlank: model.answer = "Chloroplast"
+            case .wordPieces: model.listAnswer = ["chlo", "ro", "phyll"]
+            case .multiBlank: model.listAnswer = ["Carbon dioxide", "water"]
+            case .matching: model.listAnswer = ["r2", "r3", "r1"]
+            case .ordering: model.listAnswer = ["b", "c", "a"]
+            case .activeRecall: model.answer = "Glucose and oxygen"
+            case .flashcard: await model.reveal()
+            }
+            await model.submit(rating: kind == .flashcard ? .good : nil)
+            XCTAssertEqual(model.feedback?.is_correct, kind == .flashcard ? nil : true, "\(kind)")
+            model.continueAfterFeedback()
+            await model.finish()
+            XCTAssertTrue(model.isCompleted, "\(kind)")
+        }
+    }
+
+    func testOnlyARealQuestionCanReplaceTheSentence() throws {
+        func exercise(_ question: String) throws -> Exercise {
+            let json: [String: Any] = ["id": UUID().uuidString, "concept_id": UUID().uuidString, "exercise_type": "fill_in_blank",
+                                       "question": question, "difficulty": "easy", "content": ["sentence": "A {{blank}} B"]]
+            return try JSONDecoder().decode(Exercise.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertTrue(try exercise("What captures light? ").asksQuestion)
+        XCTAssertFalse(try exercise("Complete the sentence.").asksQuestion)
+    }
 }

@@ -50,8 +50,8 @@ struct Toast: Identifiable, Equatable {
               title: "More exercises are ready")
     }
 
-    static var brainFilled: Toast {
-        Toast(topic: .brain, kind: .success, icon: .brain, title: "Brain filled")
+    static func levelReached(_ level: Int) -> Toast {
+        Toast(topic: .brain, kind: .success, icon: .brain, title: "You reached level \(level)!")
     }
 
     static var conceptDeleted: Toast {

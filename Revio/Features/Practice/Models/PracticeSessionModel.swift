@@ -82,6 +82,11 @@ final class PracticeSessionModel {
     var isSingleExercise: Bool { session?.scope_type == "exercise" }
     var isBonus: Bool { current != nil && current?.id == bonusExerciseID }
     private var bonusExerciseID: UUID? { session?.bonusExerciseID }
+    /// Everything the current bonus answer earned, so it matches how far the XP count moves. Nil if it earned nothing.
+    var bonusAnswerXP: Int? {
+        guard isBonus, bonusEarned else { return nil }
+        return XP.earned(correctAnswers: 1, sessionType: session?.session_type) + BonusXP.amount
+    }
     private var bonusEarned: Bool {
         session?.exercises.first { $0.id == bonusExerciseID }.map(Self.earnsXP) ?? false
     }

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ExerciseHomeHeader: ToolbarContent {
     let auth: AuthService?
-    let xpTotal: Int?
+    let level: XPLevel?
     let hasStudiedToday: Bool
 
     var body: some ToolbarContent {
@@ -11,9 +11,9 @@ struct ExerciseHomeHeader: ToolbarContent {
         }
         .sharedBackgroundVisibility(.hidden)
 
-        if let xpTotal {
+        if let level {
             ToolbarItem(placement: .principal) {
-                XPCount(count: xpTotal)
+                LevelCount(level: level)
             }
             .sharedBackgroundVisibility(.hidden)
         }

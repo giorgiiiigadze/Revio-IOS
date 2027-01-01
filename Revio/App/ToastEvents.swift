@@ -26,10 +26,10 @@ struct ToastEvents: ViewModifier {
             .onChange(of: isLearnVisible) { _, isVisible in
                 if isVisible { toasts.dismiss(.notes) }
             }
-            .onChange(of: homeModel.xpTotal) { old, new in
-                // The first total to load is not a gain.
-                guard let old, let new, XP.filledBrains(total: new) > XP.filledBrains(total: old) else { return }
-                toasts.show(.brainFilled)
+            .onChange(of: homeModel.level) { old, new in
+                // The first level to load is not a gain.
+                guard let old, let new, new.number > old.number else { return }
+                toasts.show(.levelReached(new.number))
             }
             .onChange(of: homeModel.newlyDue) { _, concepts in
                 if let toast = Toast.reviewsDue(concepts) { toasts.show(toast) }

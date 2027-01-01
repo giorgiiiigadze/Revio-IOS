@@ -6,6 +6,8 @@ struct WordPiecesExerciseView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
 
+    /// Replaces the sentence, so its blank does not compete with the answer line. Nil if there is no real question.
+    var question: String? = nil
     let sentence: String
     let pieces: [String]
     /// Empty when the pieces form one word, a space when they form a phrase.
@@ -19,9 +21,22 @@ struct WordPiecesExerciseView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RevioDesign.Spacing.large) {
-            BlankSentenceText(sentence: sentence)
+            title
+                // As far from its answer as every other title.
+                .padding(.bottom, RevioDesign.Spacing.section - RevioDesign.Spacing.large)
             answerLine
             pieceBank
+        }
+    }
+
+    @ViewBuilder private var title: some View {
+        if let question {
+            Text(question)
+                .font(RevioDesign.Typography.authTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            BlankSentenceText(sentence: sentence)
         }
     }
 
@@ -134,7 +149,8 @@ private struct WordPiecesCheckPreview: View {
 
     var body: some View {
         VStack(spacing: RevioDesign.Spacing.section) {
-            WordPiecesExerciseView(sentence: "The green pigment that captures light is {{blank}}.",
+            WordPiecesExerciseView(question: "What is the green pigment that captures light?",
+                                   sentence: "The green pigment that captures light is {{blank}}.",
                                    pieces: ["phyll", "gen", "chlo", "plast", "ro"], separator: "",
                                    answer: $answer, isCorrect: isCorrect)
                 .disabled(isCorrect != nil)

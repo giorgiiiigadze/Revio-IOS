@@ -168,7 +168,7 @@ struct ToastHost: ViewModifier {
 #if DEBUG
 #Preview("1 Concepts ready") { ToastPreview(.conceptsReady(8)) }
 #Preview("2 More exercises") { ToastPreview(.exercisesReady) }
-#Preview("3 Brain filled") { ToastPreview(.brainFilled) }
+#Preview("3 Level reached") { ToastPreview(.levelReached(3)) }
 #Preview("4 Concept deleted") { ToastPreview(.conceptDeleted) }
 #Preview("5 Review due") { ToastPreview(.reviewsDue(Array(previewDueConcepts.prefix(1)))!) }
 #Preview("6 Several reviews due") { ToastPreview(.reviewsDue(previewDueConcepts)!) }
@@ -250,7 +250,7 @@ private struct ToastPreviewContent: View {
 
 private struct ToastGallery: View {
     private let toasts: [Toast] = [
-        .conceptsReady(8), .exercisesReady, .brainFilled, .conceptDeleted,
+        .conceptsReady(8), .exercisesReady, .levelReached(3), .conceptDeleted,
         .reviewsDue(Array(previewDueConcepts.prefix(1)))!, .reviewsDue(previewDueConcepts)!,
         .offline, .refreshFailed("Couldn’t update reviews"), .notesFailed
     ]

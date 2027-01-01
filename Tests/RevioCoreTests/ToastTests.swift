@@ -9,7 +9,7 @@ final class ToastTests: XCTestCase {
     func testPassingToastsGoAheadOfAProblemThatStays() {
         let center = ToastCenter()
         center.show(.offline)
-        center.show(.brainFilled)
+        center.show(.levelReached(3))
         center.show(.conceptDeleted)
         XCTAssertEqual(center.current?.topic, .brain)
         center.dismiss(center.current!.id)

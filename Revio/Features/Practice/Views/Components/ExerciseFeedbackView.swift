@@ -12,6 +12,10 @@ struct ExerciseFeedbackView: View {
     let attempt: ExerciseAttempt
     /// The answer is still being saved after Continue was tapped.
     var isContinuing = false
+    /// What a correct bonus answer earned in total. Nil for every other answer.
+    var bonusXP: Int?
+    var bonusCoinHasLeft = false
+    var bonusCoinLeft: (CGRect) -> Void = { _ in }
     var explain: () -> Void = {}
     let continueExercise: () -> Void
 
@@ -31,7 +35,15 @@ struct ExerciseFeedbackView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FeedbackPanel.spacing) {
-            FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
+            HStack(spacing: 8) {
+                FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
+                if let bonusXP {
+                    Spacer(minLength: 0)
+                    // Taller than the header, but must not make the panel taller.
+                    BonusXPReward(amount: bonusXP, coinHasLeft: bonusCoinHasLeft, coinLeft: bonusCoinLeft)
+                        .padding(.vertical, -4)
+                }
+            }
 
             HStack(spacing: 6) {
                 if isPositive {
@@ -250,6 +262,18 @@ private struct FeedbackAnimationPreview: View {
 
 #Preview("Correct Answer — Light", traits: .sizeThatFitsLayout) {
     ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), continueExercise: {})
+        .frame(width: 390)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Bonus Answer", traits: .sizeThatFitsLayout) {
+    ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), bonusXP: 3, continueExercise: {})
+        .frame(width: 390)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Bonus Answer — Light", traits: .sizeThatFitsLayout) {
+    ExerciseFeedbackView(attempt: sampleAttempt(isCorrect: true), bonusXP: 3, continueExercise: {})
         .frame(width: 390)
         .preferredColorScheme(.light)
 }

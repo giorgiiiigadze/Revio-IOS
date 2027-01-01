@@ -11,8 +11,13 @@ final class XPTests: XCTestCase {
         XCTAssertEqual(XP.earned(correctAnswers: 3, sessionType: "recall"), 6)
     }
 
-    func testABrainStaysFullUntilTheNextPoint() {
-        XCTAssertEqual([0, 1, 9, 10, 11, 20, 21].map(XP.inCurrentBrain(total:)), [0, 1, 9, 10, 1, 10, 1])
+    /// The same table the backend follows.
+    func testLevelsMatchTheBackend() {
+        let rows = [(0, 1, 0, 10), (9, 1, 9, 10), (10, 2, 0, 15), (24, 2, 14, 15), (25, 3, 0, 20), (45, 4, 0, 25),
+                    (70, 5, 0, 30), (944, 18, 94, 95), (945, 19, 0, 100), (1045, 20, 0, 100), (1150, 21, 5, 100)]
+        for (total, number, into, cost) in rows {
+            XCTAssertEqual(XPLevel(total: total), XPLevel(number: number, xp_into_level: into, level_cost: cost), "\(total)")
+        }
     }
 
     func testTotalComesFromTheServerAndSurvivesAFailedUpdate() async throws {
@@ -32,6 +37,7 @@ final class XPTests: XCTestCase {
         }
         await model.refreshAll()
         XCTAssertEqual(model.xpTotal, 12)
+        XCTAssertEqual(model.level, XPLevel(number: 2, xp_into_level: 2, level_cost: 15))
         failing = true
         await model.refreshAll()
         XCTAssertEqual(model.xpTotal, 12); XCTAssertNil(model.error)
@@ -52,8 +58,13 @@ final class XPTests: XCTestCase {
         XCTAssertEqual(model.xpEarned, 1)
         model.continueAfterFeedback()
         XCTAssertTrue(model.isBonus)
+        XCTAssertNil(model.bonusAnswerXP)
         model.listAnswer = secondAnswer
+        let before = model.xpEarned
         await model.submit()
+        // The coin shows exactly what the count gained.
+        let gained = model.xpEarned - before
+        XCTAssertEqual(model.bonusAnswerXP, gained == 0 ? nil : gained)
         model.continueAfterFeedback()
         XCTAssertFalse(model.isBonus)
         await model.skip()
@@ -74,5 +85,19 @@ final class XPTests: XCTestCase {
     func testWrongBonusAnswerAddsNothing() async throws {
         let (model, total) = try await practice(secondAnswer: ["chlo", "ro", "plast"])
         XCTAssertEqual(model.xpEarned, 1); XCTAssertEqual(total, 1)
+    }
+
+    func testReadsTheLevelAndWorksWithoutOne() async throws {
+        func progress(_ json: String) async throws -> LearnerProgress {
+            try await PracticeService(auth: AuthService { _, _, _ in Data(json.utf8) }).progress()
+        }
+        let level = try await progress(#"{"xp_total":27,"level":{"number":3,"xp_into_level":2,"level_cost":20}}"#).level
+        XCTAssertEqual(level, XPLevel(number: 3, xp_into_level: 2, level_cost: 20))
+        XCTAssertEqual(level.remaining, 18)
+        XCTAssertEqual(level.fraction, 0.1)
+        // Older servers only send the total.
+        let older = try await progress(#"{"xp_total":27}"#)
+        XCTAssertEqual(older.xp_total, 27)
+        XCTAssertEqual(older.level, level)
     }
 }

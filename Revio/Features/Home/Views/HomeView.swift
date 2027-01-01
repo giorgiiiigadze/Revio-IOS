@@ -54,7 +54,7 @@ struct HomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(blockingFailure == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar(blockingFailure == nil ? .automatic : .hidden, for: .tabBar)
-        .toolbar { ExerciseHomeHeader(auth: model.auth, xpTotal: model.xpTotal, hasStudiedToday: model.hasStudiedToday) }
+        .toolbar { ExerciseHomeHeader(auth: model.auth, level: model.level, hasStudiedToday: model.hasStudiedToday) }
         .onChange(of: presentedSection != nil) { _, isCovered in toasts?.isCovered = isCovered }
         .fullScreenCover(item: $presentedSection) { presented in
             SectionPageView(model: model, section: presented.section, palette: presented.palette)

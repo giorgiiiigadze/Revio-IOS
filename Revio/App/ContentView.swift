@@ -56,6 +56,9 @@ struct ContentView: View {
                         ) {
                             Form {
                                 Section("Account") { Text(user.email).textSelection(.enabled) }
+                                Section("Progress") {
+                                    NavigationLink("Progress and levels") { LevelProgressView(auth: service) }
+                                }
                                 Section("Session") {
                                     Button("Check session") { perform { self.user = try await api().me(); message = "Authenticated profile request succeeded." } }
                                     Button("Refresh token") { perform { try await api().refresh(); self.user = try await api().me(); message = "Token refresh succeeded." } }

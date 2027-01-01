@@ -11,6 +11,9 @@ struct ExerciseAnswerBox: ViewModifier {
     var fill: Color?
     /// Turns true when the answer in this box is graded as right.
     var isRight = false
+    /// Turns true when the answer in this box is graded as wrong and should react to it.
+    var isWrong = false
+    var reaction = AnswerReaction.Style.box
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius)
@@ -26,7 +29,7 @@ struct ExerciseAnswerBox: ViewModifier {
                 shape.strokeBorder(border ?? Self.neutralBorder(for: colorScheme), lineWidth: 2)
             }
             .contentShape(shape)
-            .modifier(AnswerReaction(isCorrect: isRight ? true : nil, style: .box, cornerRadius: Self.cornerRadius))
+            .modifier(AnswerReaction(isCorrect: isRight ? true : isWrong ? false : nil, style: reaction, cornerRadius: Self.cornerRadius))
     }
 
     static func neutralBorder(for colorScheme: ColorScheme) -> Color {

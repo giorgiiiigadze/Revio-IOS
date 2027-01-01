@@ -32,6 +32,7 @@ final class ExerciseHomeModel {
     private(set) var sessionProgress: [UUID: CoverSessionProgress] = [:]
     /// Nil until it first loads. A failed update keeps the last total and never blocks Home.
     private(set) var xpTotal: Int?
+    private(set) var level: XPLevel?
     /// Lights the flame in the header. A failed update keeps the last value.
     private(set) var hasStudiedToday = false
     private(set) var loading = false
@@ -85,6 +86,7 @@ final class ExerciseHomeModel {
         catalogError = failure
         self.upcomingReviews = upcomingReviews
         self.xpTotal = xpTotal
+        level = xpTotal.map { XPLevel(total: $0) }
         self.hasStudiedToday = hasStudiedToday
     }
     #endif
@@ -296,9 +298,10 @@ final class ExerciseHomeModel {
         guard xpInvalidated else { return }
         xpInvalidated = false
         do {
-            let total = try await PracticeService(auth: auth).xpTotal()
+            let progress = try await PracticeService(auth: auth).progress()
             guard auth.hasSession else { return }
-            xpTotal = total
+            xpTotal = progress.xp_total
+            level = progress.level
         } catch {
             xpInvalidated = true
         }

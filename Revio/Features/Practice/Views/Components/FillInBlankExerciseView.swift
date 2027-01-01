@@ -17,7 +17,7 @@ struct FillInBlankExerciseView: View {
     var keepsKeyboard: () -> Bool = { true }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.section) {
             BlankSentenceText(sentence: sentence)
 
             TextField(
@@ -58,7 +58,7 @@ struct FillInBlankExerciseView: View {
     }
 }
 
-/// The sentence with a line where the missing word goes.
+/// The sentence with a line where the missing word goes. It is the title of its exercise.
 struct BlankSentenceText: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -71,9 +71,10 @@ struct BlankSentenceText: View {
             .foregroundStyle(.clear)
             .underline(color: ExerciseAnswerBox.neutralText(for: colorScheme))
         Text("\(Text(parts[0]))\(blank)\(Text(parts.dropFirst().joined()))")
-            .font(RevioDesign.Typography.authPrompt)
+            .font(RevioDesign.Typography.authTitle)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(sentence.replacingOccurrences(of: "{{blank}}", with: "blank"))
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

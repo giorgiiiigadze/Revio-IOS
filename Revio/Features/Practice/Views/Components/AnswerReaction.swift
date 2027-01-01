@@ -7,6 +7,8 @@ struct AnswerReaction: ViewModifier {
         case tile
         /// A box as wide as the page, which jumps less.
         case box
+        /// An answer choice: as wide as a box, but it jumps and sparkles like a tile. A wrong one only shakes a little.
+        case choice
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -54,7 +56,7 @@ struct AnswerReactionFrame<Answer: View>: View {
         answer
             .background {
                 // Boxes are see-through, so this keeps the empty place from showing through them.
-                if isMoving, style == .box {
+                if isMoving, style != .tile {
                     RoundedRectangle(cornerRadius: cornerRadius).fill(RevioDesign.Colors.exerciseSessionBackground)
                 }
             }
@@ -92,7 +94,7 @@ struct AnswerReactionFrame<Answer: View>: View {
     private var shineColor: Color {
         switch (style, colorScheme) {
         case (.tile, .dark): Color(white: 0.37)
-        case (.box, .dark): .white.opacity(0.24)
+        case (_, .dark): .white.opacity(0.24)
         // White would not show on the light answers.
         default: RevioDesign.Colors.correctAnswer.opacity(0.25)
         }
@@ -117,9 +119,23 @@ nonisolated struct AnswerPose {
         switch (isCorrect, style) {
         case (true?, .tile): tile.value(time: time)
         case (true?, .box): box.value(time: time)
+        case (true?, .choice): choice(time)
+        case (false?, .choice): gentleShake.value(time: time)
         case (false?, _): shake.value(time: time)
         case (nil, _): Self()
         }
+    }
+
+    /// The tile's jump, lower so that it only just reaches the choice above.
+    private static func choice(_ time: Double) -> Self {
+        var pose = tile.value(time: time)
+        pose.lift *= 0.6
+        pose.grow *= 0.6
+        pose.widen *= 1.4
+        // Larger than on a tile, to suit the larger box.
+        pose.lowerStar *= 1.3
+        pose.upperStar *= 1.3
+        return pose
     }
 
     /// Squash, spring up, hang under the shine, drop, and one small second bounce.
@@ -207,6 +223,16 @@ nonisolated struct AnswerPose {
         KeyframeTrack(\.shine) {
             LinearKeyframe(0, duration: 0.12)
             LinearKeyframe(1.35, duration: 0.45)
+        }
+    }
+
+    /// A small shake from side to side that stays on the ground.
+    private static let gentleShake = KeyframeTimeline(initialValue: Self()) {
+        KeyframeTrack(\.shift) {
+            CubicKeyframe(-5, duration: 0.06)
+            CubicKeyframe(4, duration: 0.08)
+            CubicKeyframe(-2.5, duration: 0.08)
+            CubicKeyframe(0, duration: 0.08)
         }
     }
 

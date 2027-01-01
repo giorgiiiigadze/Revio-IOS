@@ -41,6 +41,29 @@ struct BrainMeter: View {
     }
 }
 
+/// The level, with a brain that fills up on the way to the next one.
+struct LevelCount: View {
+    let level: XPLevel
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            BrainMeter(fill: level.fraction, height: 28)
+
+            Text("Lv \(level.number)")
+                .font(.system(size: 17, weight: .bold).monospacedDigit())
+                .foregroundStyle(RevioDesign.Colors.xpText)
+                .contentTransition(.numericText(value: Double(level.number)))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: level.number)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Level \(level.number)")
+        .accessibilityValue("\(level.xp_into_level) of \(level.level_cost) XP")
+    }
+}
+
 /// The brain with an amount of XP beside it.
 struct XPCount: View {
     let count: Int
@@ -88,7 +111,8 @@ private struct BrainPreview: View {
 
     var body: some View {
         VStack(spacing: 32) {
-            BrainMeter(fill: Double(XP.inCurrentBrain(total: total)) / Double(XP.perBrain), height: 150)
+            BrainMeter(fill: XPLevel(total: total).fraction, height: 150)
+            LevelCount(level: XPLevel(total: total))
             XPCount(count: total)
             Button("Earn XP") { total += 1 }
         }

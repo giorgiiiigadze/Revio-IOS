@@ -29,9 +29,13 @@ struct MultipleChoiceExerciseView: View {
         } label: {
             Text(option.text)
                 .foregroundStyle(highlighted ? .primary : ExerciseAnswerBox.neutralText(for: colorScheme))
-                .modifier(ExerciseAnswerBox(border: highlighted ? border : nil, fill: highlighted ? fill : nil))
+                .modifier(ExerciseAnswerBox(border: highlighted ? border : nil, fill: highlighted ? fill : nil,
+                                            isRight: selected && correct, isWrong: incorrectSelection,
+                                            reaction: .choice))
         }
         .buttonStyle(RevioPlainButtonStyle())
+        // Jumps in front of the choice above it.
+        .zIndex(selected ? 1 : 0)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(correct ? "Correct option" : incorrectSelection ? "Your incorrect selection" : "")
     }
