@@ -52,7 +52,7 @@ struct SectionPageView: View {
             }
             .scrollIndicators(.hidden)
             // Taller than the Library's so it shows above the card.
-            .overlay { BottomGlow(color: palette.dark, height: 360) }
+            .overlay { BottomGlow(color: palette.glow, height: 360) }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let shownConcept {
                     card(for: shownConcept)
@@ -97,11 +97,6 @@ struct SectionPageView: View {
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
         }
-
-        ToolbarItem(placement: .topBarTrailing) {
-            SectionProgressRev(completed: section.completedCount, total: section.concepts.count, color: palette.base)
-        }
-        .sharedBackgroundVisibility(.hidden)
     }
 
     private func launch(_ action: ConceptAction, concept: HomeConcept) -> SessionLaunch {

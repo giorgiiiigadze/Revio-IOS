@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A raised disc that opens one level on the section page.
-/// When selected, Rev flips out and rests about one face width above the disc,
+/// When selected, Rev hops out and rests about one face width above the disc,
 /// so leave room there: Rev does not take up layout space.
 struct SectionLevelButton: View {
     enum Status {
@@ -21,6 +21,8 @@ struct SectionLevelButton: View {
     let title: String
     let status: Status
     var palette: RevioBadgePalette = .blue
+    /// Uses the review gradient in place of the palette.
+    var isDue = false
     var isSelected = false
     var faceWidth: CGFloat = 80
     let action: () -> Void
@@ -29,12 +31,13 @@ struct SectionLevelButton: View {
         Button(action: action) {
             if status == .completed {
                 LevelCheckmark()
-                    .fill(.white)
+                    // White fades into the review gradient.
+                    .fill(isDue ? .black : .white)
                     .frame(width: faceWidth * 0.22, height: faceWidth * 0.105)
             }
         }
         .buttonStyle(SectionLevelButtonStyle(
-            colors: status == .upcoming && !isSelected ? .upcoming : .colored(palette),
+            colors: isDue ? .review : status == .upcoming && !isSelected ? .upcoming : .colored(palette),
             isSelected: isSelected,
             faceWidth: faceWidth
         ))
@@ -44,27 +47,45 @@ struct SectionLevelButton: View {
     }
 }
 
-/// Flat colors for each surface; the disc's depth comes from their contrast.
+/// Colors for each surface, from left to right; the disc's depth comes from their contrast.
 private struct SectionLevelColors {
-    let face: Color
-    let segment: Color
-    let front: Color
-    let side: Color
+    let face: [Color]
+    let segment: [Color]
+    let front: [Color]
+    let side: [Color]
+    let halo: Color
 
     static let upcoming = Self(
-        face: Color(white: 0.62),
-        segment: Color(white: 0.74),
-        front: Color(white: 0.46),
-        side: Color(white: 0.36)
+        face: [Color(white: 0.62)],
+        segment: [Color(white: 0.74)],
+        front: [Color(white: 0.46)],
+        side: [Color(white: 0.36)],
+        halo: Color(white: 0.46)
     )
+
+    static let review: Self = {
+        let colors = RevioDesign.Colors.premiumReviewPalette
+        return Self(
+            face: colors.map { $0.mix(with: .white, by: 0.3) },
+            segment: colors.map { $0.mix(with: .white, by: 0.65) },
+            front: colors,
+            side: colors.map { $0.mix(with: .black, by: 0.3) },
+            halo: colors[1]
+        )
+    }()
 
     static func colored(_ palette: RevioBadgePalette) -> Self {
         Self(
-            face: palette.base.mix(with: .white, by: 0.4),
-            segment: palette.base.mix(with: .white, by: 0.68),
-            front: palette.base,
-            side: palette.base.mix(with: palette.dark, by: 0.4)
+            face: [palette.base.mix(with: .white, by: 0.4)],
+            segment: [palette.base.mix(with: .white, by: 0.68)],
+            front: [palette.base],
+            side: [palette.base.mix(with: palette.dark, by: 0.4)],
+            halo: palette.base
         )
+    }
+
+    static func fill(_ colors: [Color]) -> LinearGradient {
+        LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing)
     }
 }
 
@@ -88,23 +109,23 @@ private struct SectionLevelButtonStyle: ButtonStyle {
 
         ZStack {
             if isSelected {
-                SectionLevelHalo(color: colors.front, lineWidth: haloLine)
+                SectionLevelHalo(color: colors.halo, lineWidth: haloLine)
                     .transition(.opacity)
             }
 
             ZStack {
                 Ellipse()
-                    .fill(colors.side)
+                    .fill(SectionLevelColors.fill(colors.side))
                 DiscFrontFacet()
-                    .fill(colors.front)
+                    .fill(SectionLevelColors.fill(colors.front))
             }
             .frame(width: baseWidth, height: baseHeight)
 
             ZStack {
                 Ellipse()
-                    .fill(colors.face)
+                    .fill(SectionLevelColors.fill(colors.face))
                 SplitRing()
-                    .fill(colors.segment)
+                    .fill(SectionLevelColors.fill(colors.segment))
                     .frame(width: faceWidth * 0.81, height: faceWidth * 0.81 * tilt)
                 configuration.label
                 SectionLevelSpotlight(isOn: isSelected, faceWidth: faceWidth, tilt: tilt)
@@ -237,6 +258,17 @@ private struct LevelCheckmark: Shape {
                 selection = index
             }
         }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(RevioDesign.Colors.tabPageBackground)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Section Level Button — Due") {
+    VStack(spacing: 120) {
+        SectionLevelButton(title: "Selected", status: .available, isDue: true, isSelected: true, faceWidth: 160) {}
+        SectionLevelButton(title: "Completed", status: .completed, isDue: true, faceWidth: 160) {}
+        SectionLevelButton(title: "Started", status: .available, isDue: true, faceWidth: 160) {}
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)

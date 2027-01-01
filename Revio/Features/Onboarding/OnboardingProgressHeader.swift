@@ -1,15 +1,11 @@
 import SwiftUI
 
 struct OnboardingProgressHeader: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let progress: Double
     var fillDelay: Double = 0
     var onBack: (() -> Void)? = nil
-
-    private var isDark: Bool { colorScheme == .dark }
-    private let accent = Color(red: 0, green: 57.0 / 255, blue: 1)
 
     var body: some View {
         HStack(spacing: RevioDesign.Spacing.small) {
@@ -24,8 +20,6 @@ struct OnboardingProgressHeader: View {
 
             ExerciseProgressTrack(
                 progress: progress,
-                fillColor: isDark ? RevioDesign.Colors.brandEdge : accent,
-                fillEdgeColor: isDark ? accent : RevioDesign.Colors.brandEdge,
                 barHeight: 6,
                 showsEdge: false
             )

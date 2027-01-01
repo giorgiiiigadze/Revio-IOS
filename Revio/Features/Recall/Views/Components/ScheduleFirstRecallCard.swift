@@ -9,7 +9,7 @@ struct ScheduleFirstRecallCard: View {
     private let illustrationOverhang: CGFloat = 20
     private let illustrationSpacing: CGFloat = 8
 
-    private let backgroundColor = Color("BlueDark")
+    private let backgroundColor = RevioDesign.Colors.brand
     private let subtitleColor = Color(red: 197.0 / 255, green: 203.0 / 255, blue: 222.0 / 255)
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

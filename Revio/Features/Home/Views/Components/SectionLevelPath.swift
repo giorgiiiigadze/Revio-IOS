@@ -46,6 +46,7 @@ struct SectionLevelPath: View {
                 title: isDue ? "\(concept.title), due for review" : concept.title,
                 status: status(of: concept),
                 palette: palette,
+                isDue: isDue,
                 isSelected: isSelected,
                 faceWidth: faceWidth
             ) {
@@ -64,7 +65,7 @@ struct SectionLevelPath: View {
                         Text("Due for review")
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.base)
+                    .foregroundStyle(palette.text)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

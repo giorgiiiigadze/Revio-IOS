@@ -35,6 +35,8 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
     var edge = RevioDesign.Colors.actionEdge
     var foreground = RevioDesign.Colors.onAction
     var premium = false
+    /// Replaces the face with these colors, and the edge with darker versions of them.
+    var gradient: [Color]?
     var disabledFace = RevioDesign.Colors.surface
     var disabledForeground = RevioDesign.Colors.textSecondary
 
@@ -52,7 +54,7 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
             .background(
                 isEnabled
-                    ? AnyShapeStyle(face)
+                    ? fill(face)
                     : AnyShapeStyle(disabledFace),
                 in: Capsule()
             )
@@ -68,12 +70,21 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
             .background {
                 if isEnabled {
                     Capsule()
-                        .fill(edge)
+                        .fill(fill(edge, darkenedBy: 0.35))
                         .offset(y: depth)
                 }
             }
             .padding(.bottom, depth)
             .contentShape(Rectangle())
+    }
+
+    private func fill(_ color: Color, darkenedBy amount: Double = 0) -> AnyShapeStyle {
+        guard let gradient else { return AnyShapeStyle(color) }
+        return AnyShapeStyle(LinearGradient(
+            colors: gradient.map { $0.mix(with: .black, by: amount) },
+            startPoint: .leading,
+            endPoint: .trailing
+        ))
     }
 }
 

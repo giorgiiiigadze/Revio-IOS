@@ -13,14 +13,15 @@ struct SectionLevelCard<Session: View>: View {
             VStack(spacing: 6) {
                 Text(concept.title)
                     .rollingText(value: concept.title)
-                    .font(RevioDesign.Typography.pageTitle)
+                    .font(.custom("Sansation-Bold", size: 22, relativeTo: .title3))
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
 
                 Text(message)
                     .rollingText(value: message)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(RevioDesign.Typography.conceptCardAction)
+                    .foregroundStyle(.primary)
+                    .accessibilityLabel(progressDescription)
             }
             .multilineTextAlignment(.center)
 
@@ -31,8 +32,9 @@ struct SectionLevelCard<Session: View>: View {
                 font: RevioDesign.Typography.conceptCardAction,
                 face: palette.base,
                 edge: palette.dark,
-                foreground: .white,
-                premium: action == .review
+                foreground: action == .review ? .black : .white,
+                premium: action == .review,
+                gradient: action == .review ? RevioDesign.Colors.premiumReviewPalette : nil
             ))
         }
         .padding(14)
@@ -50,9 +52,29 @@ struct SectionLevelCard<Session: View>: View {
         }
     }
 
+    /// What is left to do, or the reason to come back.
     private var message: LocalizedStringKey {
+        let total = concept.exercises.count
+        switch action {
+        case let .resume(_, remaining):
+            return remaining == 0 ? "Ready to finish!" : remainingMessage(remaining)
+        case .review:
+            return "Time to refresh this one"
+        case .practiceAgain:
+            return "That’s a wrap!"
+        case .start:
+            if concept.completedCount > 0 { return remainingMessage(total - concept.completedCount) }
+            return total == 1 ? "Just 1 exercise!" : "\(total) exercises to explore"
+        }
+    }
+
+    private func remainingMessage(_ count: Int) -> LocalizedStringKey {
+        count == 1 ? "Just 1 more to go!" : "\(count) more to go!"
+    }
+
+    private var progressDescription: LocalizedStringKey {
         if case let .resume(_, remaining) = action {
-            return remaining == 0 ? "Ready to finish" : remaining == 1 ? "1 exercise left" : "\(remaining) exercises left"
+            return remaining == 1 ? "1 exercise left" : "\(remaining) exercises left"
         }
         let total = concept.exercises.count
         return total == 1 ? "\(concept.completedCount) of 1 exercise done" : "\(concept.completedCount) of \(total) exercises done"

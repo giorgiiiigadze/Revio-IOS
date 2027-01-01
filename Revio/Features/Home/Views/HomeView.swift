@@ -127,7 +127,7 @@ struct HomeView: View {
     }
 
     private func bottomGlow(palette: RevioBadgePalette, isDue: Bool) -> some View {
-        let colors = isDue ? RevioDesign.Colors.premiumReviewPalette : [palette.dark, palette.dark]
+        let colors = isDue ? RevioDesign.Colors.premiumReviewPalette : [palette.glow, palette.glow]
         let opacity = isDue ? 0.10 : 0.14
         let glowID = isDue ? "review" : palette.rawValue
 

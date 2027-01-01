@@ -18,9 +18,9 @@ struct HomeConceptCard<Details: View, Session: View>: View {
             NavigationLink(destination: details) {
                 VStack(spacing: 20) {
                     if isDue {
-                        dueBadge
+                        dueBadge(color: palette.base)
                     } else if concept.isCompleted {
-                        completedBadge(color: palette.base)
+                        completedBadge(color: palette.text)
                     } else {
                         ExerciseSubjectBadge(subject: concept.subjectTitle)
                             .foregroundStyle(.secondary)
@@ -75,20 +75,10 @@ struct HomeConceptCard<Details: View, Session: View>: View {
     }
 
     // Status badges take the subject badge's place; the section banner already names the subject.
-    private var dueBadge: some View {
+    private func dueBadge(color: Color) -> some View {
         statusBadge("Due for review", systemImage: "clock.fill")
             .foregroundStyle(.white)
-            .background(
-                LinearGradient(
-                    colors: [
-                        Color(red: 192 / 255, green: 142 / 255, blue: 245 / 255),
-                        Color(red: 241 / 255, green: 160 / 255, blue: 182 / 255)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                ),
-                in: Capsule()
-            )
+            .background(color, in: Capsule())
     }
 
     /// Outlined, so a due review stands out more.
@@ -144,7 +134,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
 
 #Preview("Concept Card — Completed") {
     HomeConceptCardPreview(title: "Pooling Layers")
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
 }
 
 private struct HomeConceptCardPreview: View {

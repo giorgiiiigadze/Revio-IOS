@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The light that opens in a selected level's disc, with Rev flipping out of it.
+/// The light that opens in a selected level's disc, with Rev hopping out of it.
 /// Center it on the disc's face; Rev rests about one face width above
-/// and reaches about one and a half at the top of the flip.
+/// and reaches about one and a half at the top of the hop.
 struct SectionLevelSpotlight: View {
     let isOn: Bool
     let faceWidth: CGFloat
@@ -12,7 +12,7 @@ struct SectionLevelSpotlight: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isLit = false
     @State private var isRevOut = false
-    @State private var flipCount = 0
+    @State private var hopCount = 0
 
     var body: some View {
         let lightWidth = faceWidth * 0.81
@@ -32,13 +32,12 @@ struct SectionLevelSpotlight: View {
                     .transition(.scale(scale: 0, anchor: .bottom).combined(with: .opacity))
             }
 
-            KeyframeAnimator(initialValue: RevFlip(), trigger: flipCount) { flip in
+            KeyframeAnimator(initialValue: RevHop(), trigger: hopCount) { hop in
                 ZStack {
                     if isRevOut {
                         RevIdleMascot(size: revSize)
-                            .rotationEffect(.degrees(flip.turn))
-                            .scaleEffect(x: 1 + 0.1 * flip.squash, y: 1 - 0.14 * flip.squash, anchor: .bottom)
-                            .offset(y: -revHeight - faceWidth * flip.lift)
+                            .scaleEffect(x: 1 + 0.1 * hop.squash, y: 1 - 0.14 * hop.squash, anchor: .bottom)
+                            .offset(y: -revHeight - faceWidth * hop.lift)
                             // Start with Rev's top just below the opening's front rim.
                             .transition(.offset(y: revHeight + (revSize + lightHeight) / 2))
                     }
@@ -49,10 +48,6 @@ struct SectionLevelSpotlight: View {
                     LinearKeyframe(0, duration: 0.18)
                     LinearKeyframe(0.55, duration: 0.36, timingCurve: .easeOut)
                     LinearKeyframe(0, duration: 0.3, timingCurve: .easeIn)
-                }
-                KeyframeTrack(\.turn) {
-                    LinearKeyframe(0, duration: 0.26)
-                    LinearKeyframe(360, duration: 0.54, timingCurve: .easeInOut)
                 }
                 KeyframeTrack(\.squash) {
                     LinearKeyframe(0, duration: 0.14)
@@ -96,15 +91,14 @@ struct SectionLevelSpotlight: View {
         withAnimation(isOn ? .easeOut(duration: 0.3).delay(0.14) : .easeIn(duration: 0.2)) {
             isRevOut = isOn
         }
-        if isOn { flipCount += 1 }
+        if isOn { hopCount += 1 }
     }
 }
 
 /// Rev's movement on the way out, on top of rising through the opening.
-nonisolated private struct RevFlip {
+nonisolated private struct RevHop {
     /// Extra height above the resting place, relative to the face width.
     var lift: CGFloat = 0
-    var turn: Double = 0
     var squash: CGFloat = 0
 }
 
