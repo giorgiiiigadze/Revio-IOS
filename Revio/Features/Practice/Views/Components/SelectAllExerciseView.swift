@@ -5,6 +5,7 @@ struct SelectAllExerciseView: View {
     /// Seconds between one right answer's jump and the next. Longer than for word tiles, to suit the larger ones.
     private static let stagger = 0.08
     private static let columns = 2
+    private static let spacing: CGFloat = 6
 
     let options: [ExerciseOption]
     @Binding var answer: [String]
@@ -14,9 +15,9 @@ struct SelectAllExerciseView: View {
     var body: some View {
         let marks = options.map { OptionMark($0.id, picked: answer, correct: correctOptions) }
 
-        VStack(spacing: 12) {
+        VStack(spacing: Self.spacing) {
             ForEach(Array(stride(from: 0, to: options.count, by: Self.columns)), id: \.self) { start in
-                HStack(spacing: 12) {
+                HStack(spacing: Self.spacing) {
                     ForEach(start..<min(start + Self.columns, options.count), id: \.self) { index in
                         // Only the right answers wait for each other, in reading order.
                         let turn = marks[index] == .right ? marks[..<index].count { $0 == .right } : 0
@@ -29,6 +30,8 @@ struct SelectAllExerciseView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // The tiles reach a little further out than the question above them.
+        .padding(.horizontal, -5)
     }
 
     private func toggle(_ id: String) {
@@ -43,9 +46,9 @@ struct SelectAllExerciseView: View {
 private struct OptionTile: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var cornerSize: CGFloat = 30
 
-    private static let cornerRadius = ExerciseAnswerBox.cornerRadius
+    private static let cornerRadius: CGFloat = 26
+    private static let minHeight: CGFloat = 240
 
     let text: String
     let mark: OptionMark
@@ -59,14 +62,13 @@ private struct OptionTile: View {
             Text(text)
                 .font(RevioDesign.Typography.answer)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(mark.isFilled ? .black : .primary)
+                .foregroundStyle(mark == .picked ? .black : .primary)
                 .padding(.horizontal, 12)
-                // Keeps long texts clear of the mark in the corner.
-                .padding(.vertical, cornerSize + 2)
-                .frame(maxWidth: .infinity, minHeight: 150, maxHeight: .infinity)
-                .background(face, in: shape)
-                .overlay(alignment: .topTrailing) { corner }
-                .clipShape(shape)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity, minHeight: Self.minHeight, maxHeight: .infinity)
+                .background(fill, in: shape)
+                // Hides the raised edge behind the see-through fills.
+                .background(RevioDesign.Colors.exerciseSessionBackground, in: shape)
                 .overlay {
                     shape.strokeBorder(border, style: StrokeStyle(lineWidth: 2, dash: mark == .missed ? [7, 5] : []))
                 }
@@ -80,32 +82,19 @@ private struct OptionTile: View {
         .accessibilityValue(mark.accessibilityValue)
     }
 
-    /// The mark in the corner, on a tab of its own until the whole tile is filled.
-    private var corner: some View {
-        Image(systemName: mark == .wrong ? "xmark" : "checkmark")
-            .font(.system(size: cornerSize * 0.45, weight: .bold))
-            .foregroundStyle(mark == .missed ? RevioDesign.Colors.correctAnswer : .black)
-            .frame(width: cornerSize, height: cornerSize)
-            .background(mark == .picked ? RevioDesign.Colors.correctAnswer : .clear,
-                        in: UnevenRoundedRectangle(bottomLeadingRadius: 10))
-            .scaleEffect(mark == .unpicked ? 0.3 : 1, anchor: .topTrailing)
-            .opacity(mark == .unpicked ? 0 : 1)
-            .accessibilityHidden(true)
-    }
-
-    private var face: Color {
-        let neutral = Color(white: colorScheme == .dark ? 0.135 : 1)
+    /// Graded answers look like those of multiple choice.
+    private var fill: Color {
         switch mark {
-        case .unpicked, .missed: return neutral
-        case .picked: return neutral.mix(with: RevioDesign.Colors.correctAnswer, by: 0.16)
-        case .right: return RevioDesign.Colors.correctAnswer
-        case .wrong: return RevioDesign.Colors.incorrectAnswerBorder
+        case .unpicked, .missed: .clear
+        case .picked: RevioDesign.Colors.correctAnswer
+        case .right: RevioDesign.Colors.correctAnswer.opacity(0.4)
+        case .wrong: RevioDesign.Colors.incorrectAnswerFill.opacity(0.4)
         }
     }
 
     private var border: Color {
         switch mark {
-        case .unpicked: neutralEdge
+        case .unpicked: neutralBorder
         case .picked, .right, .missed: RevioDesign.Colors.correctAnswer
         case .wrong: RevioDesign.Colors.incorrectAnswerBorder
         }
@@ -114,20 +103,17 @@ private struct OptionTile: View {
     /// The raised edge below the face. A missed answer keeps the gray one, so it does not look picked.
     private var edge: Color {
         switch mark {
-        case .unpicked, .missed: neutralEdge
-        case .picked: RevioDesign.Colors.correctAnswer
-        case .right: RevioDesign.Colors.correctAnswer.mix(with: .black, by: 0.3)
-        case .wrong: RevioDesign.Colors.incorrectAnswerFill
+        case .unpicked, .missed: neutralBorder
+        case .picked: RevioDesign.Colors.correctAnswerEdge
+        case .right, .wrong: border
         }
     }
 
-    private var neutralEdge: Color { Color(white: colorScheme == .dark ? 0.27 : 0.8) }
+    private var neutralBorder: Color { ExerciseAnswerBox.neutralBorder(for: colorScheme) }
 }
 
 private extension OptionMark {
     var isPicked: Bool { self == .picked || self == .right || self == .wrong }
-    /// The whole tile takes the colour of the result.
-    var isFilled: Bool { self == .right || self == .wrong }
 
     var accessibilityValue: LocalizedStringKey {
         switch self {
