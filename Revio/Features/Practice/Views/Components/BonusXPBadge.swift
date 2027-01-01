@@ -43,7 +43,7 @@ private struct BonusBadgePreview: View {
         VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
             BonusXPBadge()
             Text("Which gas do plants take in for photosynthesis?")
-                .font(RevioDesign.Typography.authTitle)
+                .font(RevioDesign.Typography.exerciseQuestion)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

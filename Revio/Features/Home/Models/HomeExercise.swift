@@ -66,7 +66,7 @@ struct HomeExercise: Identifiable {
         case .matching: "Match the items"
         case .ordering: "Put the items in order"
         case .selectAll: "Select all that apply"
-        case .multiBlank: "Fill in the blanks"
+        case .multiBlank, .wordTiles: "Fill in the blanks"
         default: "Recall the answer"
         }
     }

@@ -15,8 +15,9 @@ final class StructuredPracticeTests: XCTestCase {
             right: pairs.map { ExerciseOption(id: $0["id"]!, text: $0["text"]!) }
         )
         XCTAssertEqual(matching.initialList, ["", "", ""])
-        XCTAssertEqual(matching.listPayload(["b", "", "a"]), ["right_ids": .list(["b", "", "a"])])
-        XCTAssertNil(matching.listPayload(["a", "a", ""]))
+        XCTAssertEqual(matching.listPayload(["b", "c", "a"]), ["right_ids": .list(["b", "c", "a"])])
+        XCTAssertNil(matching.listPayload(["b", "", "a"]))
+        XCTAssertNil(matching.listPayload(["a", "a", "b"]))
         XCTAssertNil(matching.listPayload(["", "", ""]))
 
         let blanks = ExerciseContent.multiBlank(["A ", " and ", "."])

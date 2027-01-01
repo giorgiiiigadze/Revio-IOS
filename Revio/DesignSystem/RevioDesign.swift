@@ -24,6 +24,9 @@ enum RevioDesign {
         static let xpText = Color("XPText")
         /// The outer colour of the flame artwork.
         static let streak = Color(red: 1, green: 170.0 / 255, blue: 0)
+        /// Marks questions that are asked again after a wrong answer.
+        static let mistake = Color(red: 1, green: 150.0 / 255, blue: 31.0 / 255)
+        static let mistakeEdge = Color(red: 201.0 / 255, green: 104.0 / 255, blue: 8.0 / 255)
         static let warning = Color.orange
         static let error = Color.red
         static let background = Color("AuthBackground")
@@ -55,6 +58,12 @@ enum RevioDesign {
             : .subheadline.weight(.medium)
         static let pageTitle = Font.custom("Sansation-Bold", size: 17, relativeTo: .headline)
         static let authTitle = Font.custom("Sansation-Bold", size: 26, relativeTo: .title2)
+        /// The question or sentence at the top of an exercise.
+        static let exerciseQuestion = Font.custom("Sansation-Bold", size: 22, relativeTo: .title2)
+        /// What an answer belongs to, on the same card.
+        static let answerTitle = Font.custom("GeneralSans-Bold", size: 17, relativeTo: .body)
+        /// A text with blanks in it, below the question.
+        static let exercisePassage = Font.custom("GeneralSans-Medium", size: 19, relativeTo: .body)
         static let authAction = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)
         static let conceptCardAction = Font.custom("Sansation-Bold", size: 16, relativeTo: .subheadline)
         static let authLink = Font.custom("Sansation-Bold", size: 17, relativeTo: .body)

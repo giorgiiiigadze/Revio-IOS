@@ -229,7 +229,7 @@ private struct ComboPreview: View {
                 .padding(.horizontal, 48)
                 .padding(.top, 30)
             Text("Which gas do plants take in for photosynthesis?")
-                .font(RevioDesign.Typography.authTitle)
+                .font(RevioDesign.Typography.exerciseQuestion)
             if let strike {
                 ComboStrikeTitle(strike: strike)
                     .id(strike.id)

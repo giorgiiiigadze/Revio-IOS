@@ -5,9 +5,9 @@ import Foundation
 final class PracticeSessionPreview {
     let conceptID = UUID()
 
-    /// Every way an exercise can look. Fill in the blank has two.
+    /// Every way an exercise can look. One blank and several blanks each have two.
     enum Kind: CaseIterable {
-        case multipleChoice, selectAll, typedBlank, wordPieces, multiBlank, matching, ordering, flashcard, activeRecall
+        case multipleChoice, selectAll, typedBlank, wordPieces, wordTiles, multiBlank, matching, ordering, flashcard, activeRecall
     }
 
     private struct Sample {
@@ -80,6 +80,18 @@ final class PracticeSessionPreview {
             explanation: "Chloroplasts hold the chlorophyll that captures light."
         ),
         Sample(
+            kind: .wordTiles,
+            type: "multi_blank",
+            question: "Fill in every blank.",
+            content: ["segments": ["Plants take in ", " through their leaves and ", " through their roots. In the light they make ",
+                                   ", and the plant uses it as food."],
+                      "words": ["glucose", "water", "nitrogen", "carbon dioxide", "oxygen"]],
+            reference: ["text": "1. carbon dioxide\n2. water\n3. glucose", "texts": ["carbon dioxide", "water", "glucose"],
+                        "blanks": [["accepted_answers": ["carbon dioxide", "CO2"]], ["accepted_answers": ["water"]],
+                                   ["accepted_answers": ["glucose"]]]],
+            explanation: "Carbon dioxide and water are turned into glucose, and oxygen is released."
+        ),
+        Sample(
             kind: .multiBlank,
             type: "multi_blank",
             question: "Fill in every blank.",
@@ -136,6 +148,12 @@ final class PracticeSessionPreview {
         self.isShuffled = isShuffled
         let kinds: [Kind] = kind.map { [$0] } ?? [.multipleChoice, .wordPieces, .activeRecall, .flashcard]
         samples = Self.allSamples.filter { kinds.contains($0.kind) }
+    }
+
+    /// A round of questions to answer again, always in the same order.
+    init(mistakes: [Kind]) {
+        isShuffled = false
+        samples = mistakes.compactMap { kind in Self.allSamples.first { $0.kind == kind } }
     }
 
     func makeAuth() -> AuthService {

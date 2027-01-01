@@ -130,6 +130,7 @@ final class PracticeTests: XCTestCase {
             case .selectAll: model.listAnswer = ["d", "a", "c"]
             case .typedBlank: model.answer = "Chloroplast"
             case .wordPieces: model.listAnswer = ["chlo", "ro", "phyll"]
+            case .wordTiles: model.listAnswer = ["carbon dioxide", "water", "glucose"]
             case .multiBlank: model.listAnswer = ["Carbon dioxide", "water"]
             case .matching: model.listAnswer = ["r2", "r3", "r1"]
             case .ordering: model.listAnswer = ["b", "c", "a"]
@@ -142,6 +143,139 @@ final class PracticeTests: XCTestCase {
             await model.finish()
             XCTAssertTrue(model.isCompleted, "\(kind)")
         }
+    }
+
+    func testRedoPreviewAsksItsMistakesInOrderWithoutABonus() async throws {
+        let sample = PracticeSessionPreview(mistakes: [.typedBlank, .multipleChoice, .selectAll])
+        let model = PracticeSessionModel(auth: sample.makeAuth(), launch: .practice(.concept(sample.conceptID)))
+        await model.load()
+        XCTAssertEqual(model.exercises.map(\.exercise_type), ["fill_in_blank", "multiple_choice", "select_all"])
+        for _ in 0..<3 {
+            XCTAssertFalse(model.isBonus)
+            XCTAssertFalse(model.readyToComplete)
+            await model.skip()
+        }
+        XCTAssertTrue(model.readyToComplete)
+    }
+
+    func testSelectAllMarksRightWrongAndMissedOptionsOnceGraded() async throws {
+        let sample = PracticeSessionPreview(only: .selectAll)
+        let model = PracticeSessionModel(auth: sample.makeAuth(), launch: .practice(.concept(sample.conceptID)))
+        await model.load()
+        model.listAnswer = ["b", "a"]
+        func marks() -> [OptionMark] {
+            ["a", "b", "c", "d"].map {
+                OptionMark($0, picked: model.listAnswer, correct: model.feedback?.correct_answer?.option_ids)
+            }
+        }
+        XCTAssertEqual(marks(), [.picked, .picked, .unpicked, .unpicked])
+        await model.submit()
+        XCTAssertEqual(model.feedback?.is_correct, false)
+        XCTAssertEqual(marks(), [.right, .wrong, .missed, .missed])
+        XCTAssertEqual(OptionMark("e", picked: ["a"], correct: ["a"]), .unpicked)
+    }
+
+    func testADraggedTileTakesTheNearestPlace() {
+        let order = ["a", "b", "c"]
+        // The middle tile has two lines of text. The places for "a" are at 0, 108 and 178.
+        let heights: [String: CGFloat] = ["a": 62, "b": 100, "c": 62]
+        func moving(_ id: String, to top: CGFloat) -> [String] {
+            TileOrder.moving(id, to: top, in: order, heights: heights, spacing: 8)
+        }
+        XCTAssertEqual(moving("a", to: -40), order)
+        XCTAssertEqual(moving("a", to: 53), order)
+        XCTAssertEqual(moving("a", to: 55), ["b", "a", "c"])
+        XCTAssertEqual(moving("a", to: 144), ["b", "c", "a"])
+        XCTAssertEqual(moving("a", to: 900), ["b", "c", "a"])
+        XCTAssertEqual(moving("c", to: 0), ["c", "a", "b"])
+        XCTAssertEqual(moving("x", to: 0), order)
+        XCTAssertEqual(TileOrder.top(of: 2, heights: [62, 100, 62], spacing: 8), 178)
+    }
+
+    func testWordTilesNeedAWordInEveryBlankAndMarkEachOne() async throws {
+        let sample = PracticeSessionPreview(only: .wordTiles)
+        let model = PracticeSessionModel(auth: sample.makeAuth(), launch: .practice(.concept(sample.conceptID)))
+        await model.load()
+        XCTAssertEqual(model.listAnswer, ["", "", ""])
+        model.listAnswer = ["carbon dioxide", "", "oxygen"]
+        XCTAssertFalse(model.canContinue)
+        model.listAnswer = ["carbon dioxide", "water", "oxygen"]
+        XCTAssertTrue(model.canContinue)
+        await model.submit()
+        XCTAssertEqual(model.feedback?.is_correct, false)
+        XCTAssertEqual(model.feedback?.correct_answer?.blankResults(for: model.listAnswer), [true, true, false])
+        XCTAssertNil(model.feedback?.correct_answer?.blankResults(for: ["water"]))
+    }
+
+    func testBlanksCompareLikeTheServer() {
+        XCTAssertTrue(BlankReference(accepted_answers: ["Carbon  dioxide"]).accepts(" carbon dioxide"))
+        XCTAssertFalse(BlankReference(accepted_answers: ["CO2"], case_sensitive: true).accepts("co2"))
+    }
+
+    func testBlanksAreTypedWithoutEnoughUsableWords() throws {
+        func content(_ words: [String]?) throws -> ExerciseContent {
+            var content: [String: Any] = ["segments": ["A ", " and ", "."]]
+            content["words"] = words
+            let json: [String: Any] = ["id": UUID().uuidString, "concept_id": UUID().uuidString, "exercise_type": "multi_blank",
+                                       "question": "Fill in every blank.", "difficulty": "easy", "content": content]
+            return try JSONDecoder().decode(Exercise.self, from: JSONSerialization.data(withJSONObject: json)).content
+        }
+        let typed = ExerciseContent.multiBlank(["A ", " and ", "."])
+        XCTAssertEqual(try content(["x", "y", "z"]), .wordTiles(segments: ["A ", " and ", "."], words: ["x", "y", "z"]))
+        XCTAssertEqual(try content(nil), typed)
+        XCTAssertEqual(try content(["x"]), typed)
+        XCTAssertEqual(try content(["x", "x", "y"]), typed)
+        XCTAssertEqual(try content(["x", "y", " "]), typed)
+    }
+
+    func testPassageKeepsPunctuationWithItsBlank() {
+        XCTAssertEqual(BlankPassage.units(["A value of ", ", (", ") ends", ""]), [
+            [.text("A")], [.text("value")], [.text("of")], [.blank(0), .text(",")],
+            [.text("("), .blank(1), .text(")")], [.text("ends"), .blank(2)]
+        ])
+        XCTAssertEqual(BlankPassage.units(["", " ", ""]), [[.blank(0)], [.blank(1)]])
+        XCTAssertEqual(BlankPassage.nextEmpty(after: 1, in: ["", "x", ""]), 2)
+        XCTAssertEqual(BlankPassage.nextEmpty(after: 2, in: ["", "x", "y"]), 0)
+        XCTAssertNil(BlankPassage.nextEmpty(after: 0, in: ["x"]))
+    }
+
+    func testPlacingADescriptionOnACard() {
+        func placing(_ id: String, on card: Int?, in answer: [String]) -> [String] {
+            MatchingAnswer.placing(id, on: card, in: answer)
+        }
+        XCTAssertEqual(placing("a", on: 1, in: ["", "", ""]), ["", "a", ""])
+        // Moves to an empty card, swaps with another description, or stays.
+        XCTAssertEqual(placing("a", on: 2, in: ["a", "b", ""]), ["", "b", "a"])
+        XCTAssertEqual(placing("a", on: 1, in: ["a", "b", ""]), ["b", "a", ""])
+        XCTAssertEqual(placing("a", on: 0, in: ["a", "b", ""]), ["a", "b", ""])
+        // From below, the one that was there goes back down.
+        XCTAssertEqual(placing("c", on: 0, in: ["a", "b", ""]), ["c", "b", ""])
+        XCTAssertEqual(placing("a", on: nil, in: ["a", "b", ""]), ["", "b", ""])
+        XCTAssertEqual(placing("c", on: nil, in: ["a", "b", ""]), ["a", "b", ""])
+    }
+
+    func testMatchingStartsEmptyAndNeedsEveryCardFilled() async throws {
+        let sample = PracticeSessionPreview(only: .matching)
+        let model = PracticeSessionModel(auth: sample.makeAuth(), launch: .practice(.concept(sample.conceptID)))
+        await model.load()
+        XCTAssertEqual(model.listAnswer, ["", "", ""])
+        model.listAnswer = ["r1", "", "r3"]
+        XCTAssertFalse(model.canContinue)
+        model.listAnswer = ["r1", "r2", "r3"]
+        XCTAssertTrue(model.canContinue)
+        await model.submit()
+        XCTAssertEqual(model.feedback?.is_correct, false)
+        XCTAssertEqual(model.feedback?.correct_answer?.right_ids, ["r2", "r3", "r1"])
+    }
+
+    func testAGradedOrderComesWithTheRightOrder() async throws {
+        let sample = PracticeSessionPreview(only: .ordering)
+        let model = PracticeSessionModel(auth: sample.makeAuth(), launch: .practice(.concept(sample.conceptID)))
+        await model.load()
+        XCTAssertEqual(model.listAnswer, ["a", "b", "c"])
+        await model.submit()
+        XCTAssertEqual(model.feedback?.is_correct, false)
+        XCTAssertEqual(model.feedback?.correct_answer?.item_ids, ["b", "c", "a"])
     }
 
     func testOnlyARealQuestionCanReplaceTheSentence() throws {

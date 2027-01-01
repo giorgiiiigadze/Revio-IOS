@@ -10,6 +10,8 @@ struct ExerciseFeedbackView: View {
     )
 
     let attempt: ExerciseAttempt
+    /// The question was answered wrong before.
+    var isRedo = false
     /// The answer is still being saved after Continue was tapped.
     var isContinuing = false
     /// What a correct bonus answer earned in total. Nil for every other answer.
@@ -36,7 +38,7 @@ struct ExerciseFeedbackView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FeedbackPanel.spacing) {
             HStack(spacing: 8) {
-                FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
+                FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme, isRedo: isRedo))
                 if let bonusXP {
                     Spacer(minLength: 0)
                     // Taller than the header, but must not make the panel taller.
@@ -116,7 +118,7 @@ struct FeedbackMessage {
     let symbol: String
     let color: Color
 
-    init(attempt: ExerciseAttempt, colorScheme: ColorScheme) {
+    init(attempt: ExerciseAttempt, colorScheme: ColorScheme, isRedo: Bool = false) {
         if attempt.isSelfAssessment {
             text = "Saved for next time"
             symbol = "checkmark"
@@ -128,7 +130,7 @@ struct FeedbackMessage {
         } else if attempt.isFullyCorrect {
             // Varies between answers but stays the same whenever this one is shown again.
             let praise: [LocalizedStringKey] = ["Nicely done!", "You got it!", "Nailed it!", "Well remembered!"]
-            text = praise[Int(attempt.id.uuid.15) % praise.count]
+            text = isRedo ? "Mistake fixed!" : praise[Int(attempt.id.uuid.15) % praise.count]
             symbol = "checkmark"
             color = RevioDesign.Colors.correctAnswer
         } else {

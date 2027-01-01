@@ -10,6 +10,8 @@ struct PracticeSessionView: View {
     @State private var confirmingExit = false
     @State private var showingExplanation = false
     @State private var hasShownExercise = false
+    /// The exercise is taller than the screen.
+    @State private var pageScrolls = false
     /// Set when this session is the first one finished today.
     @State private var relitWeek: StreakWeek?
     @State private var showingStreak = false
@@ -24,9 +26,12 @@ struct PracticeSessionView: View {
     @State private var bonusReward: BonusReward?
     private var isCovered: Bool { confirmingExit || showingExplanation }
     private var restartPreview: (() -> Void)?
+    /// A round of earlier mistakes: orange, without XP or combos, and it closes itself after the last one.
+    private var isRedo = false
 
-    init(auth: AuthService, target: PracticeTarget, restartPreview: (() -> Void)? = nil) {
+    init(auth: AuthService, target: PracticeTarget, isRedo: Bool = false, restartPreview: (() -> Void)? = nil) {
         _model = State(initialValue: PracticeSessionModel(auth: auth, launch: .practice(target)))
+        self.isRedo = isRedo
         self.restartPreview = restartPreview
     }
     init(auth: AuthService, launch: SessionLaunch) {
@@ -35,6 +40,7 @@ struct PracticeSessionView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let page = model.current?.id
             ZStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
@@ -52,26 +58,21 @@ struct PracticeSessionView: View {
                             Button("Return") { dismiss() }
                         } else {
                             if let exercise = model.current {
-                                if model.isBonus { BonusXPBadge() }
+                                if isRedo {
+                                    PreviousMistakeBadge()
+                                } else if model.isBonus {
+                                    BonusXPBadge()
+                                }
                                 if hasOwnTitle {
                                     exerciseContent(exercise)
                                 } else if usesAnswerBoxes {
-                                    Text(exercise.question)
-                                        .font(RevioDesign.Typography.authTitle)
-                                        .accessibilityAddTraits(.isHeader)
+                                    ExerciseQuestionText(question: exercise.question)
                                     // The stack already adds its own spacing above the answers.
                                     exerciseContent(exercise)
                                         .padding(.top, RevioDesign.Spacing.section - RevioDesign.Spacing.medium)
                                 } else {
-                                    if exercise.content.isStructured {
-                                        Text(exercise.question)
-                                            .font(RevioDesign.Typography.authTitle)
-                                            .accessibilityAddTraits(.isHeader)
-                                        exerciseContent(exercise)
-                                    } else {
-                                        ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
-                                        exerciseContent(exercise)
-                                    }
+                                    ExercisePromptView(type: exercise.exercise_type, question: exercise.question)
+                                    exerciseContent(exercise)
                                     if isFlashcard, model.feedback == nil {
                                         ExerciseActionsView(model: model, isFlashcard: true)
                                     }
@@ -81,6 +82,9 @@ struct PracticeSessionView: View {
                                         .id(strike.id)
                                         .transition(.opacity)
                                 }
+                            } else if model.readyToComplete, isRedo {
+                                // Closing, see below.
+                                EmptyView()
                             } else if model.readyToComplete, model.isSingleExercise {
                                 Button { closeSingleExercise() } label: {
                                     BusyLabel(title: "Done", isBusy: model.isClosing,
@@ -111,6 +115,10 @@ struct PracticeSessionView: View {
                     }
                     .padding()
                     .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .topLeading)
+                    .onGeometryChange(for: Bool.self) { $0.size.height > geometry.size.height + 1 } action: { scrolls in
+                        // Not from the exercise that is sliding away.
+                        if page == model.current?.id { pageScrolls = scrolls }
+                    }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
@@ -119,6 +127,10 @@ struct PracticeSessionView: View {
             }
             // The first exercise is simply there; only moving between exercises slides.
             .animation(hasShownExercise ? ExerciseSlide.animation : nil, value: model.current?.id)
+        }
+        .onChange(of: model.readyToComplete) { _, isDone in
+            guard isRedo, isDone else { return }
+            if let restartPreview { restartPreview() } else { dismiss() }
         }
         .onChange(of: model.current?.id, initial: true) { _, id in
             if id != nil { hasShownExercise = true }
@@ -129,7 +141,8 @@ struct PracticeSessionView: View {
                 progressBar: $progressBar,
                 xpCount: $xpCount,
                 xpEarned: model.xpEarned - pointsInFlight,
-                xpAvailable: model.xpAvailable,
+                xpAvailable: isRedo ? 0 : model.xpAvailable,
+                showsCount: isRedo,
                 closeLabel: restartPreview == nil ? "Close practice session" : "Restart preview",
                 close: {
                     if model.isCompleted {
@@ -162,8 +175,9 @@ struct PracticeSessionView: View {
                 if let feedback = model.feedback, !model.isCompleted, !model.isAbandoned {
                     ExerciseFeedbackView(
                         attempt: feedback,
+                        isRedo: isRedo,
                         isContinuing: model.isClosing,
-                        bonusXP: model.bonusAnswerXP,
+                        bonusXP: isRedo ? nil : model.bonusAnswerXP,
                         bonusCoinHasLeft: bonusReward?.id == feedback.id && bonusReward?.hasDeparted == true,
                         bonusCoinLeft: { coinFlight = BonusCoinFlight(start: $0) },
                         explain: { showingExplanation = model.feedback != nil },
@@ -176,7 +190,13 @@ struct PracticeSessionView: View {
                     .transition(.move(edge: .bottom))
                     .zIndex(1)
                 } else if model.current != nil, !isFlashcard, !model.isCompleted, !model.isAbandoned {
-                    VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
+                    VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
+                        if isSelectAll {
+                            Text("Select all that apply")
+                                .font(RevioDesign.Typography.authPrompt)
+                                .foregroundStyle(ExerciseAnswerBox.neutralText(for: colorScheme))
+                                .frame(maxWidth: .infinity)
+                        }
                         ExerciseActionsView(model: model, isFlashcard: false)
                     }
                     .padding(.horizontal)
@@ -233,7 +253,7 @@ struct PracticeSessionView: View {
 
                         AnswerExplanationPanel(
                             attempt: feedback,
-                            showsCorrectAnswer: !isMultipleChoice,
+                            showsCorrectAnswer: !isMultipleChoice && !isSelectAll,
                             close: { showingExplanation = false },
                             continueExercise: {
                                 showingExplanation = false
@@ -253,7 +273,7 @@ struct PracticeSessionView: View {
         .onChange(of: model.feedback?.id) {
             showingExplanation = false
             if model.feedback != nil { model.startSavingSingleExercise() }
-            strike = correctAttempt.flatMap { Combo.isStrike(model.combo) ? ComboStrike(id: $0, count: model.combo) : nil }
+            strike = isRedo ? nil : correctAttempt.flatMap { Combo.isStrike(model.combo) ? ComboStrike(id: $0, count: model.combo) : nil }
         }
         .task(id: strike) {
             guard let current = strike else { return }
@@ -291,7 +311,7 @@ struct PracticeSessionView: View {
         .onChange(of: model.service.auth.hasSession) { _, active in if !active { dismiss() } }
     }
 
-    private var bonusAnswer: UUID? { model.bonusAnswerXP == nil ? nil : model.feedback?.id }
+    private var bonusAnswer: UUID? { isRedo || model.bonusAnswerXP == nil ? nil : model.feedback?.id }
 
     /// Points the header leaves out until the coin brings them.
     private var pointsInFlight: Int {
@@ -375,7 +395,7 @@ struct PracticeSessionView: View {
 
     private var usesAnswerBoxes: Bool {
         switch model.current?.content {
-        case .multipleChoice, .activeRecall: true
+        case .multipleChoice, .selectAll, .ordering, .matching, .wordTiles, .multiBlank, .activeRecall: true
         default: false
         }
     }
@@ -390,6 +410,11 @@ struct PracticeSessionView: View {
 
     private var isMultipleChoice: Bool {
         if case .multipleChoice? = model.current?.content { return true }
+        return false
+    }
+
+    private var isSelectAll: Bool {
+        if case .selectAll? = model.current?.content { return true }
         return false
     }
 
@@ -412,8 +437,9 @@ struct PracticeSessionView: View {
             progress: model.progress,
             currentNumber: model.index + 1,
             totalCount: model.exercises.count,
-            combo: model.combo,
-            correctAttempt: correctAttempt
+            combo: isRedo ? 0 : model.combo,
+            correctAttempt: correctAttempt,
+            isRedo: isRedo
         )
     }
 
@@ -426,6 +452,13 @@ struct PracticeSessionView: View {
                 answer: answerText,
                 correctOption: model.feedback?.correct_answer?.option_id,
                 isIncorrect: model.feedback?.is_correct == false
+            )
+            .disabled(model.inputLocked)
+        case .selectAll(let options):
+            SelectAllExerciseView(
+                options: options,
+                answer: answer(\.listAnswer, for: exercise),
+                correctOptions: model.feedback?.correct_answer?.option_ids
             )
             .disabled(model.inputLocked)
         case .flashcard:
@@ -454,8 +487,33 @@ struct PracticeSessionView: View {
         case .activeRecall:
             ActiveRecallExerciseView(question: exercise.question, answer: answerText,
                                      isLocked: model.inputLocked, isCovered: isCovered, attempt: model.feedback)
-        case .matching, .ordering, .selectAll, .multiBlank:
-            StructuredExerciseView(content: exercise.content, answer: answer(\.listAnswer, for: exercise))
+        case .ordering(let items):
+            OrderingExerciseView(
+                items: items,
+                answer: answer(\.listAnswer, for: exercise),
+                correctOrder: model.feedback?.correct_answer?.item_ids,
+                dragsByHandleOnly: pageScrolls
+            )
+            .disabled(model.inputLocked)
+        case .wordTiles(let segments, let words):
+            WordTilesExerciseView(
+                segments: segments,
+                words: words,
+                answer: answer(\.listAnswer, for: exercise),
+                results: model.feedback?.correct_answer?.blankResults(for: model.listAnswer)
+            )
+            .disabled(model.inputLocked)
+        case .matching(let left, let right):
+            MatchingExerciseView(
+                left: left,
+                right: right,
+                answer: answer(\.listAnswer, for: exercise),
+                correctOrder: model.feedback?.correct_answer?.right_ids,
+                dragsByHandleOnly: pageScrolls
+            )
+            .disabled(model.inputLocked)
+        case .multiBlank(let segments):
+            MultiBlankExerciseView(segments: segments, answer: answer(\.listAnswer, for: exercise))
                 .disabled(model.inputLocked)
         case .unsupported, .invalid: Text("This exercise cannot be displayed. You can skip it.")
         }
@@ -468,6 +526,8 @@ private struct ExerciseSessionHeader: View {
     @Binding var xpCount: CGRect
     let xpEarned: Int
     let xpAvailable: Int
+    /// "1/3" in place of the XP.
+    let showsCount: Bool
     let closeLabel: LocalizedStringKey
     let close: () -> Void
 
@@ -485,6 +545,13 @@ private struct ExerciseSessionHeader: View {
                 if xpAvailable > 0 {
                     XPCount(count: xpEarned, fill: Double(xpEarned) / Double(xpAvailable), brainHeight: 26)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { xpCount = $0 }
+                } else if showsCount {
+                    Text("\(progress.currentNumber)/\(progress.totalCount)")
+                        .font(.custom("Sansation-Bold", size: 16, relativeTo: .subheadline))
+                        .foregroundStyle(RevioDesign.Colors.textSecondary)
+                        .fixedSize()
+                        // The bar already reads this out.
+                        .accessibilityHidden(true)
                 }
             } else {
                 Spacer(minLength: 0)

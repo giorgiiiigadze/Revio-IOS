@@ -26,9 +26,10 @@ private struct ExerciseTypePreview: View {
 #Preview("2. Select All") { ExerciseTypePreview(.selectAll) }
 #Preview("3. Fill in the Blank") { ExerciseTypePreview(.typedBlank) }
 #Preview("4. Word Pieces") { ExerciseTypePreview(.wordPieces) }
-#Preview("5. Multi Blank") { ExerciseTypePreview(.multiBlank) }
-#Preview("6. Matching") { ExerciseTypePreview(.matching) }
-#Preview("7. Ordering") { ExerciseTypePreview(.ordering) }
-#Preview("8. Flashcard") { ExerciseTypePreview(.flashcard) }
-#Preview("9. Active Recall") { ExerciseTypePreview(.activeRecall) }
+#Preview("5. Word Tiles") { ExerciseTypePreview(.wordTiles) }
+#Preview("6. Multi Blank") { ExerciseTypePreview(.multiBlank) }
+#Preview("7. Matching") { ExerciseTypePreview(.matching) }
+#Preview("8. Ordering") { ExerciseTypePreview(.ordering) }
+#Preview("9. Flashcard") { ExerciseTypePreview(.flashcard) }
+#Preview("10. Active Recall") { ExerciseTypePreview(.activeRecall) }
 #endif

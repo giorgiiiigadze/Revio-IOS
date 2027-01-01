@@ -8,6 +8,7 @@ struct ComboBarEffects: ViewModifier {
     let step: Double
     let isOnFire: Bool
     let correctAttempt: UUID?
+    var sparkColor = RevioDesign.Colors.exerciseProgressFill
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -46,7 +47,8 @@ struct ComboBarEffects: ViewModifier {
     }
 
     private func layer(_ layer: ComboBarFrame.Layer, time: Double, clock: Double?) -> some View {
-        ComboBarFrame(layer: layer, kind: event?.kind, time: time, clock: clock, progress: progress, step: step)
+        ComboBarFrame(layer: layer, kind: event?.kind, time: time, clock: clock, progress: progress, step: step,
+                      sparkColor: sparkColor)
             // Room for what flies off the bar.
             .padding(-ComboBarFrame.margin)
             .allowsHitTesting(false)
@@ -71,6 +73,7 @@ struct ComboBarFrame: View {
     let clock: Double?
     let progress: Double
     let step: Double
+    var sparkColor = RevioDesign.Colors.exerciseProgressFill
 
     var body: some View {
         Canvas { context, size in
@@ -97,7 +100,7 @@ struct ComboBarFrame: View {
             (14, -12, 5, 25), (26, -8, 4.5, -20), (33, -3, 3, 10), (29, 8, 6.5, 30), (10, 11, 4, 5)
         ]
         let spread = 0.85 + 0.4 * CGFloat(age / 0.5)
-        let color = clock == nil ? RevioDesign.Colors.exerciseProgressFill : RevioDesign.Colors.comboFill
+        let color = clock == nil ? sparkColor : RevioDesign.Colors.comboFill
 
         for (index, square) in squares.enumerated() {
             var spark = context

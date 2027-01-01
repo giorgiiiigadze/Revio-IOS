@@ -2,11 +2,51 @@ import Foundation
 
 struct ReferenceAnswer: Decodable {
     let option_id: String?
+    /// Every correct option of a select-all exercise.
+    var option_ids: [String]? = nil
+    /// The right order of an ordering exercise.
+    var item_ids: [String]? = nil
+    /// The right description for each item of a matching exercise.
+    var right_ids: [String]? = nil
+    /// What fits each blank of a text with several blanks.
+    var blanks: [BlankReference]? = nil
     let text: String?
     let accepted_answers: [String]?
     let reference_answer: String?
     let key_points: [String]?
+    /// Whether each blank was filled in right. Nil if the server did not say what fits.
+    func blankResults(for answer: [String]) -> [Bool]? {
+        guard let blanks, blanks.count == answer.count else { return nil }
+        return zip(blanks, answer).map { $0.accepts($1) }
+    }
     var displayText: String? { text ?? reference_answer ?? accepted_answers?.joined(separator: ", ") }
+}
+struct BlankReference: Decodable {
+    let accepted_answers: [String]
+    var case_sensitive: Bool? = nil
+
+    /// Compares like the server, which ignores extra spaces and usually upper and lower case.
+    func accepts(_ text: String) -> Bool {
+        func normalize(_ text: String) -> String {
+            let text = text.precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return case_sensitive == true ? text : text.folding(options: .caseInsensitive, locale: nil)
+        }
+        return accepted_answers.contains { normalize($0) == normalize(text) }
+    }
+}
+/// How one option of a select-all exercise is shown. Everything stays picked or unpicked until the correct options are known.
+enum OptionMark: Equatable {
+    case unpicked, picked, right, wrong, missed
+
+    init(_ id: String, picked: [String], correct: [String]?) {
+        switch (picked.contains(id), correct?.contains(id)) {
+        case (true, nil): self = .picked
+        case (true, true?): self = .right
+        case (true, false?): self = .wrong
+        case (false, true?): self = .missed
+        case (false, _): self = .unpicked
+        }
+    }
 }
 enum FlashcardRating: String, CaseIterable { case again, hard, good, easy }
 enum ExerciseAnswerValue: Decodable, Equatable, ExpressibleByStringLiteral {

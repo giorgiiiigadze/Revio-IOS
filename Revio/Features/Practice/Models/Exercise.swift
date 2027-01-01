@@ -10,6 +10,8 @@ enum ExerciseContent: Equatable {
     case wordPieces(sentence: String, pieces: [String], separator: String)
     case matching(left: [ExerciseOption], right: [ExerciseOption])
     case ordering([ExerciseOption]), selectAll([ExerciseOption]), multiBlank([String])
+    /// Several blanks that are filled by tapping words instead of typing.
+    case wordTiles(segments: [String], words: [String])
     case unsupported(String), invalid
 
     var usesKeyboard: Bool {
@@ -23,17 +25,16 @@ enum ExerciseContent: Equatable {
         switch self {
         case .matching(let left, _): return Array(repeating: "", count: left.count)
         case .ordering(let items): return items.map(\.id)
-        case .multiBlank(let segments): return Array(repeating: "", count: segments.count - 1)
+        case .multiBlank(let segments), .wordTiles(let segments, _): return Array(repeating: "", count: segments.count - 1)
         default: return []
         }
     }
 
     func listPayload(_ values: [String]) -> [String: ExerciseAnswerValue]? {
         switch self {
-        case .matching(let left, let right) where values.count == left.count:
-            let selected = values.filter { !$0.isEmpty }
-            guard !selected.isEmpty, Set(selected).count == selected.count,
-                  Set(selected).isSubset(of: Set(right.map(\.id))) else { return nil }
+        // Every item needs a description.
+        case .matching(let left, let right) where values.count == left.count
+            && Set(values).count == values.count && Set(values).isSubset(of: Set(right.map(\.id))):
             return ["right_ids": .list(values)]
         case .ordering(let items) where values.count == items.count && Set(values) == Set(items.map(\.id)):
             return ["item_ids": .list(values)]
@@ -42,6 +43,10 @@ enum ExerciseContent: Equatable {
             return ["option_ids": .list(values)]
         case .multiBlank(let segments) where values.count == segments.count - 1
             && values.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }):
+            return ["texts": .list(values)]
+        // Graded like typed answers, but every blank needs a word.
+        case .wordTiles(let segments, let words) where values.count == segments.count - 1
+            && Set(values).count == values.count && Set(values).isSubset(of: Set(words)):
             return ["texts": .list(values)]
         // Graded like a typed answer.
         case .wordPieces(_, let pieces, let separator) where !values.isEmpty
@@ -67,6 +72,7 @@ struct Exercise: Decodable, Identifiable {
     private struct Pairs: Decodable { let left: [ExerciseOption]; let right: [ExerciseOption] }
     private struct Order: Decodable { let items: [ExerciseOption] }
     private struct Segments: Decodable { let segments: [String] }
+    private struct Words: Decodable { let words: [String] }
 
     private static func valid(_ options: [ExerciseOption], count: ClosedRange<Int>) -> Bool {
         count.contains(options.count) && Set(options.map(\.id)).count == options.count
@@ -96,7 +102,12 @@ struct Exercise: Decodable, Identifiable {
             } else { content = .invalid }
         case "multi_blank":
             if let value = try? c.decode(Segments.self, forKey: .content), (3...5).contains(value.segments.count) {
-                content = .multiBlank(value.segments)
+                // Without enough usable words, the learner types the answers.
+                if let bank = try? c.decode(Words.self, forKey: .content), bank.words.count >= value.segments.count - 1,
+                   Set(bank.words).count == bank.words.count,
+                   bank.words.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                    content = .wordTiles(segments: value.segments, words: bank.words)
+                } else { content = .multiBlank(value.segments) }
             } else { content = .invalid }
         case "fill_in_blank":
             if let value = try? c.decode(Blank.self, forKey: .content), value.sentence.components(separatedBy: "{{blank}}").count == 2 {

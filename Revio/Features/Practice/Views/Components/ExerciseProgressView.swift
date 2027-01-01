@@ -9,19 +9,24 @@ struct ExerciseProgressView: View {
     var combo = 0
     /// The attempt that was just answered correctly, while its feedback is on screen.
     var correctAttempt: UUID?
+    /// Orange, for a round of earlier mistakes.
+    var isRedo = false
 
     var body: some View {
         let isOnFire = combo >= Combo.strikeEvery
 
         ExerciseProgressTrack(
             progress: progress,
-            fillColor: isOnFire ? RevioDesign.Colors.comboFill : RevioDesign.Colors.exerciseProgressFill,
-            fillEdgeColor: isOnFire ? RevioDesign.Colors.comboEdge : RevioDesign.Colors.exerciseProgressEdge
+            fillColor: isOnFire ? RevioDesign.Colors.comboFill : fillColor,
+            fillEdgeColor: isOnFire ? RevioDesign.Colors.comboEdge
+                : isRedo ? RevioDesign.Colors.mistakeEdge : RevioDesign.Colors.exerciseProgressEdge,
+            // As tall as the close icon beside it.
+            barHeight: 14
         )
             // The sparkles start just before the bar grows into them.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3).delay(0.1), value: progress)
             .modifier(ComboBarEffects(progress: progress, step: 1 / Double(max(totalCount, 1)),
-                                      isOnFire: isOnFire, correctAttempt: correctAttempt))
+                                      isOnFire: isOnFire, correctAttempt: correctAttempt, sparkColor: fillColor))
             .overlay(alignment: .topLeading) {
                 ZStack {
                     if correctAttempt != nil, combo >= Combo.shownFrom {
@@ -40,6 +45,10 @@ struct ExerciseProgressView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Exercise \(currentNumber) of \(totalCount)")
             .accessibilityValue(accessibilityValue)
+    }
+
+    private var fillColor: Color {
+        isRedo ? RevioDesign.Colors.mistake : RevioDesign.Colors.exerciseProgressFill
     }
 
     private var accessibilityValue: Text {

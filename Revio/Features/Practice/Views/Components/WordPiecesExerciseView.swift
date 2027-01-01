@@ -17,8 +17,6 @@ struct WordPiecesExerciseView: View {
     /// Nil until the answer is graded.
     var isCorrect: Bool? = nil
 
-    private let cornerRadius: CGFloat = 14
-
     var body: some View {
         VStack(alignment: .leading, spacing: RevioDesign.Spacing.large) {
             title
@@ -31,10 +29,7 @@ struct WordPiecesExerciseView: View {
 
     @ViewBuilder private var title: some View {
         if let question {
-            Text(question)
-                .font(RevioDesign.Typography.authTitle)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            ExerciseQuestionText(question: question)
         } else {
             BlankSentenceText(sentence: sentence)
         }
@@ -47,7 +42,7 @@ struct WordPiecesExerciseView: View {
                     // Each tile takes its colour as it starts to move.
                     .animation(.linear(duration: 0.03).delay(reaction(at: index)), value: isCorrect)
                     .modifier(AnswerReaction(isCorrect: isCorrect, delay: reaction(at: index),
-                                             cornerRadius: cornerRadius, depth: RevioDesign.Size.buttonDepth))
+                                             cornerRadius: WordTile.cornerRadius, depth: RevioDesign.Size.buttonDepth))
                     .accessibilityHint("Removes this piece")
             }
         }
@@ -78,10 +73,10 @@ struct WordPiecesExerciseView: View {
             ForEach(pieces, id: \.self) { piece in
                 ZStack {
                     // Holds the place of a used piece, so the others never move.
-                    label(piece)
+                    WordTileLabel(text: piece)
                         .hidden()
                         .background(Color(white: colorScheme == .dark ? 0.17 : 0.91),
-                                    in: RoundedRectangle(cornerRadius: cornerRadius))
+                                    in: RoundedRectangle(cornerRadius: WordTile.cornerRadius))
                         .padding(.bottom, RevioDesign.Size.buttonDepth)
                         .accessibilityHidden(true)
 
@@ -95,33 +90,11 @@ struct WordPiecesExerciseView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func label(_ piece: String) -> some View {
-        Text(piece)
-            .font(RevioDesign.Typography.answer)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .frame(minHeight: RevioDesign.Size.buttonMinHeight)
-    }
-
     /// The same tile in the bank and on the line, coloured once the answer is graded.
     private func tile(_ piece: String, color: Color? = nil) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius)
-        let background = RevioDesign.Colors.exerciseSessionBackground
-        // Darker than the letters, so they stand out from the outline.
-        let edge = color.map { colorScheme == .dark ? $0.mix(with: .black, by: 0.3) : $0 } ?? outline
-        return Button { toggle(piece) } label: {
-            label(piece)
-                .foregroundStyle(color ?? .primary)
-                .background(color.map { background.mix(with: $0, by: 0.1) } ?? background,
-                            in: shape)
-                .overlay { shape.strokeBorder(edge, lineWidth: 2) }
-        }
-        .buttonStyle(RevioRaisedContainerButtonStyle(
-            cornerRadius: cornerRadius, depth: RevioDesign.Size.buttonDepth, edge: edge))
-        .matchedGeometryEffect(id: piece, in: namespace, properties: .position)
+        WordTile(text: piece, color: color) { toggle(piece) }
+            .matchedGeometryEffect(id: piece, in: namespace, properties: .position)
     }
-
-    private var outline: Color { Color(white: colorScheme == .dark ? 0.27 : 0.8) }
 
     private var resultColor: Color? {
         isCorrect.map { $0 ? RevioDesign.Colors.correctAnswer : RevioDesign.Colors.incorrectAnswerBorder }

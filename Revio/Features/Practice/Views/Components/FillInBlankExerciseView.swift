@@ -70,9 +70,10 @@ struct BlankSentenceText: View {
         let blank = Text("nnnnnn")
             .foregroundStyle(.clear)
             .underline(color: ExerciseAnswerBox.neutralText(for: colorScheme))
-        Text("\(Text(parts[0]))\(blank)\(Text(parts.dropFirst().joined()))")
-            .font(RevioDesign.Typography.authTitle)
+        Text("\(Text(parts[0]))\(blank)\(Text(parts.dropFirst().joined() + ExerciseQuestionText.lineFiller))")
+            .font(RevioDesign.Typography.exerciseQuestion)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(sentence.replacingOccurrences(of: "{{blank}}", with: "blank"))
             .accessibilityAddTraits(.isHeader)
     }
