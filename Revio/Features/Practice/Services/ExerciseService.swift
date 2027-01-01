@@ -3,14 +3,11 @@ import Foundation
 @MainActor
 struct ExerciseService {
     let auth: AuthService
-    func exercises(_ target: PracticeTarget, type: String? = nil, difficulty: String? = nil) async throws -> [Exercise] {
+    func exercises(_ target: PracticeTarget) async throws -> [Exercise] {
         guard let resourcePath = target.path else {
             throw APIError(status: 0, message: "Open a persistent practice session for subject or topic practice.")
         }
-        var components = URLComponents()
-        components.queryItems = [type.map { URLQueryItem(name: "exercise_type", value: $0) },
-                                 difficulty.map { URLQueryItem(name: "difficulty", value: $0) }].compactMap { $0 }
-        var path: String? = resourcePath + (components.percentEncodedQuery.map { "?" + $0 } ?? "")
+        var path: String? = resourcePath
         var result: [Exercise] = [], visited = Set<String>(), ids = Set<UUID>()
         let knowledge = KnowledgeService(auth: auth)
         while let current = path {

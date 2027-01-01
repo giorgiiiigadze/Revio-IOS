@@ -38,18 +38,18 @@ final class PracticeTests: XCTestCase {
         }
         XCTAssertEqual(try blank(#"["a", "b"]"#, ""), .fillInBlank("A {{blank}} B"))
     }
-    func testSourceConceptPaginationFiltersAndSession() async throws {
+    func testSourceConceptPaginationAndSession() async throws {
         let (auth, _) = try await WorkflowTests().make()
         let service = ExerciseService(auth: auth), id = UUID()
         var calls = 0
         Stub.handler = { request in
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-access")
             calls += 1
-            if calls == 1 { XCTAssertTrue(request.url!.absoluteString.contains("exercise_type=active_recall")) }
+            if calls == 1 { XCTAssertNil(request.url!.query) }
             let next = calls == 1 ? "\"\(auth.baseURL)/api/sources/\(id)/exercises/?page=2\"" : "null"
             return (200, "{\"count\":2,\"next\":\(next),\"results\":[\(self.row("active_recall", "{}"))]}")
         }
-        let fetched = try await service.exercises(.source(id), type: "active_recall")
+        let fetched = try await service.exercises(.source(id))
         XCTAssertEqual(fetched.count, 2)
         Stub.handler = { request in
             XCTAssertTrue(request.url!.path.contains("/concepts/"))

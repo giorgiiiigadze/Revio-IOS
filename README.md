@@ -148,7 +148,7 @@ and Library offer Practice Concept. No generation request occurs when starting p
 New files:
 - `Revio/Features/Practice/Models/Exercise.swift` and `Services/ExerciseService.swift`:
   typed exercise content decoding, source/concept listing,
-  detail retrieval, filters and guarded generation retry.
+  detail retrieval and guarded generation retry.
 - `Revio/Features/Practice/Models/PracticeSessionModel.swift`: observable in-memory responses, skips,
   loading/errors, progress, completion, cancellation fencing and logout cleanup.
 - `Revio/Features/Practice/Views/`: shared session and source generation recovery views.

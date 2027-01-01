@@ -31,17 +31,29 @@ def all_pages(path):
 assert get(f'sources/{source.pk}/')['exercise_status'] == 'completed'
 rows = all_pages(f'sources/{source.pk}/exercises/')
 assert rows
-assert {r['exercise_type'] for r in rows} == {'multiple_choice', 'flashcard', 'fill_in_blank', 'active_recall'}
+basic_types = {'multiple_choice', 'flashcard', 'fill_in_blank', 'active_recall'}
+structured_types = {'matching', 'ordering', 'select_all', 'multi_blank'}
+types = {r['exercise_type'] for r in rows}
+# Structured exercises are generated later, so a source may not have them yet.
+assert basic_types <= types <= basic_types | structured_types
 for row in rows:
     assert set(row) == {'id', 'concept_id', 'exercise_type', 'question', 'content', 'difficulty'}
     assert get(f'exercises/{row["id"]}/') == row
-    if row['exercise_type'] == 'multiple_choice': assert len(row['content']['options']) == 4
-    elif row['exercise_type'] == 'fill_in_blank': assert row['content']['sentence'].count('{{blank}}') == 1
-    else: assert row['content'] == {}
+    kind, content = row['exercise_type'], row['content']
+    if kind in ('multiple_choice', 'select_all'):
+        assert set(content) == {'options'} and len(content['options']) == 4
+    elif kind == 'fill_in_blank':
+        assert set(content) in ({'sentence'}, {'sentence', 'pieces', 'piece_separator'})
+        assert content['sentence'].count('{{blank}}') == 1
+    elif kind == 'matching':
+        assert set(content) == {'left', 'right'} and len(content['left']) == len(content['right']) >= 3
+    elif kind == 'ordering':
+        assert set(content) == {'items'} and len(content['items']) >= 3
+    elif kind == 'multi_blank':
+        assert set(content) == {'segments'} and len(content['segments']) >= 3
+    else: assert content == {}
 concept_id = rows[0]['concept_id']
 assert all(r['concept_id'] == concept_id for r in all_pages(f'concepts/{concept_id}/exercises/'))
-filtered = all_pages(f'sources/{source.pk}/exercises/?exercise_type=flashcard&difficulty=easy')
-assert all(r['exercise_type'] == 'flashcard' and r['difficulty'] == 'easy' for r in filtered)
 other = get_user_model().objects.exclude(pk=source.user_id).first()
 assert other, 'Need another existing user for isolation check'
 other_token = str(AccessToken.for_user(other))
@@ -51,4 +63,4 @@ for path in [f'sources/{source.pk}/exercises/', f'concepts/{concept_id}/exercise
         raise AssertionError('Cross-user access allowed')
     except urllib.error.HTTPError as error:
         assert error.code == 404
-print(f'PASS live retrieval: {len(rows)} source exercises; all four types; concept, detail, filters, pagination, hidden answers and cross-user 404 isolation. No generation requested.')
+print(f'PASS live retrieval: {len(rows)} source exercises; {len(types)} exercise types; concept, detail, pagination, hidden answers and cross-user 404 isolation. No generation requested.')
