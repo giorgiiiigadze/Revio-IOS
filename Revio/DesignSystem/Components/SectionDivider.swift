@@ -4,7 +4,7 @@ struct SectionDivider: View {
     var title: String? = nil
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: RevioDesign.Spacing.large) {
             if let title, !title.isEmpty {
                 line
 
@@ -27,12 +27,12 @@ struct SectionDivider: View {
 }
 
 #Preview("Section Divider", traits: .sizeThatFitsLayout) {
-    VStack(spacing: 24) {
+    VStack(spacing: RevioDesign.Spacing.xxLarge) {
         SectionDivider(title: "Coming Up")
         SectionDivider()
     }
     .frame(width: 360)
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
 }

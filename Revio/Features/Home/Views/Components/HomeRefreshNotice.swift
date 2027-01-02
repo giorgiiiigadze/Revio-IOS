@@ -16,6 +16,6 @@ struct HomeRefreshNotice: View {
                 .disabled(model.loading)
         }
         .padding(RevioDesign.Spacing.medium)
-        .background(RevioDesign.Colors.surface, in: RoundedRectangle(cornerRadius: 12))
+        .background(RevioDesign.Colors.surface, in: RoundedRectangle(cornerRadius: RevioDesign.Radius.medium))
     }
 }

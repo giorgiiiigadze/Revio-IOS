@@ -95,8 +95,9 @@ final class PracticeSessionPreview {
             kind: .multiBlank,
             type: "multi_blank",
             question: "Fill in every blank.",
-            content: ["segments": ["Plants take in", "through their leaves and", "through their roots."]],
-            reference: ["text": "carbon dioxide, water", "texts": ["carbon dioxide", "water"]],
+            content: ["segments": ["Plants take in ", " through their leaves and ", " through their roots."]],
+            reference: ["text": "carbon dioxide, water", "texts": ["carbon dioxide", "water"],
+                        "blanks": [["accepted_answers": ["carbon dioxide"]], ["accepted_answers": ["water"]]]],
             explanation: "Carbon dioxide enters through the stomata, and roots absorb water from the soil."
         ),
         Sample(

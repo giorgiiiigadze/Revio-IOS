@@ -41,7 +41,7 @@ struct ExerciseActionsView: View {
                     .disabled(model.inputLocked)
             }
         } else {
-            HStack(spacing: 6) {
+            HStack(spacing: RevioDesign.Spacing.small) {
                 // A single exercise has nothing to skip to.
                 if !model.isSingleExercise {
                     Button {
@@ -99,7 +99,7 @@ private struct ExerciseSkipButtonStyle: ButtonStyle {
         configuration.label
             .font(RevioDesign.Typography.authAction)
             .foregroundStyle(RevioDesign.Colors.textPrimary.opacity(isEnabled ? 1 : 0.45))
-            .padding(.horizontal, RevioDesign.Spacing.large)
+            .padding(.horizontal, RevioDesign.Spacing.xxLarge)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(minHeight: RevioDesign.Size.buttonMinHeight)
             .background(RevioDesign.Colors.exerciseSessionBackground, in: shape)

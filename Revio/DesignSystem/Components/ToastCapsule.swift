@@ -6,8 +6,8 @@ struct ToastCapsule: View {
     let close: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
+        HStack(spacing: RevioDesign.Spacing.small) {
+            HStack(spacing: RevioDesign.Spacing.small) {
                 icon
                     .accessibilityHidden(true)
                 Text(toast.title)
@@ -21,7 +21,7 @@ struct ToastCapsule: View {
                 Button { perform(button.action) } label: {
                     Text(button.title)
                         .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, RevioDesign.Spacing.medium)
                         .frame(minHeight: 32)
                         .background(foreground.opacity(0.16), in: Capsule())
                         // Looks smaller than the area that responds to a tap.
@@ -42,7 +42,7 @@ struct ToastCapsule: View {
             }
         }
         .foregroundStyle(foreground)
-        .padding(.leading, 14)
+        .padding(.leading, RevioDesign.Spacing.large)
         .padding(.trailing, trailingPadding)
         .frame(minHeight: RevioDesign.Size.controlMinHeight)
         // Not interactive: only the button inside responds to touch.
@@ -124,7 +124,7 @@ struct ToastHost: ViewModifier {
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, RevioDesign.Spacing.large)
                 .padding(.bottom, bottomPadding)
                 .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.25), value: toast?.id)
             }
@@ -197,7 +197,7 @@ private struct ToastPreview: View {
     var body: some View {
         TabView {
             ScrollView {
-                VStack(spacing: RevioDesign.Spacing.large) {
+                VStack(spacing: RevioDesign.Spacing.xxLarge) {
                     Button("Show toast") { center.show(toast) }
                         .buttonStyle(.borderedProminent)
                     Toggle("Dark mode", isOn: $isDark)
@@ -226,7 +226,7 @@ private struct ToastPreview: View {
 /// Colorful cards to scroll behind the glass, to check that the text stays readable.
 private struct ToastPreviewContent: View {
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: RevioDesign.Spacing.large) {
             ForEach(0..<12, id: \.self) { index in
                 let palette = RevioBadgePalette.forConcept(at: index)
 
@@ -240,8 +240,8 @@ private struct ToastPreviewContent: View {
                         .scaledToFit()
                         .frame(height: 72)
                 }
-                .padding(16)
-                .background(palette.base, in: RoundedRectangle(cornerRadius: 16))
+                .padding(RevioDesign.Spacing.large)
+                .background(palette.base, in: RoundedRectangle(cornerRadius: RevioDesign.Radius.large))
             }
         }
         .accessibilityHidden(true)
@@ -262,7 +262,7 @@ private struct ToastGallery: View {
         }
         // The toasts stay in place while the cards scroll behind them.
         .overlay {
-            VStack(spacing: 16) {
+            VStack(spacing: RevioDesign.Spacing.large) {
                 ForEach(toasts) { toast in
                     ToastCapsule(toast: toast, perform: { _ in }, close: {})
                 }

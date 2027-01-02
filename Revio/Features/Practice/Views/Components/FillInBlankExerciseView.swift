@@ -1,64 +1,34 @@
 import SwiftUI
 
+/// A sentence with one blank that is typed in place.
 struct FillInBlankExerciseView: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @FocusState private var isFocused: Bool
-    @State private var draft = ""
-
+    /// Shown above the sentence. Nil if there is no real question.
+    var question: String? = nil
     let sentence: String
     @Binding var answer: String
     /// Nil until the answer is graded.
     var isCorrect: Bool? = nil
-    /// Ignores typing without disabling the field, which would close the keyboard and drop the buttons.
     var isLocked = false
-    /// Puts the keyboard away while something covers the exercise.
     var isCovered = false
-    /// Turns false once the next exercise needs no typing, so the keyboard leaves with this one.
     var keepsKeyboard: () -> Bool = { true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: RevioDesign.Spacing.section) {
-            BlankSentenceText(sentence: sentence)
+            ExerciseQuestionText(question: question ?? String(localized: "Fill in the blank."))
 
-            TextField(
-                "Missing word or phrase",
-                text: $draft,
-                prompt: Text("Missing word or phrase")
-                    .foregroundStyle(ExerciseAnswerBox.neutralText(for: colorScheme)),
-                axis: .vertical
+            TypedBlanksView(
+                segments: sentence.components(separatedBy: "{{blank}}"),
+                answer: Binding(get: { [answer] }, set: { answer = $0.first ?? "" }),
+                results: isCorrect.map { [$0] },
+                isLocked: isLocked,
+                isCovered: isCovered,
+                keepsKeyboard: keepsKeyboard
             )
-            .focused($isFocused)
-            .modifier(ExerciseAnswerBox(border: border, fill: fill, isRight: isCorrect == true))
-            .onTapGesture { isFocused = true }
-            .accessibilityHint(isCorrect.map { $0 ? "Correct answer" : "Incorrect answer" } ?? "")
         }
-        .onChange(of: answer, initial: true) { draft = answer }
-        .onChange(of: draft) {
-            if isLocked { draft = answer } else { answer = draft }
-        }
-        .onAppear {
-            if !isLocked, !isCovered { isFocused = true }
-        }
-        .onChange(of: isCovered) { isFocused = !isCovered && !isLocked }
-        .onChange(of: keepsKeyboard()) { _, keeps in
-            if !keeps { isFocused = false }
-        }
-    }
-
-    private var border: Color? {
-        switch isCorrect {
-        case true?: RevioDesign.Colors.correctAnswer
-        case false?: RevioDesign.Colors.incorrectAnswerBorder
-        case nil: isFocused ? RevioDesign.Colors.correctAnswer : nil
-        }
-    }
-
-    private var fill: Color? {
-        isCorrect.map { $0 ? RevioDesign.Colors.correctAnswer : RevioDesign.Colors.incorrectAnswerFill }
     }
 }
 
-/// The sentence with a line where the missing word goes. It is the title of its exercise.
+/// The sentence with a line where the missing word goes, as the title of a word pieces exercise.
 struct BlankSentenceText: View {
     @Environment(\.colorScheme) private var colorScheme
 

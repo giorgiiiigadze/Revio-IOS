@@ -14,9 +14,9 @@ struct HomeConceptCard<Details: View, Session: View>: View {
         let completedCount = concept.completedCount
         let progress = totalCount > 0 ? Double(completedCount) / Double(totalCount) : 0
 
-        VStack(spacing: 20) {
+        VStack(spacing: RevioDesign.Spacing.xLarge) {
             NavigationLink(destination: details) {
-                VStack(spacing: 20) {
+                VStack(spacing: RevioDesign.Spacing.xLarge) {
                     if isDue {
                         dueBadge(color: palette.base)
                     } else if concept.isCompleted {
@@ -28,7 +28,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
 
                     illustration
 
-                    VStack(spacing: 8) {
+                    VStack(spacing: RevioDesign.Spacing.small) {
                         Text(concept.title)
                             .font(.custom("Sansation-Bold", size: 18, relativeTo: .title3))
                             .foregroundStyle(.primary)
@@ -44,7 +44,7 @@ struct HomeConceptCard<Details: View, Session: View>: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the exercises for this concept")
 
-            VStack(spacing: 20) {
+            VStack(spacing: RevioDesign.Spacing.xLarge) {
                 ConceptProgressBar(progress: progress, color: palette.base)
                     .accessibilityHidden(true)
 
@@ -64,9 +64,9 @@ struct HomeConceptCard<Details: View, Session: View>: View {
                                                     foreground: .white, premium: isDue))
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 20)
-        .modifier(ExerciseCardBorder(cornerRadius: 28, lineWidth: 1))
+        .padding(.horizontal, RevioDesign.Spacing.large)
+        .padding(.vertical, RevioDesign.Spacing.xLarge)
+        .modifier(ExerciseCardBorder(cornerRadius: RevioDesign.Radius.card, lineWidth: 1))
     }
 
     private var buttonTitle: LocalizedStringKey {
@@ -89,14 +89,14 @@ struct HomeConceptCard<Details: View, Session: View>: View {
     }
 
     private func statusBadge(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: RevioDesign.Spacing.xSmall) {
             Image(systemName: systemImage)
                 .accessibilityHidden(true)
             Text(title)
         }
         .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.horizontal, RevioDesign.Spacing.small)
+        .padding(.vertical, RevioDesign.Spacing.xSmall)
     }
 
     private var illustration: some View {
@@ -152,7 +152,7 @@ private struct HomeConceptCardPreview: View {
                 } session: {
                     Text(concept.exercises.first(where: \.isAvailableNow)?.exercise.question ?? concept.title)
                 }
-                .padding(21)
+                .padding(RevioDesign.Spacing.page)
             }
         }
         .background(RevioDesign.Colors.tabPageBackground)

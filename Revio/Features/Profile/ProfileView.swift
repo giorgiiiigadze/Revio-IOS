@@ -15,7 +15,7 @@ struct ProfileView<Account: View>: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: RevioDesign.Spacing.xLarge) {
                     illustrationHeader(topInset: geometry.safeAreaInsets.top)
 
                     if !name.isEmpty || email != nil || joinedYear != nil {
@@ -24,20 +24,20 @@ struct ProfileView<Account: View>: View {
                             .tracking(0.7)
                             .textCase(.uppercase)
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, RevioDesign.Spacing.page)
                     }
 
                     if let progress {
                         levelSection(progress)
-                            .padding(.horizontal, 21)
+                            .padding(.horizontal, RevioDesign.Spacing.page)
                     }
 
                     activitySection
-                        .padding(.horizontal, 21)
+                        .padding(.horizontal, RevioDesign.Spacing.page)
                 }
                 .frame(maxWidth: 600)
                 .frame(maxWidth: .infinity)
-                .padding(.bottom, 24)
+                .padding(.bottom, RevioDesign.Spacing.xxLarge)
             }
             .task { await loadActivity() }
             .refreshable { await loadActivity() }
@@ -82,10 +82,10 @@ struct ProfileView<Account: View>: View {
     private func levelSection(_ progress: LearnerProgress) -> some View {
         let level = progress.level
 
-        return HStack(spacing: 18) {
+        return HStack(spacing: RevioDesign.Spacing.large) {
             BrainMeter(fill: level.fraction, height: 72)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                 Text("Level \(level.number)")
                     .font(RevioDesign.Typography.authTitle)
                     .foregroundStyle(RevioDesign.Colors.xpText)
@@ -96,17 +96,17 @@ struct ProfileView<Account: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(18)
-        .modifier(ExerciseCardBorder(cornerRadius: 28, lineWidth: 1))
+        .padding(RevioDesign.Spacing.large)
+        .modifier(ExerciseCardBorder(cornerRadius: RevioDesign.Radius.card, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
     private var activitySection: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: RevioDesign.Spacing.medium) {
             FilterContainer(options: FilterPeriod.allCases, selection: $activityPeriod) { $0.title }
                 .accessibilityLabel("Practice activity period")
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
                 Text("Completed sessions")
                     .font(RevioDesign.Typography.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
@@ -132,9 +132,9 @@ struct ProfileView<Account: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 20)
-            .modifier(ExerciseCardBorder(cornerRadius: 28, lineWidth: 1))
+            .padding(.horizontal, RevioDesign.Spacing.large)
+            .padding(.vertical, RevioDesign.Spacing.xLarge)
+            .modifier(ExerciseCardBorder(cornerRadius: RevioDesign.Radius.card, lineWidth: 1))
         }
     }
 

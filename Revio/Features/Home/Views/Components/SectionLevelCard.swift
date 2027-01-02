@@ -9,8 +9,8 @@ struct SectionLevelCard<Session: View>: View {
     @ViewBuilder let session: () -> Session
 
     var body: some View {
-        VStack(spacing: 14) {
-            VStack(spacing: 6) {
+        VStack(spacing: RevioDesign.Spacing.medium) {
+            VStack(spacing: RevioDesign.Spacing.xSmall) {
                 Text(concept.title)
                     .rollingText(value: concept.title)
                     .font(.custom("Sansation-Bold", size: 22, relativeTo: .title3))
@@ -37,7 +37,7 @@ struct SectionLevelCard<Session: View>: View {
                 gradient: action == .review ? RevioDesign.Colors.premiumReviewPalette : nil
             ))
         }
-        .padding(14)
+        .padding(RevioDesign.Spacing.large)
         .frame(maxWidth: 600)
         .modifier(ExerciseCardBorder())
         .background(RevioDesign.Colors.tabPageBackground, in: RoundedRectangle(cornerRadius: ExerciseCardBorder.defaultCornerRadius))

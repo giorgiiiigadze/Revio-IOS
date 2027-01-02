@@ -4,7 +4,7 @@ struct LibraryView: View {
     let model: ExerciseHomeModel
     var browseSubjects: () -> Void = {}
     var showLearn: () -> Void = {}
-    private let sectionHeaderSpacing: CGFloat = 24
+    private let sectionHeaderSpacing = RevioDesign.Spacing.xxLarge
 
     @State private var selectedSubject: String?
     @State private var selectedConcept: UUID?
@@ -68,7 +68,7 @@ struct LibraryView: View {
                 }
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: RevioDesign.Spacing.large) {
                         if !model.loaded {
                             ProgressView("Loading concepts…")
                                 .frame(maxWidth: .infinity, minHeight: 200)
@@ -96,8 +96,8 @@ struct LibraryView: View {
                         }
                     }
                     .frame(maxWidth: 600)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+                    .padding(.horizontal, RevioDesign.Spacing.page)
+                    .padding(.vertical, RevioDesign.Spacing.large)
                     .frame(maxWidth: .infinity)
                 }
                 .scrollIndicators(.hidden)
@@ -174,8 +174,8 @@ struct LibrarySubjectHeader: View {
     private let illustrationSize: CGFloat = 100
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .top, spacing: RevioDesign.Spacing.large) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                 Text(title)
                     .font(RevioDesign.Typography.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
@@ -189,7 +189,7 @@ struct LibrarySubjectHeader: View {
 
             illustration
         }
-        .padding(.top, 12)
+        .padding(.top, RevioDesign.Spacing.medium)
     }
 
     private var illustration: some View {
@@ -235,7 +235,7 @@ private struct LibraryToolbar<Trailing: View>: ToolbarContent {
         illustrationName: "MachineLearningIllustration"
     )
     .frame(width: 350)
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
 }

@@ -8,11 +8,11 @@ struct HomeConceptCarousel<Card: View>: View {
 
     @State private var usesNarrowLayout = false
 
-    private let cardSpacing: CGFloat = 12
-    private let horizontalInset: CGFloat = 21
-    private let neighboringCardSpace: CGFloat = 16
-    private let narrowHorizontalInset: CGFloat = 12
-    private let narrowNeighboringCardSpace: CGFloat = 12
+    private let cardSpacing = RevioDesign.Spacing.medium
+    private let horizontalInset = RevioDesign.Spacing.page
+    private let neighboringCardSpace = RevioDesign.Spacing.large
+    private let narrowHorizontalInset = RevioDesign.Spacing.medium
+    private let narrowNeighboringCardSpace = RevioDesign.Spacing.medium
     private let skeletonHeight: CGFloat = 440
 
     var body: some View {
@@ -22,14 +22,14 @@ struct HomeConceptCarousel<Card: View>: View {
         // extra space between both margins so the snapped card is centered.
         let snapInset = inset + (showsSkeleton || concepts.count > 1 ? peek / 2 : 0)
 
-        VStack(spacing: 16) {
+        VStack(spacing: RevioDesign.Spacing.large) {
             Group {
                 if showsSkeleton {
                     ScrollView(.horizontal) {
                         CarouselSkeletonPulse {
                             HStack(alignment: .top, spacing: cardSpacing) {
                                 ForEach(0..<3) { _ in
-                                    CarouselSkeletonCard(cornerRadius: 28)
+                                    CarouselSkeletonCard(cornerRadius: RevioDesign.Radius.card)
                                         .frame(height: skeletonHeight)
                                         .containerRelativeFrame(.horizontal)
                                 }
@@ -78,7 +78,7 @@ struct HomeConceptCarousel<Card: View>: View {
     HomeConceptCarousel(concepts: [], visibleConceptID: .constant(nil), showsSkeleton: true) { _ in
         EmptyView()
     }
-    .padding(.vertical, 16)
+    .padding(.vertical, RevioDesign.Spacing.large)
     .frame(maxHeight: .infinity, alignment: .top)
     .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
     .preferredColorScheme(.dark)
@@ -97,7 +97,7 @@ struct HomeConceptCarousel<Card: View>: View {
                     .padding()
             }
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, RevioDesign.Spacing.large)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

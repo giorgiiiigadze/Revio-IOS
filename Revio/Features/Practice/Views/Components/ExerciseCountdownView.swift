@@ -47,7 +47,7 @@ private struct CountdownNumbers: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Exercise starts in three seconds")
         .navigationBarBackButtonHidden()

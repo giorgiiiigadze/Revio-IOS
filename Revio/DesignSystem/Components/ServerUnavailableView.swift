@@ -33,7 +33,7 @@ struct ServerUnavailableView: View {
                     .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: RevioDesign.Size.contentMaxWidth)
-                .padding(RevioDesign.Spacing.large)
+                .padding(RevioDesign.Spacing.xxLarge)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -51,7 +51,7 @@ struct ServerUnavailableView: View {
                 ))
                 .disabled(isRetrying)
                 .frame(maxWidth: RevioDesign.Size.contentMaxWidth)
-                .padding(.horizontal, RevioDesign.Spacing.large)
+                .padding(.horizontal, RevioDesign.Spacing.xxLarge)
                 .padding(.vertical, RevioDesign.Spacing.medium)
                 .frame(maxWidth: .infinity)
                 .background(RevioDesign.Colors.tabPageBackground)

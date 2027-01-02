@@ -9,7 +9,7 @@ struct MultipleChoiceExerciseView: View {
     var isIncorrect = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: RevioDesign.Spacing.medium) {
             ForEach(options) { option in
                 optionButton(option)
             }

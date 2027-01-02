@@ -49,7 +49,7 @@ struct RevioPrimaryButtonStyle: ButtonStyle {
         return configuration.label
             .font(font)
             .foregroundStyle(isEnabled ? foreground : disabledForeground)
-            .padding(.horizontal, RevioDesign.Spacing.large)
+            .padding(.horizontal, RevioDesign.Spacing.xxLarge)
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight)
             .background(

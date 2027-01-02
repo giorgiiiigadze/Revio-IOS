@@ -4,7 +4,7 @@ import SwiftUI
 struct ExerciseAnswerBox: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
-    static let cornerRadius: CGFloat = 16
+    static let cornerRadius = RevioDesign.Radius.medium
 
     /// Nil keeps the neutral gray outline.
     var border: Color?
@@ -22,8 +22,8 @@ struct ExerciseAnswerBox: ViewModifier {
         content
             .font(RevioDesign.Typography.answer)
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, RevioDesign.Spacing.large)
+            .padding(.vertical, RevioDesign.Spacing.medium)
             .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
             .background(fill?.opacity(0.4) ?? .clear, in: shape)
             .overlay {
@@ -35,7 +35,17 @@ struct ExerciseAnswerBox: ViewModifier {
     }
 
     static func neutralBorder(for colorScheme: ColorScheme) -> Color {
-        Color(white: colorScheme == .dark ? 0.23 : 0.8)
+        Color(.sRGB, white: colorScheme == .dark ? 67 / 255 : 0.8) // #434343 in dark mode
+    }
+
+    /// The outline of a tile while it is dragged.
+    static func heldBorder(for colorScheme: ColorScheme) -> Color {
+        Color(white: colorScheme == .dark ? 0.42 : 0.6)
+    }
+
+    /// The face of a tile while it is dragged, a little apart from the page.
+    static func heldFill(for colorScheme: ColorScheme) -> Color {
+        RevioDesign.Colors.exerciseSessionBackground.mix(with: colorScheme == .dark ? .white : .black, by: 0.05)
     }
 
     /// Gray for text that has not been chosen or typed yet, but still readable.

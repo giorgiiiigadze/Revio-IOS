@@ -5,7 +5,7 @@ struct SelectAllExerciseView: View {
     /// Seconds between one right answer's jump and the next. Longer than for word tiles, to suit the larger ones.
     private static let stagger = 0.08
     private static let columns = 2
-    private static let spacing: CGFloat = 6
+    private static let spacing = RevioDesign.Spacing.small
 
     let options: [ExerciseOption]
     @Binding var answer: [String]
@@ -31,7 +31,7 @@ struct SelectAllExerciseView: View {
             }
         }
         // The tiles reach a little further out than the question above them.
-        .padding(.horizontal, -5)
+        .padding(.horizontal, -RevioDesign.Spacing.xSmall)
     }
 
     private func toggle(_ id: String) {
@@ -47,7 +47,7 @@ private struct OptionTile: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let cornerRadius: CGFloat = 26
+    private static let cornerRadius = RevioDesign.Radius.card
     private static let minHeight: CGFloat = 240
 
     let text: String
@@ -63,8 +63,8 @@ private struct OptionTile: View {
                 .font(RevioDesign.Typography.answer)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(mark == .picked ? .black : .primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 16)
+                .padding(.horizontal, RevioDesign.Spacing.medium)
+                .padding(.vertical, RevioDesign.Spacing.large)
                 .frame(maxWidth: .infinity, minHeight: Self.minHeight, maxHeight: .infinity)
                 .background(fill, in: shape)
                 // Hides the raised edge behind the see-through fills.
@@ -135,7 +135,7 @@ private struct SelectAllGradedPreview: View {
     @State private var isGraded = true
 
     var body: some View {
-        VStack(spacing: 32) {
+        VStack(spacing: RevioDesign.Spacing.section) {
             SelectAllExerciseView(
                 options: [ExerciseOption(id: "a", text: "Sunlight"), ExerciseOption(id: "b", text: "Glucose"),
                           ExerciseOption(id: "c", text: "Water"), ExerciseOption(id: "d", text: "Carbon dioxide")],

@@ -61,7 +61,7 @@ struct StreakView: View {
             StreakContainer(days: model.summary?.current_streak, isActive: model.summary?.studied_today == true)
 
             borderedContainer(minHeight: 80) {
-                VStack(spacing: 4) {
+                VStack(spacing: RevioDesign.Spacing.xSmall) {
                     if let summary = model.summary {
                         Text(status(summary))
                             .font(.body)
@@ -83,7 +83,7 @@ struct StreakView: View {
                 .multilineTextAlignment(.center)
                 .padding(RevioDesign.Spacing.medium)
             }
-            .padding(20)
+            .padding(RevioDesign.Spacing.page)
         }
         .background(RevioDesign.Colors.tabPageBackground)
     }
@@ -96,10 +96,10 @@ struct StreakView: View {
     }
 
     private var monthlyOverview: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: RevioDesign.Spacing.medium) {
             monthHeader
 
-            HStack(spacing: 12) {
+            HStack(spacing: RevioDesign.Spacing.medium) {
                 statistic("Longest streak", value: model.summary.map { $0.longest_streak == 1 ? "1 day" : "\($0.longest_streak) days" })
                 statistic("Streak freezes", value: model.summary.map { "\($0.freezes_available) of \($0.max_freezes)" })
             }
@@ -107,27 +107,27 @@ struct StreakView: View {
             borderedContainer(border: .white) {
                 let kinds = model.kinds(in: selectedMonth)
                 if kinds == nil, model.monthFailed {
-                    VStack(spacing: 8) {
+                    VStack(spacing: RevioDesign.Spacing.small) {
                         Text("Couldn’t load this month.")
                         Button("Try again", action: reload)
                             .bold()
                     }
                 } else {
                     StreakMonthGrid(month: selectedMonth, kinds: kinds ?? [:])
-                        .padding(12)
+                        .padding(RevioDesign.Spacing.medium)
                 }
             }
             .frame(minHeight: 240, maxHeight: .infinity)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
-        .padding(.bottom, 12)
+        .padding(.horizontal, RevioDesign.Spacing.page)
+        .padding(.top, RevioDesign.Spacing.xSmall)
+        .padding(.bottom, RevioDesign.Spacing.medium)
         .foregroundStyle(.white)
     }
 
     private func statistic(_ title: LocalizedStringKey, value: String?) -> some View {
         borderedContainer(minHeight: 72, border: .white) {
-            VStack(spacing: 4) {
+            VStack(spacing: RevioDesign.Spacing.xSmall) {
                 // Holds its place while the summary loads.
                 Text(value ?? " ")
                     .font(.custom("Sansation-Bold", size: 20, relativeTo: .title3))
@@ -136,7 +136,7 @@ struct StreakView: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .padding(8)
+            .padding(RevioDesign.Spacing.small)
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -189,7 +189,7 @@ struct StreakView: View {
         content()
             .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity)
             .overlay {
-                RoundedRectangle(cornerRadius: 16)
+                RoundedRectangle(cornerRadius: RevioDesign.Radius.large)
                     .strokeBorder(border, lineWidth: 1)
                     .allowsHitTesting(false)
             }
@@ -225,8 +225,8 @@ struct StreakContainer: View {
 
             IdleFlame(isLit: isActive, height: flameHeight)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
+        .padding(.horizontal, RevioDesign.Spacing.page)
+        .padding(.top, RevioDesign.Spacing.small)
         .frame(maxWidth: .infinity)
     }
 }

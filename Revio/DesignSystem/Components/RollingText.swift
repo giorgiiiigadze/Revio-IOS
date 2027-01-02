@@ -23,7 +23,7 @@ private struct RollingText<Value: Equatable>: ViewModifier {
 #Preview("Rolling Text") {
     @Previewable @State var isYearly = false
 
-    VStack(spacing: 16) {
+    VStack(spacing: RevioDesign.Spacing.large) {
         Button { isYearly.toggle() } label: {
             BusyLabel(title: isYearly ? "Try 1 week free" : "Continue", isBusy: false)
         }

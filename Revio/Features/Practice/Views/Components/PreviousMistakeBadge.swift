@@ -9,7 +9,7 @@ struct PreviousMistakeBadge: View {
     var body: some View {
         let settled = hasLanded || reduceMotion
 
-        HStack(spacing: 8) {
+        HStack(spacing: RevioDesign.Spacing.small) {
             Image(systemName: "repeat")
                 .font(.system(size: 14, weight: .heavy))
                 .foregroundStyle(.white)

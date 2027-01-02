@@ -42,7 +42,7 @@ struct SourceSearchBar: View {
     @FocusState private var isFocused: Bool
     @Namespace private var glass
 
-    private let optionSpacing: CGFloat = 10
+    private let optionSpacing = RevioDesign.Spacing.small
     private var hasText: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -70,7 +70,7 @@ struct SourceSearchBar: View {
             select(option)
             if option == .note { isFocused = true }
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: RevioDesign.Spacing.small) {
                 Image(systemName: option.systemImage)
                     .frame(width: 22)
                     .accessibilityHidden(true)
@@ -82,8 +82,8 @@ struct SourceSearchBar: View {
                 }
             }
             .font(RevioDesign.Typography.authPrompt)
-            .padding(.leading, 12)
-            .padding(.trailing, 16)
+            .padding(.leading, RevioDesign.Spacing.medium)
+            .padding(.trailing, RevioDesign.Spacing.large)
             .frame(minHeight: RevioDesign.Size.controlMinHeight)
             .contentShape(Capsule())
         }
@@ -104,7 +104,7 @@ struct SourceSearchBar: View {
                 .lineLimit(1...5)
                 .multilineTextAlignment(text.isEmpty && !isFocused ? .center : .leading)
                 .focused($isFocused)
-                .padding(.vertical, 12)
+                .padding(.vertical, RevioDesign.Spacing.medium)
                 .frame(minHeight: buttonSize)
 
             // Keeps its space while hidden, so the placeholder stays centered.
@@ -113,9 +113,9 @@ struct SourceSearchBar: View {
                 .disabled(!hasText)
                 .accessibilityHidden(!hasText)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 28))
+        .padding(.horizontal, RevioDesign.Spacing.xSmall)
+        .padding(.vertical, RevioDesign.Spacing.xSmall)
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: RevioDesign.Radius.card))
         .glassEffectID("field", in: glass)
     }
 
@@ -143,14 +143,14 @@ private struct SourceSearchBarPreview: View {
         ScrollView {
             if showsContent {
                 // Something colorful to scroll behind the glass.
-                VStack(spacing: 16) {
+                VStack(spacing: RevioDesign.Spacing.large) {
                     ForEach(0..<10, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: 20)
+                        RoundedRectangle(cornerRadius: RevioDesign.Radius.xLarge)
                             .fill([Color.blue, .green, .orange, .purple][index % 4].gradient)
                             .frame(height: 120)
                     }
                 }
-                .padding(20)
+                .padding(RevioDesign.Spacing.xLarge)
             }
         }
         .frame(maxWidth: .infinity)
@@ -158,8 +158,8 @@ private struct SourceSearchBarPreview: View {
         .safeAreaInset(edge: .bottom) {
             SourceSearchBar(text: $text, showsOptions: $showsOptions,
                             select: { _ in }, submit: { text = "" })
-                .padding(.horizontal, 20)
-                .padding(.bottom, 12)
+                .padding(.horizontal, RevioDesign.Spacing.page)
+                .padding(.bottom, RevioDesign.Spacing.medium)
         }
     }
 }

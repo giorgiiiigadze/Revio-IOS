@@ -5,7 +5,7 @@ struct OnboardingQuestionView: View {
     @Binding var selectedAnswerID: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
             ForEach(question.answers) { answer in
                 answerButton(answer)
             }
@@ -42,8 +42,8 @@ private struct OnboardingAnswerButtonStyle: ButtonStyle {
             .font(RevioDesign.Typography.authAction)
             .foregroundStyle((isDark ? Color.white : .black).opacity(isSelected ? 1 : 0.6))
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 18)
+            .padding(.horizontal, RevioDesign.Spacing.xxLarge)
+            .padding(.vertical, RevioDesign.Spacing.large)
             .frame(minHeight: RevioDesign.Size.controlMinHeight)
             .background {
                 shape.fill(isDark ? RevioDesign.Colors.surface : Color(white: 0.97))

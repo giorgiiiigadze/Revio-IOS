@@ -37,17 +37,17 @@ struct ExerciseFeedbackView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FeedbackPanel.spacing) {
-            HStack(spacing: 8) {
+            HStack(spacing: RevioDesign.Spacing.small) {
                 FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme, isRedo: isRedo))
                 if let bonusXP {
                     Spacer(minLength: 0)
                     // Taller than the header, but must not make the panel taller.
                     BonusXPReward(amount: bonusXP, coinHasLeft: bonusCoinHasLeft, coinLeft: bonusCoinLeft)
-                        .padding(.vertical, -4)
+                        .padding(.vertical, -RevioDesign.Spacing.xSmall)
                 }
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: RevioDesign.Spacing.small) {
                 if isPositive {
                     continueButton(tint: colorScheme == .light ? .black : .white)
                         .buttonStyle(RevioPrimaryButtonStyle(
@@ -82,7 +82,7 @@ struct FeedbackPanel: ViewModifier {
     let fill: Color
 
     /// Used above the header and between it and the buttons, so the two gaps match.
-    static let spacing: CGFloat = 20
+    static let spacing = RevioDesign.Spacing.xLarge
 
     static let neutralButtonStyle = RevioPrimaryButtonStyle(
         face: Color(white: 0.37), edge: Color(white: 0.27), foreground: .white
@@ -94,12 +94,12 @@ struct FeedbackPanel: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 16)
+            .padding(.horizontal, RevioDesign.Spacing.large)
             .padding(.top, Self.spacing)
             .padding(.bottom, RevioDesign.Spacing.small)
             .frame(maxWidth: .infinity)
             .background {
-                UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                UnevenRoundedRectangle(topLeadingRadius: RevioDesign.Radius.large, topTrailingRadius: RevioDesign.Radius.large)
                     .fill(fill)
                     // Also continues behind the keyboard's rounded corners.
                     .ignoresSafeArea(edges: .bottom)
@@ -146,7 +146,7 @@ struct FeedbackHeader: View {
     let message: FeedbackMessage
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: RevioDesign.Spacing.small) {
             Image(systemName: message.symbol)
                 .font(.system(size: 12, weight: .black))
                 .foregroundStyle(.white)
@@ -169,16 +169,16 @@ struct PracticeExitConfirmation: View {
     let quit: () -> Void
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: RevioDesign.Radius.large, topTrailingRadius: RevioDesign.Radius.large)
 
-        VStack(spacing: 16) {
+        VStack(spacing: RevioDesign.Spacing.large) {
             Text("Are you sure you want to leave?\nUnsubmitted answers may be lost.")
                 .font(RevioDesign.Typography.authAction)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
 
-            VStack(spacing: 8) {
+            VStack(spacing: RevioDesign.Spacing.small) {
                 Button("Keep Going", action: keepGoing)
                     .modifier(ExercisePrimaryActionStyle())
 
@@ -189,8 +189,8 @@ struct PracticeExitConfirmation: View {
                     .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 24)
+        .padding(.horizontal, RevioDesign.Spacing.large)
+        .padding(.top, RevioDesign.Spacing.xxLarge)
         .padding(.bottom, RevioDesign.Spacing.small)
         .frame(maxWidth: .infinity)
         .background {
@@ -206,7 +206,7 @@ struct PracticeExitConfirmation: View {
 #Preview("Practice Exit Confirmation — Light", traits: .sizeThatFitsLayout) {
     PracticeExitConfirmation(keepGoing: {}, quit: {})
         .frame(width: 390)
-        .padding(.top, 20)
+        .padding(.top, RevioDesign.Spacing.xLarge)
         .background(Color(white: 0.6))
         .preferredColorScheme(.light)
 }
@@ -214,7 +214,7 @@ struct PracticeExitConfirmation: View {
 #Preview("Practice Exit Confirmation", traits: .sizeThatFitsLayout) {
     PracticeExitConfirmation(keepGoing: {}, quit: {})
         .frame(width: 390)
-        .padding(.top, 20)
+        .padding(.top, RevioDesign.Spacing.xLarge)
         .background(RevioDesign.Colors.exerciseSessionBackground)
         .preferredColorScheme(.dark)
 }
@@ -237,7 +237,7 @@ private struct FeedbackAnimationPreview: View {
             isShowingFeedback.toggle()
         }
         .buttonStyle(.borderedProminent)
-        .padding(20)
+        .padding(RevioDesign.Spacing.xLarge)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {

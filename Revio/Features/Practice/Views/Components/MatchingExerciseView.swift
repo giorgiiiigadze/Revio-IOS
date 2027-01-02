@@ -34,7 +34,7 @@ struct MatchingExerciseView: View {
     }
 
     var body: some View {
-        VStack(spacing: RevioDesign.Spacing.large) {
+        VStack(spacing: RevioDesign.Spacing.xxLarge) {
             VStack(spacing: Self.cardSpacing) {
                 ForEach(Array(left.enumerated()), id: \.element.id) { index, item in
                     card(item, at: index)
@@ -83,8 +83,8 @@ struct MatchingExerciseView: View {
         return VStack(spacing: 0) {
             Text(item.text)
                 .font(RevioDesign.Typography.answerTitle)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.horizontal, RevioDesign.Spacing.large)
+                .padding(.vertical, RevioDesign.Spacing.medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(color.map { header.mix(with: $0, by: 0.22) } ?? header)
             ZStack {
@@ -92,11 +92,6 @@ struct MatchingExerciseView: View {
                 ForEach(right) { descriptionRow($0.text).hidden() }
                 if correctOrder != nil {
                     descriptionRow(description?.text ?? "", isRight: isRight, markColor: color)
-                }
-            }
-            .background {
-                if correctOrder == nil, description == nil || description?.id == held?.id {
-                    emptyPlace(cornerRadius: 10).padding(6)
                 }
             }
             .anchorPreference(key: PlaceAnchors.self, value: .bounds) { [.slot(index): $0] }
@@ -113,21 +108,15 @@ struct MatchingExerciseView: View {
         .accessibilityValue(accessibilityValue(description?.text, isRight: isRight))
     }
 
-    private func emptyPlace(cornerRadius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(Color(white: colorScheme == .dark ? 0.19 : 0.92))
-    }
-
-    private func descriptionRow(_ text: String, isRight: Bool? = nil, markColor: Color? = nil,
-                                isHeld: Bool = false) -> some View {
-        HStack(spacing: 10) {
+    private func descriptionRow(_ text: String, isRight: Bool? = nil, markColor: Color? = nil) -> some View {
+        HStack(spacing: RevioDesign.Spacing.small) {
             Text(text)
                 .font(RevioDesign.Typography.answer)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TileMark(isRight: isRight, color: markColor ?? (isHeld ? .primary : Color(white: 0.5)))
+            TileMark(isRight: isRight, color: markColor ?? Color(white: 0.5))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, RevioDesign.Spacing.large)
+        .padding(.vertical, RevioDesign.Spacing.medium)
         .frame(minHeight: RevioDesign.Size.controlMinHeight)
     }
 
@@ -135,13 +124,14 @@ struct MatchingExerciseView: View {
 
     /// The places the descriptions start in. They stay when a description leaves, so the others never move.
     private var tray: some View {
-        FlowLayout(spacing: 10, rowSpacing: 10) {
+        FlowLayout() {
             ForEach(right) { option in
                 descriptionRow(option.text)
                     .hidden()
                     // Keeps rounding from wrapping the text.
                     .padding(.horizontal, 0.5)
-                    .background { emptyPlace(cornerRadius: Self.cornerRadius) }
+                    .background(Color(white: colorScheme == .dark ? 0.19 : 0.92),
+                                in: RoundedRectangle(cornerRadius: Self.cornerRadius))
                     .anchorPreference(key: PlaceAnchors.self, value: .bounds) { [.tray(option.id): $0] }
             }
         }
@@ -171,22 +161,22 @@ struct MatchingExerciseView: View {
     }
 
     private func description(_ option: ExerciseOption, card: Int?, isHeld: Bool, places: [Place: CGRect]) -> some View {
-        let isDark = colorScheme == .dark
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius)
 
-        return descriptionRow(option.text, isHeld: isHeld)
+        return descriptionRow(option.text)
             .frame(maxHeight: .infinity)
             .background {
                 // On a card, the card's own outline is enough.
                 shape.fill(RevioDesign.Colors.exerciseSessionBackground)
                     .strokeBorder(ExerciseAnswerBox.neutralBorder(for: colorScheme), lineWidth: 2)
                     .opacity(card == nil && !isHeld ? 1 : 0)
-                shape.fill(Color(white: isDark ? 0.23 : 1))
-                    .strokeBorder(.primary, lineWidth: 2)
-                    .shadow(color: .black.opacity(isDark ? 0.5 : 0.18), radius: 10, y: 5)
+                // Lifted like an ordering tile.
+                shape.fill(ExerciseAnswerBox.heldFill(for: colorScheme))
+                    .strokeBorder(ExerciseAnswerBox.heldBorder(for: colorScheme), lineWidth: 2)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.18), radius: 12, y: 6)
                     .opacity(isHeld ? 1 : 0)
             }
-            .rotationEffect(.degrees(isHeld && !reduceMotion ? -1.5 : 0))
+            .scaleEffect(isHeld && !reduceMotion ? 1.03 : 1)
             .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0.3), value: isHeld)
             .contentShape(.rect)
             .onTapGesture { tap(option.id) }
@@ -235,7 +225,7 @@ struct MatchingExerciseView: View {
     private func card(at point: CGPoint, places: [Place: CGRect]) -> Int? {
         left.indices.first { index in
             // The gaps between the cards belong to the nearest one.
-            places[.card(index)]?.insetBy(dx: -RevioDesign.Spacing.large, dy: -Self.cardSpacing / 2).contains(point) == true
+            places[.card(index)]?.insetBy(dx: -RevioDesign.Spacing.xxLarge, dy: -Self.cardSpacing / 2).contains(point) == true
         }
     }
 

@@ -10,9 +10,9 @@ struct RevioInputStyle: ViewModifier {
             .padding(.vertical, RevioDesign.Spacing.small)
             .frame(minHeight: RevioDesign.Size.controlMinHeight)
             .background(RevioDesign.Colors.background)
-            .clipShape(.rect(cornerRadius: RevioDesign.Radius.input))
+            .clipShape(.rect(cornerRadius: RevioDesign.Radius.small))
             .overlay {
-                RoundedRectangle(cornerRadius: RevioDesign.Radius.input)
+                RoundedRectangle(cornerRadius: RevioDesign.Radius.small)
                     .strokeBorder(focused ? RevioDesign.Colors.focus : RevioDesign.Colors.border,
                                   lineWidth: focused ? RevioDesign.Border.focused : RevioDesign.Border.standard)
             }

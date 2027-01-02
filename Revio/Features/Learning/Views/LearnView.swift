@@ -44,8 +44,8 @@ struct LearnView: View {
                                 placeholder: model.type == .text ? "Paste your note" : "What do you want to study?",
                                 select: { if $0 == .note { pasteNote() } },
                                 submit: { Task { await model.submit() } })
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
+                    .padding(.horizontal, RevioDesign.Spacing.page)
+                    .padding(.bottom, RevioDesign.Spacing.medium)
             }
         }
         .onAppear { if !model.valid { model.type = .prompt } }

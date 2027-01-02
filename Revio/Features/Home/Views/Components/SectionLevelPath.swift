@@ -30,7 +30,7 @@ struct SectionLevelPath: View {
                 }
             }
         }
-        .padding(.horizontal, 21)
+        .padding(.horizontal, RevioDesign.Spacing.page)
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
     }
@@ -53,14 +53,14 @@ struct SectionLevelPath: View {
                 onSelect(concept.id)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                 Text(concept.title)
                     .font(RevioDesign.Typography.pageTitle)
                     .foregroundStyle(isSelected ? .primary : .secondary)
                     .lineLimit(3)
 
                 if isDue {
-                    HStack(spacing: 4) {
+                    HStack(spacing: RevioDesign.Spacing.xSmall) {
                         Image(systemName: "clock.fill")
                         Text("Due for review")
                     }

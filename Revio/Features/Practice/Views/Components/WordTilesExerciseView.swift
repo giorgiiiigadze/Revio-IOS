@@ -2,12 +2,10 @@ import SwiftUI
 
 /// A text with several blanks, filled by tapping words below it.
 struct WordTilesExerciseView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
     @ScaledMetric(relativeTo: .body) private var blankWidth: CGFloat = 80
-    @ScaledMetric(relativeTo: .body) private var wordSpacing: CGFloat = 5
     /// The blank the learner chose to fill next.
     @State private var chosen: Int?
 
@@ -20,8 +18,10 @@ struct WordTilesExerciseView: View {
     var results: [Bool]? = nil
 
     var body: some View {
-        VStack(spacing: RevioDesign.Spacing.large) {
+        VStack(spacing: RevioDesign.Spacing.xxLarge) {
             passage
+                // A tapped word moves in front of the container.
+                .zIndex(1)
             wordBank
         }
     }
@@ -34,33 +34,7 @@ struct WordTilesExerciseView: View {
     }
 
     private var passage: some View {
-        FlowLayout(spacing: wordSpacing, rowSpacing: 8, isCentered: false) {
-            ForEach(Array(BlankPassage.units(segments).enumerated()), id: \.offset) { _, unit in
-                HStack(spacing: 0) {
-                    ForEach(Array(unit.enumerated()), id: \.offset) { _, part in
-                        switch part {
-                        case .text(let text):
-                            Text(text)
-                                .font(RevioDesign.Typography.exercisePassage)
-                                .accessibilityHidden(true)
-                        case .blank(let index):
-                            blank(index)
-                        }
-                    }
-                }
-                // Every line is as tall as a tile, so filling a blank does not move the lines.
-                .frame(minHeight: RevioDesign.Size.controlMinHeight)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            // Reads the text as a whole instead of word by word.
-            Color.clear
-                .accessibilityElement()
-                .accessibilityLabel(segments.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " blank "))
-                .accessibilitySortPriority(1)
-        }
-        .accessibilityElement(children: .contain)
+        BlankPassageView(segments: segments) { blank($0) }
     }
 
     @ViewBuilder private func blank(_ index: Int) -> some View {
@@ -71,15 +45,11 @@ struct WordTilesExerciseView: View {
                 Color.clear
                     .frame(width: blankWidth, height: RevioDesign.Size.controlMinHeight)
                     .overlay(alignment: .bottom) {
-                        Capsule()
-                            .fill(isActive ? RevioDesign.Colors.correctAnswer : ExerciseAnswerBox.neutralText(for: colorScheme))
-                            .frame(height: 2)
-                            .padding(.bottom, 7)
+                        BlankLine(isActive: isActive)
                     }
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .animation(.easeOut(duration: 0.15), value: isActive)
             .accessibilityLabel("Blank \(index + 1)")
             .accessibilityValue("Empty")
             .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -91,8 +61,7 @@ struct WordTilesExerciseView: View {
             }, size: .inline) { remove(from: index) }
                 // Each tile takes its colour as it starts to move.
                 .animation(.linear(duration: 0.03).delay(delay), value: isRight)
-                .modifier(AnswerReaction(isCorrect: isRight, delay: delay, cornerRadius: WordTile.cornerRadius,
-                                         depth: RevioDesign.Size.buttonDepth))
+                .modifier(AnswerReaction(isCorrect: isRight, delay: delay, cornerRadius: WordTile.cornerRadius))
                 .matchedGeometryEffect(id: word, in: namespace, properties: .position)
                 .accessibilityValue(accessibilityValue(of: index, isRight: isRight))
                 .accessibilityHint(isEnabled ? "Removes this word" : "")
@@ -100,14 +69,20 @@ struct WordTilesExerciseView: View {
     }
 
     private var wordBank: some View {
-        FlowLayout(spacing: 10, rowSpacing: 10) {
-            ForEach(words.filter { !answer.contains($0) }, id: \.self) { word in
-                WordTile(text: word, size: .inline) { place(word) }
-                    .matchedGeometryEffect(id: word, in: namespace, properties: .position)
-                    .accessibilityHint(active.map { "Puts this word in blank \($0 + 1)" } ?? "")
+        FlowLayout() {
+            ForEach(words, id: \.self) { word in
+                ZStack {
+                    WordTileSlot(text: word, size: .inline)
+
+                    if !answer.contains(word) {
+                        WordTile(text: word, size: .inline) { place(word) }
+                            .matchedGeometryEffect(id: word, in: namespace, properties: .position)
+                            .accessibilityHint(active.map { "Puts this word in blank \($0 + 1)" } ?? "")
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity)
+        .modifier(WordTileContainer())
     }
 
     private var moveAnimation: Animation? { reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.15) }

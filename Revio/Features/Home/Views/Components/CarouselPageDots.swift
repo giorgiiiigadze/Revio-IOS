@@ -11,7 +11,7 @@ struct CarouselPageDots: View {
 
     private let maxVisible = 7
     private let dotSize: CGFloat = 8
-    private let spacing: CGFloat = 9
+    private let spacing = RevioDesign.Spacing.small
 
     var body: some View {
         let visible = min(count, maxVisible)
@@ -55,7 +55,7 @@ struct CarouselPageDots: View {
 #Preview("Carousel Page Dots") {
     @Previewable @State var current = 0
 
-    VStack(spacing: 32) {
+    VStack(spacing: RevioDesign.Spacing.section) {
         CarouselPageDots(count: 5, current: min(current, 4))
         CarouselPageDots(count: 20, current: current)
         HStack {

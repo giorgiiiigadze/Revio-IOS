@@ -39,7 +39,7 @@ struct SectionPageView: View {
                 VStack(spacing: 0) {
                     if model.loaded, model.error != nil {
                         HomeRefreshNotice(model: model)
-                            .padding([.horizontal, .top], 21)
+                            .padding([.horizontal, .top], RevioDesign.Spacing.page)
                     }
 
                     SectionLevelPath(section: section, palette: palette, currentID: currentID, selectedID: selectedID) { id in
@@ -79,8 +79,8 @@ struct SectionPageView: View {
                     .padding()
             }
         }
-        .padding(.horizontal, 21)
-        .padding(.bottom, 16)
+        .padding(.horizontal, RevioDesign.Spacing.page)
+        .padding(.bottom, RevioDesign.Spacing.large)
     }
 
     @ToolbarContentBuilder

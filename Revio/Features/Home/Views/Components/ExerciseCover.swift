@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ExerciseCover: View {
-    static let cornerRadius: CGFloat = 44
+    static let cornerRadius = RevioDesign.Radius.cover
     static let depth = RevioDesign.Size.buttonDepth * 2
 
     let subject: String
@@ -14,7 +14,7 @@ struct ExerciseCover: View {
         let depth = Self.depth
 
         ExerciseSubjectBadge(subject: subject)
-            .padding(18)
+            .padding(RevioDesign.Spacing.large)
             .frame(
                 maxWidth: .infinity,
                 maxHeight: .infinity,
@@ -40,7 +40,7 @@ struct ExerciseCover: View {
         count: 3
     )
     .frame(width: 310, height: 360)
-    .padding(24)
+    .padding(RevioDesign.Spacing.xxLarge)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
 }

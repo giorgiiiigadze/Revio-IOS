@@ -11,7 +11,7 @@ struct StreakMonthGrid: View {
         let blanks = StreakModel.leadingBlanks(in: month)
         let cells: [Date?] = Array(repeating: nil, count: blanks) + StreakModel.dates(in: month)
 
-        VStack(spacing: 4) {
+        VStack(spacing: RevioDesign.Spacing.xSmall) {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { column in
                     Text(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + column) % 7])

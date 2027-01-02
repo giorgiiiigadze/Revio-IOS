@@ -19,9 +19,7 @@ struct ExerciseProgressView: View {
             progress: progress,
             fillColor: isOnFire ? RevioDesign.Colors.comboFill : fillColor,
             fillEdgeColor: isOnFire ? RevioDesign.Colors.comboEdge
-                : isRedo ? RevioDesign.Colors.mistakeEdge : RevioDesign.Colors.exerciseProgressEdge,
-            // As tall as the close icon beside it.
-            barHeight: 14
+                : isRedo ? RevioDesign.Colors.mistakeEdge : RevioDesign.Colors.exerciseProgressEdge
         )
             // The sparkles start just before the bar grows into them.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.3).delay(0.1), value: progress)
@@ -65,6 +63,7 @@ struct ExerciseProgressTrack: View {
     let progress: Double
     var fillColor = RevioDesign.Colors.brand
     var fillEdgeColor = RevioDesign.Colors.brandEdge
+    /// The same on concept cards and in practice.
     var barHeight: CGFloat = 8
     var showsEdge = true
 
@@ -104,7 +103,7 @@ struct ExerciseProgressTrack: View {
 #if DEBUG
 #Preview("Exercise Progress") {
     ExerciseProgressView(progress: 0.74, currentNumber: 8, totalCount: 10)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, RevioDesign.Spacing.xLarge)
         .frame(height: 54)
         .background(RevioDesign.Colors.background)
         .preferredColorScheme(.dark)

@@ -8,8 +8,8 @@ struct ExerciseSubjectBadge: View {
         Text(subject)
             .font(.caption2.weight(.semibold))
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, RevioDesign.Spacing.small)
+            .padding(.vertical, RevioDesign.Spacing.xSmall)
             .overlay {
                 Capsule()
                     .strokeBorder(.foreground.opacity(0.25), lineWidth: 1)
@@ -19,14 +19,14 @@ struct ExerciseSubjectBadge: View {
 
 #if DEBUG
 #Preview("Exercise Subject Badge") {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
         ExerciseSubjectBadge(subject: "Machine Learning")
         ExerciseSubjectBadge(subject: "Calculus")
         ExerciseSubjectBadge(subject: "Biology")
         ExerciseSubjectBadge(subject: "History")
     }
         .foregroundStyle(.white)
-        .padding(24)
+        .padding(RevioDesign.Spacing.xxLarge)
         .background(RevioDesign.Colors.tabPageBackground)
         .preferredColorScheme(.dark)
 }

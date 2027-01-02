@@ -29,7 +29,7 @@ struct OnboardingProgressHeader: View {
             .accessibilityValue(Text(min(max(progress, 0), 1), format: .percent.precision(.fractionLength(0))))
         }
         .frame(maxWidth: RevioDesign.Size.contentMaxWidth)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, RevioDesign.Spacing.page)
         .frame(maxWidth: .infinity)
     }
 }

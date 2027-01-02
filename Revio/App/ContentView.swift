@@ -97,7 +97,7 @@ struct ContentView: View {
                                 showingOnboardingPreview = false
                             }
                             .buttonStyle(.bordered)
-                            .padding(.trailing, RevioDesign.Spacing.large)
+                            .padding(.trailing, RevioDesign.Spacing.xxLarge)
                         }
                     }
                     #endif

@@ -190,19 +190,11 @@ struct PracticeSessionView: View {
                     .transition(.move(edge: .bottom))
                     .zIndex(1)
                 } else if model.current != nil, !isFlashcard, !model.isCompleted, !model.isAbandoned {
-                    VStack(alignment: .leading, spacing: RevioDesign.Spacing.medium) {
-                        if isSelectAll {
-                            Text("Select all that apply")
-                                .font(RevioDesign.Typography.authPrompt)
-                                .foregroundStyle(ExerciseAnswerBox.neutralText(for: colorScheme))
-                                .frame(maxWidth: .infinity)
-                        }
-                        ExerciseActionsView(model: model, isFlashcard: false)
-                    }
-                    .padding(.horizontal)
-                    .padding(.top, RevioDesign.Spacing.medium)
-                    .padding(.bottom, RevioDesign.Spacing.small)
-                    .transition(.identity)
+                    ExerciseActionsView(model: model, isFlashcard: false)
+                        .padding(.horizontal)
+                        .padding(.top, RevioDesign.Spacing.medium)
+                        .padding(.bottom, RevioDesign.Spacing.small)
+                        .transition(.identity)
                 }
             }
             // Not disabled, which would flash every button gray for each request.
@@ -400,7 +392,7 @@ struct PracticeSessionView: View {
         }
     }
 
-    /// Blank exercises show one title of their own: the sentence, or the question above word pieces.
+    /// Exercises with one blank show a title of their own, because their question may only repeat the sentence.
     private var hasOwnTitle: Bool {
         switch model.current?.content {
         case .fillInBlank, .wordPieces: true
@@ -418,9 +410,18 @@ struct PracticeSessionView: View {
         return false
     }
 
-    private var isFillInBlank: Bool {
-        if case .fillInBlank? = model.current?.content { return true }
-        return false
+    private var typesInBlanks: Bool {
+        switch model.current?.content {
+        case .fillInBlank, .multiBlank: true
+        default: false
+        }
+    }
+
+    /// Without the accepted answers, only a fully correct text says how each blank was graded.
+    private func typedBlankResults(count: Int) -> [Bool]? {
+        guard let feedback = model.feedback else { return nil }
+        return feedback.correct_answer?.blankResults(for: model.listAnswer)
+            ?? (feedback.isFullyCorrect ? Array(repeating: true, count: count) : nil)
     }
 
     private var isFlashcard: Bool {
@@ -467,12 +468,13 @@ struct PracticeSessionView: View {
                 reveal: { Task { await model.reveal() } }, rate: { rating in Task { await model.submit(rating: rating) } })
         case .fillInBlank(let sentence):
             FillInBlankExerciseView(
+                question: exercise.asksQuestion ? exercise.question : nil,
                 sentence: sentence,
                 answer: answerText,
                 isCorrect: model.feedback?.is_correct,
                 isLocked: model.inputLocked,
                 isCovered: isCovered || countdown?.isCovering == true,
-                keepsKeyboard: { isFillInBlank }
+                keepsKeyboard: { typesInBlanks }
             )
         case .wordPieces(let sentence, let pieces, let separator):
             WordPiecesExerciseView(
@@ -513,8 +515,14 @@ struct PracticeSessionView: View {
             )
             .disabled(model.inputLocked)
         case .multiBlank(let segments):
-            MultiBlankExerciseView(segments: segments, answer: answer(\.listAnswer, for: exercise))
-                .disabled(model.inputLocked)
+            MultiBlankExerciseView(
+                segments: segments,
+                answer: answer(\.listAnswer, for: exercise),
+                results: typedBlankResults(count: segments.count - 1),
+                isLocked: model.inputLocked,
+                isCovered: isCovered || countdown?.isCovering == true,
+                keepsKeyboard: { typesInBlanks }
+            )
         case .unsupported, .invalid: Text("This exercise cannot be displayed. You can skip it.")
         }
     }
@@ -571,7 +579,7 @@ private struct ExerciseSessionHeader: View {
             .accessibilitySortPriority(1)
         }
         .padding(.horizontal)
-        .padding(.vertical, 4)
+        .padding(.vertical, RevioDesign.Spacing.xSmall)
         .background(RevioDesign.Colors.exerciseSessionBackground)
     }
 }

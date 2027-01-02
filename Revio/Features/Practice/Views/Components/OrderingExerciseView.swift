@@ -6,7 +6,7 @@ struct OrderingExerciseView: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let spacing: CGFloat = 8
+    private static let spacing = RevioDesign.Spacing.small
     /// Seconds between one right tile's jump and the next, as for select-all.
     private static let stagger = 0.08
 
@@ -68,7 +68,7 @@ struct OrderingExerciseView: View {
         // Only the right tiles wait for each other, from top to bottom.
         let turn = isRight == true ? (0..<position).count { self.isRight(at: $0) == true } : 0
 
-        return HStack(spacing: 10) {
+        return HStack(spacing: RevioDesign.Spacing.small) {
             Text(position + 1, format: .number)
                 .foregroundStyle(color ?? Color(white: colorScheme == .dark ? 0.36 : 0.62))
                 .contentTransition(.numericText(value: Double(position)))
@@ -78,13 +78,13 @@ struct OrderingExerciseView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             TileMark(isRight: isRight, color: color ?? ExerciseAnswerBox.neutralBorder(for: colorScheme))
         }
-        .modifier(ExerciseAnswerBox(border: color ?? (isHeld ? heldBorder : nil), fill: fill,
+        .modifier(ExerciseAnswerBox(border: color ?? (isHeld ? ExerciseAnswerBox.heldBorder(for: colorScheme) : nil), fill: fill,
                                     isRight: isRight == true, isWrong: isRight == false,
                                     reaction: .choice, reactionDelay: Double(turn) * Self.stagger))
         .background {
             // Solid, so that the tiles below do not show through the held one.
             RoundedRectangle(cornerRadius: ExerciseAnswerBox.cornerRadius)
-                .fill(isHeld ? background.mix(with: colorScheme == .dark ? .white : .black, by: 0.05) : background)
+                .fill(isHeld ? ExerciseAnswerBox.heldFill(for: colorScheme) : background)
                 .shadow(color: .black.opacity(isHeld ? (colorScheme == .dark ? 0.5 : 0.18) : 0), radius: 12, y: 6)
                 // The tile's own reaction leaves an empty place behind when it is graded.
                 .opacity(isRight == nil ? 1 : 0)
@@ -144,8 +144,6 @@ struct OrderingExerciseView: View {
     }
 
     private var moveAnimation: Animation? { reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.2) }
-
-    private var heldBorder: Color { Color(white: colorScheme == .dark ? 0.42 : 0.6) }
 
     private func zIndex(at position: Int, isHeld: Bool) -> Double {
         if isHeld { return Double(items.count + 1) }

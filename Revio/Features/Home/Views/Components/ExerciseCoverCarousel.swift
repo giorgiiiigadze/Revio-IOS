@@ -9,7 +9,7 @@ struct ExerciseCoverCarousel: View {
     var showsSkeleton = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let spacing: CGFloat = 4
+    private let spacing = RevioDesign.Spacing.xSmall
     private let peekRatio: CGFloat = 0.12
     private let neighborScale: CGFloat = 0.92
     private let neighborDropRatio: CGFloat = 0.16

@@ -18,11 +18,13 @@ struct WordPiecesExerciseView: View {
     var isCorrect: Bool? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: RevioDesign.Spacing.large) {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.xxLarge) {
             title
                 // As far from its answer as every other title.
-                .padding(.bottom, RevioDesign.Spacing.section - RevioDesign.Spacing.large)
+                .padding(.bottom, RevioDesign.Spacing.section - RevioDesign.Spacing.xxLarge)
             answerLine
+                // A tapped piece moves in front of the container.
+                .zIndex(1)
             pieceBank
         }
     }
@@ -36,20 +38,19 @@ struct WordPiecesExerciseView: View {
     }
 
     private var answerLine: some View {
-        FlowLayout(spacing: 6, rowSpacing: 8, isCentered: false) {
+        FlowLayout(isCentered: false) {
             ForEach(Array(answer.enumerated()), id: \.element) { index, piece in
                 tile(piece, color: resultColor)
                     // Each tile takes its colour as it starts to move.
                     .animation(.linear(duration: 0.03).delay(reaction(at: index)), value: isCorrect)
                     .modifier(AnswerReaction(isCorrect: isCorrect, delay: reaction(at: index),
-                                             cornerRadius: WordTile.cornerRadius, depth: RevioDesign.Size.buttonDepth))
+                                             cornerRadius: WordTile.cornerRadius))
                     .accessibilityHint("Removes this piece")
             }
         }
         // As tall as one tile, so the page does not move when the first piece arrives.
-        .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight + RevioDesign.Size.buttonDepth,
-               alignment: .topLeading)
-        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, minHeight: RevioDesign.Size.buttonMinHeight, alignment: .topLeading)
+        .padding(.bottom, RevioDesign.Spacing.small)
         .overlay(alignment: .bottom) {
             Capsule()
                 .fill(isCorrect == false ? RevioDesign.Colors.incorrectAnswerBorder
@@ -69,16 +70,10 @@ struct WordPiecesExerciseView: View {
     }
 
     private var pieceBank: some View {
-        FlowLayout(spacing: 10, rowSpacing: 10) {
+        FlowLayout() {
             ForEach(pieces, id: \.self) { piece in
                 ZStack {
-                    // Holds the place of a used piece, so the others never move.
-                    WordTileLabel(text: piece)
-                        .hidden()
-                        .background(Color(white: colorScheme == .dark ? 0.17 : 0.91),
-                                    in: RoundedRectangle(cornerRadius: WordTile.cornerRadius))
-                        .padding(.bottom, RevioDesign.Size.buttonDepth)
-                        .accessibilityHidden(true)
+                    WordTileSlot(text: piece)
 
                     if !answer.contains(piece) {
                         tile(piece)
@@ -87,7 +82,7 @@ struct WordPiecesExerciseView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+        .modifier(WordTileContainer())
     }
 
     /// The same tile in the bank and on the line, coloured once the answer is graded.

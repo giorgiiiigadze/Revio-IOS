@@ -43,12 +43,12 @@ struct StreakRelitView: View {
                     .accessibilityLabel("Your streak is now \(streak.current_streak) \(streak.current_streak == 1 ? "day" : "days").")
                     .accessibilityAddTraits(.isHeader)
 
-                HStack(spacing: 12) {
+                HStack(spacing: RevioDesign.Spacing.medium) {
                     ForEach(week.days) { day in
                         StreakDayCircle(day: day, isFilled: day.kind == .studied && (!day.isToday || isTodayFilled))
                     }
                 }
-                .padding(.top, RevioDesign.Spacing.large)
+                .padding(.top, RevioDesign.Spacing.xxLarge)
                 .opacity(isLit ? 1 : 0)
                 .animation(.easeOut(duration: 0.3).delay(reduceMotion ? 0 : 0.35), value: isLit)
                 .accessibilityElement(children: .ignore)
@@ -59,7 +59,7 @@ struct StreakRelitView: View {
                     .foregroundStyle(RevioDesign.Colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, RevioDesign.Spacing.large)
+                    .padding(.top, RevioDesign.Spacing.xxLarge)
                     .opacity(showsButton ? 1 : 0)
                     .animation(.easeOut(duration: 0.3), value: showsButton)
 
@@ -72,10 +72,10 @@ struct StreakRelitView: View {
                     .disabled(!showsButton)
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, RevioDesign.Spacing.page)
             .padding(.bottom, RevioDesign.Spacing.small)
         }
-        .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
+        .background(RevioDesign.Colors.exerciseSessionBackground.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: isTodayFilled)
         .accessibilityAddTraits(.isModal)
         .task {
@@ -119,7 +119,7 @@ private struct StreakDayCircle: View {
         // Only today changes while the page is open.
         let moves = day.isToday && !reduceMotion
 
-        VStack(spacing: 8) {
+        VStack(spacing: RevioDesign.Spacing.small) {
             Text(day.date, format: .dateTime.weekday(.short))
                 .font(.custom("Sansation-Bold", size: 15, relativeTo: .subheadline))
                 .foregroundStyle(isFilled ? RevioDesign.Colors.streak : Color(white: isDark ? 0.38 : 0.6))

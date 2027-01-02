@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Places views in rows and wraps to a new row when one is full.
 struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-    var rowSpacing: CGFloat = 8
+    var spacing = RevioDesign.Spacing.small
+    var rowSpacing = RevioDesign.Spacing.small
     var isCentered = true
 
     private struct Row {

@@ -6,14 +6,14 @@ struct HomeSectionContainer: View {
 
     var palette: RevioBadgePalette = .blue
     let action: () -> Void
-    private let cornerRadius: CGFloat = 16
+    private let cornerRadius = RevioDesign.Radius.large
     private let edgeHeight: CGFloat = 3
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                 Text(title)
                     .foregroundStyle(.white.opacity(0.7))
                     .font(.custom("Sansation-Bold", size: 17, relativeTo: .subheadline))
@@ -23,7 +23,7 @@ struct HomeSectionContainer: View {
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(RevioDesign.Spacing.large)
             .background(palette.base, in: shape)
             .transaction {
                 $0.animation = nil
@@ -44,7 +44,7 @@ struct HomeSectionContainer: View {
         title: "Section 1, Machine Learning",
         subtitle: "Refresh your knowledge"
     ) {}
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
 }

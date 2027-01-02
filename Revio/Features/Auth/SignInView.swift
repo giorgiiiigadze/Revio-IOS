@@ -29,7 +29,7 @@ struct SignInView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
-        .safeAreaInset(edge: .bottom, spacing: RevioDesign.Spacing.authFooter) {
+        .safeAreaInset(edge: .bottom, spacing: RevioDesign.Spacing.xLarge) {
             signUpFooter
         }
         .padding(.horizontal)
@@ -73,7 +73,7 @@ struct SignInView: View {
             // Main sign in text
             Text("Sign In")
                 .font(RevioDesign.Typography.authTitle)
-                .padding(.bottom, RevioDesign.Spacing.authTitleBottom)
+                .padding(.bottom, RevioDesign.Spacing.xSmall)
                 .accessibilityAddTraits(.isHeader)
 
             // Oauth Buttons

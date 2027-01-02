@@ -28,7 +28,7 @@ struct FilterContainer<Option: Hashable>: View {
                 .accessibilityAddTraits(selection == option ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(RevioDesign.Spacing.xSmall)
         .background(Color("HomeStepSurface"), in: Capsule())
     }
 }
@@ -59,7 +59,7 @@ enum FilterPeriod: CaseIterable {
     @Previewable @State var selection: FilterPeriod = .week
 
     FilterContainer(options: FilterPeriod.allCases, selection: $selection) { $0.title }
-        .padding(21)
+        .padding(RevioDesign.Spacing.page)
         .frame(width: 390)
         .background(RevioDesign.Colors.tabPageBackground)
         .preferredColorScheme(.dark)

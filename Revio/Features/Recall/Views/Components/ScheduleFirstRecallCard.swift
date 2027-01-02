@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct ScheduleFirstRecallCard: View {
-    private let cornerRadius: CGFloat = 16
-    private let contentPadding: CGFloat = 16
-    private let textSpacing: CGFloat = 6
+    private let cornerRadius = RevioDesign.Radius.large
+    private let contentPadding = RevioDesign.Spacing.large
+    private let textSpacing = RevioDesign.Spacing.xSmall
     private let illustrationWidth: CGFloat = 96
-    private let illustrationTrailing: CGFloat = 12
+    private let illustrationTrailing = RevioDesign.Spacing.medium
     private let illustrationOverhang: CGFloat = 20
-    private let illustrationSpacing: CGFloat = 8
+    private let illustrationSpacing = RevioDesign.Spacing.small
 
     private let backgroundColor = RevioDesign.Colors.brand
     private let subtitleColor = Color(red: 197.0 / 255, green: 203.0 / 255, blue: 222.0 / 255)
@@ -63,7 +63,7 @@ struct ScheduleFirstRecallCard: View {
 
 #Preview("Schedule Your First Recall", traits: .sizeThatFitsLayout) {
     ScheduleFirstRecallCard()
-        .padding(20)
+        .padding(RevioDesign.Spacing.xLarge)
         .frame(width: 390)
         .background(RevioDesign.Colors.background)
         .preferredColorScheme(.dark)

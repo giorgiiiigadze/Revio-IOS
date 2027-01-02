@@ -17,7 +17,7 @@ struct AnswerExplanationPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.xLarge) {
             FeedbackHeader(message: FeedbackMessage(attempt: attempt, colorScheme: colorScheme))
                 .accessibilityAddTraits(.isHeader)
 
@@ -37,7 +37,7 @@ struct AnswerExplanationPanel: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: RevioDesign.Spacing.large) {
             if showsCorrectAnswer, let correct = attempt.correct_answer?.displayText, !correct.isEmpty {
                 section("Correct answer", [correct], color: RevioDesign.Colors.correctAnswer)
             }
@@ -52,7 +52,7 @@ struct AnswerExplanationPanel: View {
     @ViewBuilder
     private func section(_ title: LocalizedStringKey?, _ lines: [String], color: Color? = nil) -> some View {
         if !lines.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                 if let title {
                     Text(title)
                         .font(.custom("Sansation-Regular", size: 14, relativeTo: .footnote))

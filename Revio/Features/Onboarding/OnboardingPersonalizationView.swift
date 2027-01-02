@@ -32,7 +32,7 @@ struct OnboardingPersonalizationView: View {
 
             ScrollViewReader { reader in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 36) {
+                    VStack(alignment: .leading, spacing: RevioDesign.Spacing.section) {
                         headline
 
                         ZStack(alignment: .topLeading) {
@@ -49,9 +49,9 @@ struct OnboardingPersonalizationView: View {
                         .animation(answerMotion, value: isVisible)
                     }
                     .frame(maxWidth: RevioDesign.Size.contentMaxWidth, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 36)
-                    .padding(.bottom, 24)
+                    .padding(.horizontal, RevioDesign.Spacing.page)
+                    .padding(.top, RevioDesign.Spacing.section)
+                    .padding(.bottom, RevioDesign.Spacing.xxLarge)
                     .frame(maxWidth: .infinity)
                     .id("questionTop")
                 }
@@ -66,7 +66,7 @@ struct OnboardingPersonalizationView: View {
     }
 
     private var headline: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: RevioDesign.Spacing.large) {
             Color.clear
                 .frame(width: 48, height: 48)
                 .anchorPreference(key: RevLandingPoint.self, value: .center) { $0 }

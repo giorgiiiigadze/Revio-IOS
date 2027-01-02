@@ -48,7 +48,7 @@ struct LevelCount: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: RevioDesign.Spacing.small) {
             BrainMeter(fill: level.fraction, height: 28)
 
             Text("Lv \(level.number)")
@@ -75,7 +75,7 @@ struct XPCount: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: RevioDesign.Spacing.small) {
             BrainMeter(fill: fill, height: brainHeight)
                 .keyframeAnimator(initialValue: 1.0, trigger: count) { [reduceMotion] content, scale in
                     content.scaleEffect(reduceMotion ? 1 : scale)
@@ -110,7 +110,7 @@ private struct BrainPreview: View {
     @State private var total = 4
 
     var body: some View {
-        VStack(spacing: 32) {
+        VStack(spacing: RevioDesign.Spacing.section) {
             BrainMeter(fill: XPLevel(total: total).fraction, height: 150)
             LevelCount(level: XPLevel(total: total))
             XPCount(count: total)

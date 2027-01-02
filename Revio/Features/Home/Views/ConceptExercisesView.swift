@@ -25,7 +25,7 @@ struct ConceptExercisesView: View {
         let selectedExercise = exercises.first { $0.id == selectedID } ?? exercises.first
         let palette = concept.palette
         let savedSession = selectedExercise.flatMap { resumableProgress[$0.id] }
-        let carouselSpacing: CGFloat = usesCompactLayout ? 8 : 16
+        let carouselSpacing = usesCompactLayout ? RevioDesign.Spacing.small : RevioDesign.Spacing.large
 
         Group {
             if let error {
@@ -34,7 +34,7 @@ struct ConceptExercisesView: View {
                 }
             } else {
                 VStack(spacing: carouselSpacing) {
-                    VStack(spacing: 16) {
+                    VStack(spacing: RevioDesign.Spacing.large) {
                         if !exercises.isEmpty || !model.loaded {
                             ExerciseCoverCarousel(
                                 exercises: exercises,
@@ -48,7 +48,7 @@ struct ConceptExercisesView: View {
                         }
                     }
                 }
-                .padding(.top, 12)
+                .padding(.top, RevioDesign.Spacing.medium)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .safeAreaInset(edge: .bottom, spacing: carouselSpacing) {
                     if let exercise = selectedExercise {
@@ -73,8 +73,8 @@ struct ConceptExercisesView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 21)
-                        .padding(.bottom, 16)
+                        .padding(.horizontal, RevioDesign.Spacing.page)
+                        .padding(.bottom, RevioDesign.Spacing.large)
                     }
                 }
             }

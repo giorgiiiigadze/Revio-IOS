@@ -68,13 +68,13 @@ struct XPReward: View {
 #Preview("XP Reward") {
     @Previewable @State var run = 0
 
-    VStack(spacing: 24) {
+    VStack(spacing: RevioDesign.Spacing.xxLarge) {
         XPReward(earned: 6) { 13 }
             .id(run)
         Button("Replay") { run += 1 }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(RevioDesign.Colors.tabPageBackground)
+    .background(RevioDesign.Colors.exerciseSessionBackground)
     .preferredColorScheme(.dark)
 }
 #endif

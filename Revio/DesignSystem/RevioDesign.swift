@@ -38,7 +38,7 @@ enum RevioDesign {
         static let comboEdge = Color(red: 214.0 / 255, green: 146.0 / 255, blue: 0)
         /// The pale yellow of the combo's lightning.
         static let comboLightning = Color(red: 1, green: 234.0 / 255, blue: 102.0 / 255)
-        static let exerciseSessionBackground = tabPageBackground
+        static let exerciseSessionBackground = Color("PracticeBackground")
         static let surface = Color("AuthSurface")
         static let textPrimary = Color.primary
         static let textSecondary = Color.secondary
@@ -72,13 +72,24 @@ enum RevioDesign {
         static let answer = Font.custom("GeneralSans-Medium", size: 17, relativeTo: .body)
     }
 
+    /// Every gap and padding. Pick the nearest step instead of a value in between.
+    /// Only artwork and positions inside an animation use their own numbers.
     enum Spacing {
+        /// Lines of text that belong together.
+        static let xSmall: CGFloat = 4
+        /// An icon and its text, or tiles in a row.
         static let small: CGFloat = 8
+        /// Answers, and other items in a list.
         static let medium: CGFloat = 12
-        static let large: CGFloat = 24
+        /// The inside of cards and boxes.
+        static let large: CGFloat = 16
+        static let xLarge: CGFloat = 20
+        static let xxLarge: CGFloat = 24
+        /// Between the parts of a page.
         static let section: CGFloat = 32
-        static let authTitleBottom: CGFloat = 4
-        static let authFooter: CGFloat = 20
+
+        /// From the content to the sides of the screen.
+        static let page = xLarge
     }
 
     enum Size {
@@ -89,8 +100,21 @@ enum RevioDesign {
         static let providerIcon: CGFloat = 22
     }
 
+    /// Every rounded corner that is not a capsule.
     enum Radius {
-        static let input: CGFloat = 8
+        /// Text fields, and shapes inside an answer.
+        static let small: CGFloat = 8
+        /// Word tiles and their container.
+        static let tile: CGFloat = 10
+        /// Answers and notices.
+        static let medium: CGFloat = 12
+        /// Banners and bottom panels.
+        static let large: CGFloat = 16
+        static let xLarge: CGFloat = 20
+        /// Concept and profile cards, and other large tiles.
+        static let card: CGFloat = 28
+        /// Exercise covers and the details card below them.
+        static let cover: CGFloat = 44
     }
 
     enum Border {

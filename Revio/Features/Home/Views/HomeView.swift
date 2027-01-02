@@ -70,7 +70,7 @@ struct HomeView: View {
         }
         let showsFirstRecallCard = model.loaded && model.error == nil && !model.hasScheduledRecalls
         return ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: RevioDesign.Spacing.large) {
                 if model.loaded && concepts.isEmpty {
                     NoConceptsView(systemImage: "rectangle.on.rectangle", addMaterial: showLearn)
                 } else {
@@ -96,11 +96,11 @@ struct HomeView: View {
 
                 if showsFirstRecallCard {
                     ScheduleFirstRecallCard()
-                        .padding(.horizontal, 21)
+                        .padding(.horizontal, RevioDesign.Spacing.page)
                 }
             }
             .frame(maxWidth: 600)
-            .padding(.vertical, 16)
+            .padding(.vertical, RevioDesign.Spacing.large)
             .frame(maxWidth: .infinity)
         }
         .refreshable { await model.refreshAll(restartCatalog: true) }
@@ -119,9 +119,9 @@ struct HomeView: View {
                     presentedSection = PresentedSection(section: section, palette: visibleConcept.palette)
                 }
                 .accessibilityHint("Opens this section")
-                .padding(.horizontal, 21)
+                .padding(.horizontal, RevioDesign.Spacing.page)
                 .frame(maxWidth: 600)
-                .padding(.top, 16)
+                .padding(.top, RevioDesign.Spacing.large)
             }
         }
     }

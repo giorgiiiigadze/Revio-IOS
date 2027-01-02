@@ -42,7 +42,7 @@ struct ActiveRecallExerciseView: View {
         .onDisappear { speech.cancel() }
     }
 
-    /// The same field as in the fill in the blank exercise, growing with the answer.
+    /// Grows with the answer.
     private var answerBox: some View {
         let showsLiveWords = isListening && !answer.isEmpty
 
@@ -152,7 +152,7 @@ private struct MicrophoneButton: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let cornerRadius: CGFloat = 16
+    private let cornerRadius = ExerciseAnswerBox.cornerRadius
     /// The middle bars move most, like a voice.
     private let bars: [Double] = [0.45, 0.75, 1, 0.75, 0.45]
 
@@ -193,7 +193,7 @@ private struct MicrophoneButton: View {
             if reduceMotion {
                 Image(systemName: "stop.fill").font(.system(size: 22, weight: .semibold))
             } else {
-                HStack(spacing: 4) {
+                HStack(spacing: RevioDesign.Spacing.xSmall) {
                     ForEach(bars.indices, id: \.self) { index in
                         Capsule().frame(width: 5, height: 7 + 25 * level * bars[index])
                     }

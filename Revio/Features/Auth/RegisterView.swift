@@ -19,7 +19,7 @@ struct RegisterView: View {
                 VStack(spacing: RevioDesign.Spacing.medium) {
                     Text("Create account")
                         .font(RevioDesign.Typography.authTitle)
-                        .padding(.bottom, RevioDesign.Spacing.authTitleBottom)
+                        .padding(.bottom, RevioDesign.Spacing.xSmall)
                         .accessibilityAddTraits(.isHeader)
                     AuthProviderOptions()
                     VStack(spacing: RevioDesign.Spacing.small) {
@@ -67,7 +67,7 @@ struct RegisterView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
-        .safeAreaInset(edge: .bottom, spacing: RevioDesign.Spacing.authFooter) {
+        .safeAreaInset(edge: .bottom, spacing: RevioDesign.Spacing.xLarge) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: RevioDesign.Spacing.small) { footer }
                 VStack(spacing: RevioDesign.Spacing.small) { footer }

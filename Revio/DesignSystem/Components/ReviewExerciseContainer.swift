@@ -10,7 +10,7 @@ struct ReviewExerciseContainer: View {
     let subtitle: String
     var subtitleAboveTitle = false
     var highlighted = false
-    var cornerRadius: CGFloat = 20
+    var cornerRadius = RevioDesign.Radius.xLarge
     var depth: CGFloat = 8
     var isClickable = true
     var reviewDate: Date? = nil
@@ -50,13 +50,13 @@ struct ReviewExerciseContainer: View {
             : AnyShapeStyle(isOverdue ? overdueRed.opacity(0.36) : outline)
 
         Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                RoundedRectangle(cornerRadius: 12)
+            HStack(alignment: .top, spacing: RevioDesign.Spacing.medium) {
+                RoundedRectangle(cornerRadius: RevioDesign.Radius.medium)
                     .fill(isOverdue ? Color.primary.opacity(0.08) : Color("HomeStepSurface"))
                     .frame(width: iconSize, height: iconSize)
                     .accessibilityHidden(true)
     
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                     if subtitleAboveTitle { subtitleRow }
                     Text(title)
                         .font(.custom("Sansation-Bold", size: 17, relativeTo: .headline))
@@ -64,7 +64,7 @@ struct ReviewExerciseContainer: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(16)
+            .padding(RevioDesign.Spacing.large)
             .foregroundStyle(.primary)
             .background {
                 shape.fill(RevioDesign.Colors.tabPageBackground)
@@ -93,13 +93,13 @@ struct ReviewExerciseContainer: View {
     private var subtitleRow: some View {
         if let badge {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: RevioDesign.Spacing.small) {
                     subtitleLabel.fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 0)
                     badgeLabel(badge)
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: RevioDesign.Spacing.xSmall) {
                     badgeLabel(badge)
                     subtitleLabel
                 }
@@ -113,8 +113,8 @@ struct ReviewExerciseContainer: View {
         Text(badge)
             .font(.custom("Sansation-Bold", size: 11, relativeTo: .caption))
             .foregroundStyle(.black)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
+            .padding(.horizontal, RevioDesign.Spacing.small)
+            .padding(.vertical, RevioDesign.Spacing.xSmall)
             .background(Self.strokeGradient, in: Capsule())
     }
 
@@ -124,7 +124,7 @@ struct ReviewExerciseContainer: View {
                 if isOverdue {
                     Text(Calendar.current.isDateInYesterday(reviewDate) ? "Due yesterday" : "Due \(reviewDay(for: reviewDate))")
                 } else {
-                    HStack(spacing: 10) {
+                    HStack(spacing: RevioDesign.Spacing.small) {
                         Label(reviewDay(for: reviewDate), systemImage: "calendar")
                         Label(reviewDate.formatted(date: .omitted, time: .shortened), systemImage: "clock")
                     }
@@ -147,11 +147,11 @@ struct ReviewExerciseContainer: View {
 }
 
 #Preview("Exercise Container — Dark") {
-    VStack(spacing: 24) {
+    VStack(spacing: RevioDesign.Spacing.xxLarge) {
         ReviewExerciseContainer(title: "Practice", subtitle: "Apply the concept")
         ReviewExerciseContainer(title: "Flashcards", subtitle: "Key definitions and formulas")
     }
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .frame(maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
@@ -159,7 +159,7 @@ struct ReviewExerciseContainer: View {
 
 #Preview("Exercise Container — Light") {
     ReviewExerciseContainer(title: "Practice", subtitle: "Apply the concept")
-        .padding(20)
+        .padding(RevioDesign.Spacing.xLarge)
         .frame(maxHeight: .infinity)
         .background(RevioDesign.Colors.tabPageBackground)
         .preferredColorScheme(.light)
@@ -172,7 +172,7 @@ struct ReviewExerciseContainer: View {
         subtitle: "Get ready for further learning",
         highlighted: true
     )
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .frame(maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
@@ -185,7 +185,7 @@ struct ReviewExerciseContainer: View {
         subtitleAboveTitle: true,
         reviewDate: Calendar.current.date(byAdding: .day, value: -1, to: .now)
     )
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .frame(maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)
@@ -199,7 +199,7 @@ struct ReviewExerciseContainer: View {
         strokeStyle: .gradient,
         badge: "Recommended"
     )
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .frame(maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)

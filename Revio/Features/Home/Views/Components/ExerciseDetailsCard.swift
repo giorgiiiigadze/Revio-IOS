@@ -13,12 +13,12 @@ struct ExerciseDetailsCard<Destination: View>: View {
     private var stepBadgeSize: CGFloat = 36
 
     var body: some View {
-        VStack(alignment: .leading, spacing: usesCompactSpacing ? 10 : 14) {
+        VStack(alignment: .leading, spacing: usesCompactSpacing ? RevioDesign.Spacing.small : RevioDesign.Spacing.medium) {
 
             // MARK: - Header
 
             ExerciseSubjectBadge(subject: exercise.sourceTitle)
-                .padding(.top, usesCompactSpacing ? 4 : 8)
+                .padding(.top, usesCompactSpacing ? RevioDesign.Spacing.xSmall : RevioDesign.Spacing.small)
 
             // MARK: - Question
 
@@ -29,7 +29,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 
             // MARK: - Exercise Steps
 
-            VStack(alignment: .leading, spacing: usesCompactSpacing ? 8 : 10) {
+            VStack(alignment: .leading, spacing: RevioDesign.Spacing.small) {
                 step(exercise.firstStepTitle)
 
                 step(
@@ -52,8 +52,8 @@ struct ExerciseDetailsCard<Destination: View>: View {
                 )
             )
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, usesCompactSpacing ? 12 : 14)
+        .padding(.horizontal, RevioDesign.Spacing.large)
+        .padding(.vertical, usesCompactSpacing ? RevioDesign.Spacing.medium : RevioDesign.Spacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(ExerciseCardBorder())
     }
@@ -72,8 +72,8 @@ struct ExerciseDetailsCard<Destination: View>: View {
     private func step(_ title: String) -> some View {
         let badgeSize = usesCompactSpacing ? stepBadgeSize * 5 / 6 : stepBadgeSize
 
-        return HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 10)
+        return HStack(spacing: RevioDesign.Spacing.medium) {
+            RoundedRectangle(cornerRadius: RevioDesign.Radius.medium)
                 .fill(HomePalette.surface)
                 .frame(width: badgeSize, height: badgeSize)
                 .accessibilityHidden(true)
@@ -85,7 +85,7 @@ struct ExerciseDetailsCard<Destination: View>: View {
 }
 
 struct ExerciseCardBorder: ViewModifier {
-    static let defaultCornerRadius: CGFloat = 42
+    static let defaultCornerRadius = RevioDesign.Radius.cover
 
     var cornerRadius = Self.defaultCornerRadius
     var lineWidth: CGFloat = 2
@@ -123,7 +123,7 @@ private enum HomePalette {
             ) {
                 Text(sample.exercise.question)
             }
-            .padding(.horizontal, 21)
+            .padding(.horizontal, RevioDesign.Spacing.page)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RevioDesign.Colors.tabPageBackground.ignoresSafeArea())
         }
@@ -138,7 +138,7 @@ private enum HomePalette {
                 Text(sample.exercise.question)
                     .padding()
             }
-            .padding(.horizontal, 21)
+            .padding(.horizontal, RevioDesign.Spacing.page)
             .foregroundStyle(.primary)
             .frame(
                 maxWidth: .infinity,

@@ -19,7 +19,7 @@ struct ConceptProgressBar: View {
     var body: some View {
         let update = Update(progress: progress, isHidden: isCovered || !isOnScreen)
 
-        ExerciseProgressTrack(progress: shownProgress ?? progress, fillColor: color, barHeight: 8, showsEdge: false)
+        ExerciseProgressTrack(progress: shownProgress ?? progress, fillColor: color, showsEdge: false)
             .animation(reduceMotion ? nil : ExerciseProgressTrack.fillAnimation, value: shownProgress)
             .onAppear {
                 if shownProgress == nil { shownProgress = progress }
@@ -47,13 +47,13 @@ struct ConceptProgressBar: View {
     @Previewable @State var progress = 0.14
     @Previewable @State var isCovered = false
 
-    VStack(spacing: 32) {
+    VStack(spacing: RevioDesign.Spacing.section) {
         ConceptProgressBar(progress: progress, color: RevioBadgePalette.blue.base)
             .environment(\.coversPracticeProgress, isCovered)
         Button("Earn progress") { progress = progress >= 1 ? 0.14 : min(progress + 0.2, 1) }
         Toggle("Covered by a session", isOn: $isCovered)
     }
-    .padding(20)
+    .padding(RevioDesign.Spacing.xLarge)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(RevioDesign.Colors.tabPageBackground)
     .preferredColorScheme(.dark)

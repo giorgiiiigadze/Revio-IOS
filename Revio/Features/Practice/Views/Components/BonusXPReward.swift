@@ -15,7 +15,7 @@ struct BonusXPReward: View {
     var body: some View {
         let settled = hasLanded || reduceMotion
 
-        HStack(spacing: 6) {
+        HStack(spacing: RevioDesign.Spacing.small) {
             Image("XPCoin")
                 .resizable()
                 .scaledToFit()
