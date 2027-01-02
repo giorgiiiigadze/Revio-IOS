@@ -111,6 +111,76 @@ final class WorkflowTests: XCTestCase {
         await model.recover(retry: true)
         XCTAssertEqual(posts, 2)
     }
+    /// Runs a submission whose processing answer never arrives, while the source reports these statuses in turn.
+    private func submitLosingTheAnswer(statuses: [String]) async throws -> (model: LearnModel, seconds: TimeInterval) {
+        let (auth, _) = try await make()
+        let model = LearnModel(service: KnowledgeService(auth: auth, processingCheckInterval: .milliseconds(20)))
+        model.text = "Notes"
+        var remaining = statuses
+        Stub.delay = { $0.url!.path.contains("/process") ? 5 : 0 }
+        addTeardownBlock { Stub.delay = nil }
+        Stub.handler = { request in
+            let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path
+            if path == "/api/sources/" { return (201, self.source("pending")) }
+            if path.hasSuffix("/knowledge/") {
+                return (200, #"{"count":0,"next":null,"results":{"subjects":[],"topics":[],"concepts":[]}}"#)
+            }
+            return (200, self.source(remaining.count > 1 ? remaining.removeFirst() : remaining[0]))
+        }
+        let start = Date()
+        await model.submit()
+        return (model, Date().timeIntervalSince(start))
+    }
+    func testLostProcessingAnswerStillOpensTheFinishedLesson() async throws {
+        let (model, seconds) = try await submitLosingTheAnswer(statuses: ["pending", "processing", "completed"])
+        XCTAssertEqual(model.phase, .completed)
+        XCTAssertFalse(model.busy)
+        XCTAssertLessThan(seconds, 4)
+    }
+    func testLostProcessingAnswerStillReportsAFailure() async throws {
+        let (model, seconds) = try await submitLosingTheAnswer(statuses: ["processing", "failed"])
+        XCTAssertEqual(model.phase, .failed)
+        XCTAssertEqual(model.source?.status, .failed)
+        XCTAssertFalse(model.busy)
+        XCTAssertLessThan(seconds, 4)
+    }
+    func testDroppedConnectionKeepsWaitingForTheExercises() async throws {
+        let (auth, _) = try await make()
+        let model = LearnModel(service: KnowledgeService(auth: auth, processingCheckInterval: .milliseconds(20)))
+        model.text = "Notes"
+        // The concepts are saved, but the exercises are still being made when the connection drops.
+        var remaining = ["processing", "processing", "processing", "completed"]
+        var openedAfter: String?
+        Stub.handler = { request in
+            let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path
+            if path == "/api/sources/" { return (201, self.source("pending")) }
+            if path.hasSuffix("/process/") { throw URLError(.networkConnectionLost) }
+            if path.hasSuffix("/knowledge/") {
+                openedAfter = remaining[0]
+                return (200, #"{"count":0,"next":null,"results":{"subjects":[],"topics":[],"concepts":[]}}"#)
+            }
+            let status = remaining.count > 1 ? remaining.removeFirst() : remaining[0]
+            return (200, #"{"id":"\#(self.id)","title":"","source_type":"text","status":"\#(status)","knowledge_generated":true}"#)
+        }
+        await model.submit()
+        XCTAssertEqual(openedAfter, "completed")
+        XCTAssertEqual(model.source?.status, .completed)
+        XCTAssertEqual(model.phase, .completed)
+        XCTAssertEqual(model.revision, 1)
+    }
+    func testUnsentProcessingRequestFailsAtOnce() async throws {
+        let (_, model) = try await make()
+        model.text = "Notes"
+        Stub.handler = { request in
+            let path = URLComponents(url: request.url!, resolvingAgainstBaseURL: true)!.path
+            if path == "/api/sources/" { return (201, self.source("pending")) }
+            if path.hasSuffix("/process/") { throw URLError(.cannotConnectToHost) }
+            return (200, self.source("pending"))
+        }
+        await model.submit()
+        XCTAssertEqual(model.phase, .failed)
+        XCTAssertFalse(model.busy)
+    }
     func testFailedProcessingRetriesExistingSource() async throws {
         let (_, model) = try await make()
         model.text = "Notes"
